@@ -1,0 +1,3819 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v12</title>
+  <style>
+    :root {
+      --bg: #0F172A;
+      --surface: #1E293B;
+      --surface-dark: #0B1220;
+      --border: #334155;
+      --border-soft: #263348;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --accent: #38BDF8;
+      --amber: #F59E0B;
+      --green: #10B981;
+      --red: #EF4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", "Sarabun", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 14px;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+    }
+
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .title h1 {
+      font-size: 1.22rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+
+    .title p {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      background: var(--surface-dark);
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .nav-tab {
+      padding: 8px 16px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .nav-tab.active {
+      background: var(--accent);
+      color: #0B1220;
+    }
+
+    .view-section {
+      display: none;
+    }
+
+    .view-section.active {
+      display: grid;
+      gap: 14px;
+    }
+
+    .badge-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .badge.amber { background: rgba(245, 158, 11, 0.14); color: var(--amber); border-color: rgba(245, 158, 11, 0.35); }
+    .badge.green { background: rgba(16, 185, 129, 0.14); color: var(--green); border-color: rgba(16, 185, 129, 0.35); }
+    .badge.red { background: rgba(239, 68, 68, 0.14); color: #FCA5A5; border-color: rgba(239, 68, 68, 0.4); }
+    .badge.neutral { background: rgba(148, 163, 184, 0.12); color: #CBD5E1; border-color: rgba(148, 163, 184, 0.3); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .card h2 {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #CBD5E1;
+      margin-bottom: 5px;
+    }
+
+    select, input[type="text"], input[type="number"], textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-dark);
+      color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 700;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    select:focus, input:focus, textarea:focus { border-color: var(--accent); }
+    button { font-family: inherit; }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+
+    button.primary, button.secondary, button.danger, button.success, button.warn {
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s ease, transform 0.08s ease;
+    }
+
+    button:active { transform: scale(0.98); }
+    button:hover { opacity: 0.92; }
+
+    button.primary { background: var(--accent); color: #0B1220; }
+    button.success { background: rgba(16, 185, 129, 0.18); color: #6EE7B7; border-color: rgba(16, 185, 129, 0.45); }
+    button.warn { background: rgba(245, 158, 11, 0.18); color: #FDE68A; border-color: rgba(245, 158, 11, 0.45); }
+    button.secondary { background: var(--surface-dark); color: var(--text); border-color: var(--border); }
+    button.danger { background: rgba(239, 68, 68, 0.14); color: #FCA5A5; border-color: rgba(239, 68, 68, 0.35); }
+
+    /* ================= 2D GRID BUILDER LAYOUT ================= */
+    .builder-grid {
+      display: grid;
+      grid-template-columns: 335px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 1020px) {
+      .builder-grid { grid-template-columns: 1fr; }
+    }
+
+    .tool-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .tool-btn {
+      padding: 8px 5px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-dark);
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.12s ease;
+    }
+
+    .tool-btn.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.18);
+      color: var(--text);
+    }
+
+    .rot-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .rot-btn {
+      padding: 6px 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border-soft);
+      background: var(--surface-dark);
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.12s ease;
+    }
+
+    .rot-btn.active {
+      border-color: var(--amber);
+      background: rgba(245, 158, 11, 0.16);
+      color: #FDE68A;
+    }
+
+    .surface-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .surf-btn {
+      padding: 7px 8px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-dark);
+      color: #CBD5E1;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.12s ease;
+    }
+
+    .surf-btn.active {
+      border-color: var(--text);
+      background: rgba(248, 250, 252, 0.12);
+      color: var(--text);
+    }
+
+    .surf-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 4px;
+      flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.28);
+    }
+
+    .surf-desc {
+      font-size: 0.73rem;
+      color: var(--muted);
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-radius: 9px;
+      padding: 7px 10px;
+    }
+
+    .palette-cat {
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .piece-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .piece-btn {
+      padding: 7px 8px;
+      border-radius: 9px;
+      border: 1px solid var(--border-soft);
+      background: var(--surface-dark);
+      color: #CBD5E1;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      text-align: left;
+      transition: all 0.12s ease;
+    }
+
+    .piece-btn .p-meta {
+      font-size: 0.64rem;
+      color: var(--muted);
+      font-weight: 500;
+      display: block;
+    }
+
+    .piece-btn.active {
+      border-color: var(--amber);
+      background: rgba(245, 158, 11, 0.14);
+      color: var(--text);
+    }
+
+    .canvas-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .grid-stage {
+      background: #071326;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      overflow: auto;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      user-select: none;
+    }
+
+    #trackSvg {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      cursor: crosshair;
+      border-radius: 8px;
+    }
+
+    .analysis-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 900px) {
+      .analysis-grid { grid-template-columns: 1fr; }
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    @media (max-width: 600px) {
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .kpi-box {
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 9px 10px;
+      text-align: center;
+    }
+
+    .kpi-box span { display: block; font-size: 0.68rem; color: var(--muted); }
+    .kpi-box strong { font-size: 0.96rem; color: var(--text); }
+    .kpi-box small { display: block; font-size: 0.64rem; color: var(--muted); margin-top: 1px; }
+
+    .physics-strip {
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      text-align: center;
+    }
+
+    @media (max-width: 600px) {
+      .physics-strip { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .physics-strip div span { display: block; font-size: 0.65rem; color: var(--muted); }
+    .physics-strip div strong { font-size: 0.84rem; color: var(--accent); }
+
+    .reason-list {
+      margin: 4px 0 0 16px;
+      display: grid;
+      gap: 3px;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: #E0F2FE;
+    }
+
+    .surf-bar {
+      display: flex;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+    }
+
+    .surf-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.72rem;
+      color: #CBD5E1;
+    }
+
+    .hazard-list {
+      list-style: none;
+      display: grid;
+      gap: 6px;
+      font-size: 0.8rem;
+    }
+
+    .hazard-item {
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-left: 3px solid var(--amber);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: #E2E8F0;
+    }
+
+    .hazard-item.crit { border-left-color: var(--red); background: rgba(239, 68, 68, 0.08); }
+    .hazard-item.good { border-left-color: var(--green); background: rgba(16, 185, 129, 0.08); }
+    .hazard-item.info { border-left-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
+
+    .brain-table {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+
+    .brain-kv {
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-radius: 9px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+    }
+
+    .brain-kv span { color: var(--muted); }
+    .brain-kv strong { color: var(--text); }
+    .brain-kv strong.on { color: var(--green); }
+    .brain-kv strong.off { color: #64748B; }
+    .brain-kv strong.hi { color: var(--accent); }
+
+    /* ================= CONSOLE LAYOUT ================= */
+    .grid-main {
+      display: grid;
+      grid-template-columns: 385px 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 920px) {
+      .grid-main { grid-template-columns: 1fr; }
+    }
+
+    .model-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .model-btn {
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-dark);
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+      text-align: left;
+    }
+
+    .model-btn strong { display: block; color: var(--text); font-size: 0.96rem; }
+    .model-btn span { font-size: 0.72rem; }
+    .model-btn.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.12); }
+    .model-btn.active.virgil { border-color: var(--amber); background: rgba(245, 158, 11, 0.12); }
+
+    .input-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .quick-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .phase-tabs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    @media (max-width: 640px) {
+      .phase-tabs { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .phase-tab {
+      padding: 8px 6px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-dark);
+      color: var(--muted);
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+
+    .phase-tab span { display: block; font-size: 0.64rem; font-weight: 500; margin-top: 1px; opacity: 0.85; }
+    .phase-tab.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.16); color: var(--text); }
+    .phase-tab.active.p2 { border-color: var(--amber); background: rgba(245, 158, 11, 0.16); color: #FDE68A; }
+    .phase-tab.active.p3 { border-color: var(--green); background: rgba(16, 185, 129, 0.16); color: #6EE7B7; }
+    .phase-tab.active.shock { border-color: var(--red); background: rgba(239, 68, 68, 0.18); color: #FECACA; }
+
+    .track-meta {
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .track-meta-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      text-align: center;
+    }
+
+    .track-meta-row div span { display: block; color: var(--muted); font-size: 0.68rem; }
+    .track-meta-row div strong { color: var(--text); font-size: 0.84rem; }
+
+    .param-columns {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+      gap: 12px;
+      align-items: start;
+    }
+
+    .param-group {
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .param-group-title {
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .param-group-title span.step-tag {
+      font-size: 0.66rem;
+      font-weight: 600;
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--muted);
+    }
+
+    .param-subhead {
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 3px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border-soft);
+    }
+
+    .param-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px solid rgba(51, 65, 85, 0.55);
+    }
+
+    .param-row .p-name { font-size: 0.82rem; font-weight: 600; color: #E2E8F0; }
+    .param-row .p-sub { display: block; font-size: 0.65rem; color: var(--muted); font-weight: 500; }
+    .param-row .p-val { font-size: 1.02rem; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .param-row .p-val.zero { color: #64748B; }
+    .param-row .p-val.hi { color: var(--accent); }
+
+    .alert-box {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 0.83rem;
+      color: #FDE68A;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .alert-box.info { background: rgba(56, 189, 248, 0.1); border-color: rgba(56, 189, 248, 0.35); color: #BAE6FD; }
+    .alert-box.green { background: rgba(16, 185, 129, 0.1); border-color: rgba(16, 185, 129, 0.35); color: #A7F3D0; }
+    .alert-box.danger { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.4); color: #FECACA; }
+
+    .next-step-box {
+      background: var(--surface-dark);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .next-step-box h3 { font-size: 0.82rem; font-weight: 800; color: var(--text); }
+    .next-step-list { list-style: none; display: grid; gap: 5px; font-size: 0.8rem; color: #CBD5E1; }
+    .next-step-list li strong { color: var(--text); }
+
+    .preview-strip {
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 0.77rem;
+      color: #A7F3D0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .spec-list { margin-top: 4px; display: grid; gap: 4px; font-size: 0.79rem; line-height: 1.45; }
+    .spec-list span { color: #E0F2FE; }
+
+    .math-box {
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.77rem;
+      color: #94A3B8;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      white-space: pre-line;
+      line-height: 1.55;
+    }
+
+    .chart-wrap {
+      width: 100%;
+      height: 155px;
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 8px;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border-soft); text-align: left; }
+    th { color: var(--muted); font-weight: 700; font-size: 0.74rem; }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: var(--green);
+      color: #0B1220;
+      font-weight: 800;
+      font-size: 0.84rem;
+      padding: 10px 16px;
+      border-radius: 10px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 999;
+    }
+
+    .toast.show { opacity: 1; }
+
+    .io-modal {
+      display: none;
+      background: var(--surface-dark);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 12px;
+      gap: 8px;
+      flex-direction: column;
+    }
+
+    .io-modal.open { display: flex; }
+
+    /* Saved Track Library & Medal Inputs (v12) */
+    .saved-shelf {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+      gap: 8px;
+    }
+
+    .saved-item {
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-radius: 11px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      cursor: pointer;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .saved-item:hover {
+      border-color: var(--accent);
+    }
+
+    .saved-item.active {
+      border-color: var(--amber);
+      background: rgba(245, 158, 11, 0.09);
+    }
+
+    .saved-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 6px;
+    }
+
+    .saved-item-name {
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .saved-item-meta {
+      font-size: 0.7rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .saved-item-medals {
+      font-size: 0.69rem;
+      color: #CBD5E1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border-soft);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .del-mini {
+      background: rgba(239, 68, 68, 0.14);
+      color: #FCA5A5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .del-mini:hover {
+      background: rgba(239, 68, 68, 0.28);
+    }
+
+    .medal-input-card {
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .medal-input-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    @media (max-width: 720px) {
+      .medal-input-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .medal-field label {
+      font-size: 0.72rem;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .medal-field input {
+      padding: 7px 10px;
+      font-size: 0.86rem;
+      border-radius: 9px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .medal-field.bronze input { border-color: rgba(217, 119, 6, 0.45); }
+    .medal-field.silver input { border-color: rgba(203, 213, 225, 0.42); }
+    .medal-field.gold input   { border-color: rgba(250, 204, 21, 0.48); }
+    .medal-field.fast input   { border-color: rgba(34, 211, 238, 0.50); }
+
+    .medals-strip-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-soft);
+      text-align: center;
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 520px) {
+      .medals-strip-4 { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .medals-strip-4 span { display: block; font-size: 0.64rem; color: var(--muted); }
+    .m-bronze { color: #F59E0B; font-weight: 700; }
+    .m-silver { color: #CBD5E1; font-weight: 700; }
+    .m-gold   { color: #FACC15; font-weight: 800; }
+    .m-fast   { color: #22D3EE; font-weight: 800; }
+
+    .io-tabs {
+      display: flex;
+      gap: 6px;
+    }
+
+    .io-tab {
+      padding: 5px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .io-tab.active {
+      background: var(--accent);
+      color: #0B1220;
+      border-color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title">
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v12</h1>
+        <p>กริด 16×16 • เมมคลังสนามไว้ได้ • กรอกเวลาเหรียญ + เป้าเร็วสุดเอง • จำลองฟิสิกส์ 1D &amp; รองรับ GitHub Pages (tracks.json)</p>
+      </div>
+      <div class="nav-tabs">
+        <button type="button" id="navBuilder" class="nav-tab active" onclick="switchView('builder')">🗺️ 16×16 Grid วาดสนาม</button>
+        <button type="button" id="navConsole" class="nav-tab" onclick="switchView('console')">🎛️ AI Tuning Console</button>
+      </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 1: 16x16 BLANK 2D GRID TRACK BUILDER & ANALYZER                  -->
+    <!-- ===================================================================== -->
+    <div id="viewBuilder" class="view-section active">
+      <!-- Saved Track Library Shelf -->
+      <section class="card" style="padding:13px 16px;gap:10px;">
+        <div class="card-header">
+          <div class="btn-row">
+            <h2>📚 คลังสนามที่เมมไว้ (Saved Tracks)</h2>
+            <span id="savedCountBadge" class="badge neutral">0 สนาม</span>
+            <span id="activeTrackStateBadge" class="badge neutral">ร่างใหม่ (ยังไม่เมม)</span>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="success" onclick="saveCurrentTrack(false)">💾 เมมสนามนี้</button>
+            <button type="button" id="btnSaveAsNew" class="secondary" style="display:none;" onclick="saveCurrentTrack(true)">➕ เมมเป็นสนามใหม่</button>
+            <button type="button" class="secondary" onclick="newBlankTrack()">📄 สร้างสนามใหม่</button>
+            <button type="button" class="secondary" onclick="toggleIoModal('library')">📦 Backup / tracks.json</button>
+          </div>
+        </div>
+        <div id="savedTracksShelf" class="saved-shelf"></div>
+      </section>
+
+      <div class="builder-grid">
+        <!-- Left Palette -->
+        <section class="card">
+          <div class="card-header">
+            <h2>1. เครื่องมือ &amp; พื้นผิว (6 ชนิด)</h2>
+            <span id="rotBadge" class="badge amber">ทิศ: 0° (กด R)</span>
+          </div>
+
+          <div class="tool-bar">
+            <button type="button" id="toolPlace" class="tool-btn active" onclick="setTool('place')">🧱 วางชิ้น</button>
+            <button type="button" id="toolRotate" class="tool-btn" onclick="setTool('rotate')">🔄 หมุนชิ้น</button>
+            <button type="button" id="toolPaint" class="tool-btn" onclick="setTool('paint')">🎨 ทาสีผิว</button>
+            <button type="button" id="toolErase" class="tool-btn" onclick="setTool('erase')">🧹 ลบชิ้น</button>
+          </div>
+
+          <div>
+            <label>มุมหมุนก่อนวาง (หมุนได้ 4 ทิศทุกชิ้น • กด R)</label>
+            <div class="rot-bar">
+              <button type="button" id="rot0" class="rot-btn active" onclick="setRot(0)">↑ 0°</button>
+              <button type="button" id="rot1" class="rot-btn" onclick="setRot(1)">→ 90°</button>
+              <button type="button" id="rot2" class="rot-btn" onclick="setRot(2)">↓ 180°</button>
+              <button type="button" id="rot3" class="rot-btn" onclick="setRot(3)">← 270°</button>
+            </div>
+          </div>
+
+          <div>
+            <label>เลือกพื้นผิว (ทาทับชิ้นที่วางแล้วได้ด้วยโหมด 🎨 ทาสีผิว)</label>
+            <div id="surfaceGrid" class="surface-grid"></div>
+          </div>
+
+          <div id="surfaceDesc" class="surf-desc"></div>
+
+          <div>
+            <label>ชิ้นส่วนสนาม (21 ชิ้น • 1 ช่อง = 40×40m • หมุน 4 ทิศ)</label>
+            <div id="piecePalette" style="display:flex;flex-direction:column;gap:7px;"></div>
+          </div>
+        </section>
+
+        <!-- Right 16x16 Blank Canvas -->
+        <section class="card">
+          <div class="canvas-toolbar">
+            <div class="btn-row">
+              <h2>2. กระดานวาดสนาม 16×16 (640m × 640m)</h2>
+              <span id="pieceCountBadge" class="badge neutral">0 / 120 pieces</span>
+              <input id="trackNameInput" type="text" placeholder="ตั้งชื่อสนาม เช่น 01 Rookie Arch" value="" style="width:205px;padding:6px 10px;font-size:0.8rem;" oninput="syncTrackName()" />
+            </div>
+            <div class="btn-row">
+              <button type="button" class="secondary" onclick="rotatePiece()">🔄 หมุน 90° (R)</button>
+              <button type="button" class="secondary" onclick="toggleIoModal('single')">📋 JSON</button>
+              <button type="button" class="danger" onclick="clearGrid()">ล้างกริด</button>
+            </div>
+          </div>
+
+          <div id="ioModal" class="io-modal">
+            <div class="card-header">
+              <div class="io-tabs">
+                <button type="button" id="ioTabSingle" class="io-tab active" onclick="setIoMode('single')">เฉพาะสนามนี้</button>
+                <button type="button" id="ioTabLibrary" class="io-tab" onclick="setIoMode('library')">คลังสนามทั้งหมด (tracks.json)</button>
+              </div>
+              <button type="button" class="secondary" style="padding:4px 10px;font-size:0.72rem;" onclick="toggleIoModal()">ปิด</button>
+            </div>
+            <label id="ioLabel">โค้ดสนาม JSON (คัดลอกเก็บไว้ หรือวางเพื่อโหลดสนามเดิม)</label>
+            <textarea id="ioText" rows="4" style="font-family:monospace;font-size:0.74rem;"></textarea>
+            <div class="btn-row">
+              <button type="button" class="primary" onclick="importTrackJson()">โหลดจาก JSON นี้</button>
+              <button type="button" class="secondary" onclick="copyTrackJson()">คัดลอก JSON</button>
+              <button type="button" class="success" onclick="downloadJsonFile()">📥 ดาวน์โหลดไฟล์ .json</button>
+              <button type="button" class="secondary" onclick="document.getElementById('jsonFileInput').click()">📂 นำเข้าจากไฟล์ .json</button>
+              <button type="button" class="secondary" onclick="fetchGithubTracksJson(true)">🔄 โหลด ./tracks.json</button>
+              <input id="jsonFileInput" type="file" accept=".json,application/json" style="display:none;" onchange="handleJsonFileUpload(event)" />
+            </div>
+          </div>
+
+          <div class="grid-stage">
+            <svg id="trackSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+
+          <!-- Manual Medal Times + Expected Fastest Time -->
+          <div class="medal-input-card">
+            <div class="card-header">
+              <span style="font-size:0.78rem;font-weight:700;color:#CBD5E1;">🏅 ตั้งเวลาเหรียญประจำสนาม &amp; เป้าเวลาเร็วสุดที่คาดว่าจะทำได้ (กรอกเป็น 0:06.60 หรือ 6.60)</span>
+              <button type="button" class="secondary" style="padding:4px 10px;font-size:0.71rem;" onclick="fillEstTargets()">✨ เติม Gold/เป้า จากฟิสิกส์ 1D</button>
+            </div>
+            <div class="medal-input-grid">
+              <div class="medal-field bronze">
+                <label for="bronzeInput">🥉 Bronze</label>
+                <input id="bronzeInput" type="text" placeholder="เช่น 0:08.90" value="" oninput="syncMedalInputs('builder')" />
+              </div>
+              <div class="medal-field silver">
+                <label for="silverInput">🥈 Silver</label>
+                <input id="silverInput" type="text" placeholder="เช่น 0:06.80" value="" oninput="syncMedalInputs('builder')" />
+              </div>
+              <div class="medal-field gold">
+                <label for="goldInput">🥇 Gold</label>
+                <input id="goldInput" type="text" placeholder="เช่น 0:06.60" value="" oninput="syncMedalInputs('builder')" />
+              </div>
+              <div class="medal-field fast">
+                <label for="fastestInput">⚡ เร็วสุดที่คาดว่าจะทำได้</label>
+                <input id="fastestInput" type="text" placeholder="เช่น 0:06.46" value="" oninput="syncMedalInputs('builder')" />
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:0.74rem;color:var(--muted);">
+            <span>💡 คลิกซ้าย = วาง/หมุน/ทาสี • <strong>คลิกขวา</strong> = ลบทันที • กด <strong>R</strong> = หมุน 90° • วนชน Start = Circuit / ชน Finish = Sprint</span>
+            <button type="button" class="primary" style="font-size:0.84rem;padding:9px 16px;" onclick="sendGridToConsole()">🚀 ส่งผลวิเคราะห์ไปจูนใน Console →</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Analysis Report -->
+      <div class="analysis-grid">
+        <section class="card">
+          <div class="card-header">
+            <h2>3. ผลวิเคราะห์เรขาคณิต &amp; ฟิสิกส์ช่องต่อช่อง</h2>
+            <div class="badge-group">
+              <span id="gridArchBadge" class="badge neutral">-</span>
+              <span id="gridStatusBadge" class="badge neutral">กริดว่าง • รอวาง Start</span>
+            </div>
+          </div>
+
+          <div id="gridKpis" class="kpi-row"></div>
+          <div id="gridPhysicsStrip" class="physics-strip"></div>
+
+          <div>
+            <label>สัดส่วนพื้นผิวตลอดเส้นทาง</label>
+            <div id="surfBar" class="surf-bar"></div>
+            <div id="surfLegend" class="surf-legend" style="margin-top:6px;"></div>
+          </div>
+
+          <div>
+            <label>จุดอันตราย &amp; รอยต่อสำคัญที่ตรวจพบ (Transitions)</label>
+            <ul id="hazardList" class="hazard-list"></ul>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2>4. สเปกสมอง Virgil &amp; ค่าตั้งต้นที่คำนวณจากกริด 16×16</h2>
+            <span id="gridWeightBadge" class="badge amber">Est. ~0w</span>
+          </div>
+
+          <div id="gridBrainTable" class="brain-table"></div>
+
+          <div id="gridBrainNotes" class="alert-box info"></div>
+
+          <div>
+            <label>ผลปรับแต่งพารามิเตอร์เทรนเฉพาะสนามนี้ (ส่งต่อไปยัง Console อัตโนมัติ)</label>
+            <div id="gridTuneModBox" class="math-box"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 2: AI TUNING CONSOLE (Driven Directly by 16x16 Grid Analysis)    -->
+    <!-- ===================================================================== -->
+    <div id="viewConsole" class="view-section">
+      <div class="grid-main">
+        <!-- Left Panel -->
+        <section class="card">
+          <div class="card-header">
+            <h2>1. สนาม &amp; สถานะเทรน</h2>
+            <div class="btn-row">
+              <button type="button" class="success" style="padding:5px 10px;font-size:0.74rem;" onclick="saveCurrentTrack(false)">💾 เมมสนาม</button>
+              <button type="button" class="secondary" style="padding:5px 10px;font-size:0.74rem;" onclick="switchView('builder')">← แก้ไขกริด</button>
+            </div>
+          </div>
+
+          <div>
+            <label for="consoleTrackSelect">สลับสนามที่เมมไว้ (โหลดกริด + เหรียญ + Run Log ประจำสนาม)</label>
+            <select id="consoleTrackSelect" onchange="onConsoleTrackSelectChange()"></select>
+          </div>
+
+          <div class="badge-group">
+            <span id="tierBadge" class="badge neutral">Direct • 16w</span>
+            <span id="phaseBadge" class="badge">รอรับค่าพารามิเตอร์</span>
+            <span id="medalStatusBadge" class="badge neutral" style="display:none;">-</span>
+          </div>
+
+          <div class="model-switch">
+            <button type="button" id="btnVirgil" class="model-btn active virgil" onclick="setModel('Virgil')">
+              <strong>Virgil</strong>
+              <span>สมองเฉพาะสนามจากกริด 16×16</span>
+            </button>
+            <button type="button" id="btnDante" class="model-btn" onclick="setModel('Dante')">
+              <strong>Dante</strong>
+              <span>Generalist ข้ามสนาม (512w)</span>
+            </button>
+          </div>
+
+          <div id="trackMeta" class="track-meta"></div>
+
+          <div class="input-grid">
+            <div>
+              <label for="weightsInput">Weights (สมอง)</label>
+              <input id="weightsInput" type="number" min="0" step="1" value="0" oninput="updateConsole()" />
+            </div>
+            <div>
+              <label for="popInput">Cars / Gen (Pop)</label>
+              <input id="popInput" type="number" min="0" step="1" value="0" oninput="updateConsole()" />
+            </div>
+            <div>
+              <label for="genInput">Current Gen</label>
+              <input id="genInput" type="number" min="0" step="1" value="0" oninput="updateConsole()" />
+            </div>
+            <div>
+              <label for="timeInput">Best Lap Time</label>
+              <input id="timeInput" type="text" value="0" placeholder="0 หรือ 0:06.55" oninput="updateConsole()" />
+            </div>
+            <div>
+              <label for="stagInput">Stagnant Gens</label>
+              <input id="stagInput" type="number" min="0" step="1" value="0" oninput="updateConsole()" />
+            </div>
+            <div>
+              <label for="targetInput">⚡ เร็วสุดที่คาดว่าจะทำได้</label>
+              <input id="targetInput" type="text" value="" placeholder="0:00.00 (ซิงก์กับกริด)" oninput="syncMedalInputs('console')" />
+            </div>
+          </div>
+
+          <div class="quick-bar">
+            <button type="button" class="success" onclick="markNewBest()">🔥 ได้ NEW BEST (ล้าง Stagnant)</button>
+            <button type="button" class="warn" onclick="bumpGen(15)">⏩ +15 Gen (รันต่อแล้วยังนิ่ง)</button>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="primary" style="flex:1;" onclick="logRun()">บันทึก Run Log</button>
+            <button type="button" class="secondary" onclick="resetInputs()">รีเซ็ตเป็น 0</button>
+          </div>
+
+          <div id="brainSpecBox" class="alert-box info"></div>
+        </section>
+
+        <!-- Right Panel -->
+        <section class="card">
+          <div class="card-header">
+            <h2>2. ค่าจูนแนะนำ (เรียงตรงตามสไลเดอร์ในเกม)</h2>
+            <button type="button" class="secondary" style="padding:6px 12px;font-size:0.76rem;" onclick="copySettings()">คัดลอกค่าตั้งทั้งหมด</button>
+          </div>
+
+          <div>
+            <label>เลือกโหมดคำนวณ (กดสลับดูค่าเฟสอื่นได้ตลอด)</label>
+            <div class="phase-tabs">
+              <button type="button" id="tab_auto" class="phase-tab active" onclick="setPhaseOverride('auto')">
+                Auto<span>เลือกให้เอง</span>
+              </button>
+              <button type="button" id="tab_p1" class="phase-tab" onclick="setPhaseOverride('p1')">
+                Phase 1<span>เปิดหัว / หาทาง</span>
+              </button>
+              <button type="button" id="tab_p2" class="phase-tab p2" onclick="setPhaseOverride('p2')">
+                Phase 2<span>บีบไลน์ Apex</span>
+              </button>
+              <button type="button" id="tab_p3" class="phase-tab p3" onclick="setPhaseOverride('p3')">
+                Phase 3<span>รีด WR เสี้ยววิ</span>
+              </button>
+              <button type="button" id="tab_shock" class="phase-tab shock" onclick="setPhaseOverride('shock')">
+                Mini Shock<span>เขย่าทะลุหลุม</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="statusAlert" class="alert-box"></div>
+          <div id="nextStepBox" class="next-step-box"></div>
+
+          <div class="param-columns">
+            <div class="param-group">
+              <div class="param-group-title"><span>REWARDS</span><span class="step-tag">step: 0.5</span></div>
+              <div id="rewardsList" style="display:flex;flex-direction:column;gap:7px;"></div>
+            </div>
+            <div class="param-group">
+              <div class="param-group-title"><span>PENALTIES</span><span class="step-tag">step: 0.5</span></div>
+              <div id="penaltiesList" style="display:flex;flex-direction:column;gap:7px;"></div>
+            </div>
+            <div class="param-group">
+              <div class="param-group-title"><span>EVOLUTION</span><span class="step-tag">1 / 1% / 0.01 / 5%</span></div>
+              <div id="evolutionList" style="display:flex;flex-direction:column;gap:7px;"></div>
+            </div>
+          </div>
+
+          <div>
+            <label>Math Breakdown (สูตรคำนวณสด)</label>
+            <div id="mathBox" class="math-box"></div>
+          </div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>3. Run Log &amp; กราฟพัฒนาการเวลา</h2>
+          <button type="button" class="danger" style="padding:6px 12px;font-size:0.76rem;" onclick="clearLogs()">ล้าง Log</button>
+        </div>
+        <div class="chart-wrap">
+          <svg id="progressChart" viewBox="0 0 800 135" width="100%" height="100%" preserveAspectRatio="none"></svg>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Gen</th>
+                <th>โมเดล</th>
+                <th>Weights</th>
+                <th>เวลา (วิ)</th>
+                <th>Stagnant</th>
+                <th>เฟส / ค่าที่แนะนำ</th>
+              </tr>
+            </thead>
+            <tbody id="logTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">แจ้งเตือน</div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS: 6 SURFACES & 21 TRACK PIECES (EXACT ARC LENGTHS + FINISH)
+    // =========================================================================
+    const GRID_COLS = 16;
+    const GRID_ROWS = 16;
+    const CELL = 40;
+    const MAX_PIECES = 120;
+
+    const DIRS = [
+      { dx: 0, dy: -1 }, // 0 = N
+      { dx: 1, dy: 0 },  // 1 = E
+      { dx: 0, dy: 1 },  // 2 = S
+      { dx: -1, dy: 0 }  // 3 = W
+    ];
+
+    const SURFACES = {
+      asphalt: { id: "asphalt", name: "Asphalt", color: "#475569", stroke: "#94A3B8", grip: 1.00, speedMult: 1.00, accel: 1.00, brake: 1.00, desc: "Asphalt: Full grip. ถนนปกติ แรงยึดเกาะเต็มที่" },
+      dirt:    { id: "dirt",    name: "Dirt",    color: "#92400E", stroke: "#D97706", grip: 0.62, speedMult: 0.92, accel: 0.85, brake: 0.65, desc: "Dirt: Loose ground. แรงยึดเกาะต่ำ รถจะดริฟต์บานออกกว้าง" },
+      sand:    { id: "sand",    name: "Sand",    color: "#CA8A04", stroke: "#FDE047", grip: 0.72, speedMult: 0.58, accel: 0.55, brake: 1.15, desc: "Sand: Deep sand. ทรายลึก ชะลอความเร็วรถทุกคันลงอย่างมาก" },
+      ice:     { id: "ice",     name: "Ice",     color: "#0284C7", stroke: "#7DD3FC", grip: 0.28, speedMult: 0.95, accel: 0.55, brake: 0.30, desc: "Ice: Almost no grip. แทบไม่มีแรงยึดเกาะ ต้องเบรกแต่เนิ่นๆ และหักพวงมาลัยเบาๆ" },
+      rubber:  { id: "rubber",  name: "Rubber",  color: "#6D28D9", stroke: "#C4B5FD", grip: 1.35, speedMult: 0.82, accel: 1.05, brake: 1.25, desc: "Rubber: Sticky. ยึดเกาะโค้งแน่นเป็นพิเศษ แต่ความเร็วปลาย (Top speed) ลดลง" },
+      boost:   { id: "boost",   name: "Boost",   color: "#15803D", stroke: "#4ADE80", grip: 1.00, speedMult: 1.35, accel: 1.65, brake: 1.00, desc: "Boost: เร่งดันรถพุ่งไปข้างหน้าทะลุความเร็วปลายปกติ" }
+    };
+
+    const PIECE_CATEGORIES = [
+      { title: "จุดเริ่ม/เส้นชัย ทางตรง & โค้งระนาบ (หมุน 4 ทิศ)", ids: ["start", "finish", "straight", "tight", "corner", "sweeper", "hairpin", "sbend_r", "sbend_l"] },
+      { title: "เนิน ทางชัน & ลูกระนาด (หมุน 4 ทิศ)", ids: ["bump", "whoops", "hill", "jump", "big_jump", "mountain", "rollers", "plateau"] },
+      { title: "ทางม้วน & แพลตฟอร์มไร้กำแพง (หมุน 4 ทิศ)", ids: ["loop_r", "loop_l", "plat_str", "plat_crn"] }
+    ];
+
+    // Exact centerline arc lengths (summed as float, then rounded to nearest 10m just like the game!)
+    const ARC_TIGHT   = (Math.PI * 20) / 2;       // 31.4159m
+    const ARC_CORNER  = (Math.PI * 60) / 2;       // 94.2478m
+    const ARC_SWEEPER = (Math.PI * 100) / 2;      // 157.0796m
+    const ARC_HAIRPIN = Math.PI * 20;             // 62.8319m
+    const ARC_SBEND   = 2 * 50 * Math.asin(0.8);  // 92.7295m
+
+    const PIECES = {
+      start:    { id:"start",    name:"Start",           sizeLbl:"1×1", rangeLbl:"20m",    exactLen:20,          w:1, h:1, ports:[[0,0,2],[0,0,0]], kind:"start",    radius:999, angle:0,   wall:true },
+      finish:   { id:"finish",   name:"Finish",          sizeLbl:"1×1", rangeLbl:"20m",    exactLen:20,          w:1, h:1, ports:[[0,0,2],[0,0,0]], kind:"finish",   radius:999, angle:0,   wall:true },
+      straight: { id:"straight", name:"Straight",        sizeLbl:"1×1", rangeLbl:"40m",    exactLen:40,          w:1, h:1, ports:[[0,0,2],[0,0,0]], kind:"straight", radius:999, angle:0,   wall:true },
+      tight:    { id:"tight",    name:"Tight Corner",    sizeLbl:"1×1", rangeLbl:"31.4m",  exactLen:ARC_TIGHT,   w:1, h:1, ports:[[0,0,2],[0,0,1]], kind:"corner",   radius:20,  angle:90,  wall:true },
+      corner:   { id:"corner",   name:"Corner",          sizeLbl:"2×2", rangeLbl:"94.2m",  exactLen:ARC_CORNER,  w:2, h:2, ports:[[0,1,2],[1,0,1]], kind:"corner",   radius:60,  angle:90,  wall:true },
+      sweeper:  { id:"sweeper",  name:"Sweeper",         sizeLbl:"3×3", rangeLbl:"157.1m", exactLen:ARC_SWEEPER, w:3, h:3, ports:[[0,2,2],[2,0,1]], kind:"corner",   radius:100, angle:90,  wall:true },
+      hairpin:  { id:"hairpin",  name:"Hairpin",         sizeLbl:"1×2", rangeLbl:"62.8m",  exactLen:ARC_HAIRPIN, w:2, h:1, ports:[[0,0,2],[1,0,2]], kind:"hairpin",  radius:20,  angle:180, wall:true },
+      sbend_r:  { id:"sbend_r",  name:"S-Bend Right",    sizeLbl:"2×2", rangeLbl:"92.7m",  exactLen:ARC_SBEND,   w:2, h:2, ports:[[0,1,2],[1,0,0]], kind:"sbend",    radius:50,  angle:90,  wall:true },
+      sbend_l:  { id:"sbend_l",  name:"S-Bend Left",     sizeLbl:"2×2", rangeLbl:"92.7m",  exactLen:ARC_SBEND,   w:2, h:2, ports:[[1,1,2],[0,0,0]], kind:"sbend",    radius:50,  angle:90,  wall:true },
+
+      bump:     { id:"bump",     name:"Bump",            sizeLbl:"1×1", rangeLbl:"40m",    exactLen:40,          w:1, h:1, ports:[[0,0,2],[0,0,0]], kind:"rough",    radius:999, angle:0,   wall:true },
+      whoops:   { id:"whoops",   name:"Whoops",          sizeLbl:"1×1", rangeLbl:"40m",    exactLen:40,          w:1, h:1, ports:[[0,0,2],[0,0,0]], kind:"rough",    radius:999, angle:0,   wall:true },
+      hill:     { id:"hill",     name:"Hill",            sizeLbl:"2×1", rangeLbl:"80m",    exactLen:80,          w:1, h:2, ports:[[0,1,2],[0,0,0]], kind:"slope",    radius:999, angle:0,   wall:true },
+      jump:     { id:"jump",     name:"Jump",            sizeLbl:"1×1", rangeLbl:"40m",    exactLen:40,          w:1, h:1, ports:[[0,0,2],[0,0,0]], kind:"jump",     radius:999, angle:0,   wall:true },
+      big_jump: { id:"big_jump", name:"Big Jump",        sizeLbl:"2×1", rangeLbl:"80m",    exactLen:80,          w:1, h:2, ports:[[0,1,2],[0,0,0]], kind:"jump",     radius:999, angle:0,   wall:true },
+      mountain: { id:"mountain", name:"Mountain",        sizeLbl:"3×1", rangeLbl:"120m",   exactLen:120,         w:1, h:3, ports:[[0,2,2],[0,0,0]], kind:"slope",    radius:999, angle:0,   wall:true },
+      rollers:  { id:"rollers",  name:"Rollers",         sizeLbl:"2×1", rangeLbl:"80m",    exactLen:80,          w:1, h:2, ports:[[0,1,2],[0,0,0]], kind:"rough",    radius:999, angle:0,   wall:true },
+      plateau:  { id:"plateau",  name:"Plateau",         sizeLbl:"4×1", rangeLbl:"160m",   exactLen:160,         w:1, h:4, ports:[[0,3,2],[0,0,0]], kind:"slope",    radius:999, angle:0,   wall:true },
+
+      loop_r:   { id:"loop_r",   name:"Loop Right",      sizeLbl:"2×2", rangeLbl:"180m",   exactLen:180,         w:2, h:2, ports:[[0,0,3],[1,1,1]], kind:"loop",     radius:999, angle:0,   wall:true },
+      loop_l:   { id:"loop_l",   name:"Loop Left",       sizeLbl:"2×2", rangeLbl:"180m",   exactLen:180,         w:2, h:2, ports:[[0,1,3],[1,0,1]], kind:"loop",     radius:999, angle:0,   wall:true },
+      plat_str: { id:"plat_str", name:"Platform Str.",   sizeLbl:"1×1", rangeLbl:"40m",    exactLen:40,          w:1, h:1, ports:[[0,0,2],[0,0,0]], kind:"platform", radius:999, angle:0,   wall:false },
+      plat_crn: { id:"plat_crn", name:"Platform Corner", sizeLbl:"1×1", rangeLbl:"31.4m",  exactLen:ARC_TIGHT,   w:1, h:1, ports:[[0,0,2],[0,0,1]], kind:"plat_crn", radius:20,  angle:90,  wall:false }
+    };
+
+    function fmtGameDist(exactMeters) {
+      const rounded10 = Math.round(exactMeters / 10) * 10;
+      if (rounded10 >= 1000) return `${(rounded10 / 1000).toFixed(2)} km`;
+      return `${rounded10} m`;
+    }
+
+    // =========================================================================
+    // 2. 16x16 BLANK GRID BUILDER STATE & GEOMETRY ENGINE
+    // =========================================================================
+    let placedPieces = [];
+    let nextPieceUid = 1;
+    let currentTool = "place"; // 'place' | 'rotate' | 'paint' | 'erase'
+    let selectedPieceType = "start";
+    let selectedSurface = "asphalt";
+    let currentRot = 0;
+    let hoverCell = null;
+    let lastGridAnalysis = null;
+    let customTrackName = "";
+    let activeSavedTrackId = null;
+    let trackMedals = { bronze: "", silver: "", gold: "", fastest: "" };
+    let ioMode = "single"; // 'single' | 'library'
+    const SAVED_TRACKS_KEY = "dv_saved_tracks_v12";
+    const DRAFT_STATE_KEY = "dv_active_draft_v12";
+    const LOG_KEY_PREFIX = "dv_tuning_log_v12_";
+
+    function transformPiece(ptype, gx, gy, rot) {
+      const p = PIECES[ptype];
+      let w = p.w, h = p.h;
+      let ports = p.ports.map(pt => [pt[0], pt[1], pt[2]]);
+      for (let i = 0; i < (rot % 4); i++) {
+        ports = ports.map(([cx, cy, d]) => [h - 1 - cy, cx, (d + 1) % 4]);
+        const tmp = w; w = h; h = tmp;
+      }
+      const gports = ports.map(([cx, cy, d]) => ({ x: gx + cx, y: gy + cy, d }));
+      return { w, h, ports: gports };
+    }
+
+    function getPieceAt(cx, cy, ignoreId = null) {
+      for (let i = placedPieces.length - 1; i >= 0; i--) {
+        const it = placedPieces[i];
+        if (it.id === ignoreId) continue;
+        const { w, h } = transformPiece(it.t, it.x, it.y, it.r);
+        if (cx >= it.x && cx < it.x + w && cy >= it.y && cy < it.y + h) return it;
+      }
+      return null;
+    }
+
+    function canPlace(ptype, gx, gy, rot, ignoreId = null) {
+      const { w, h } = transformPiece(ptype, gx, gy, rot);
+      if (gx < 0 || gy < 0 || gx + w > GRID_COLS || gy + h > GRID_ROWS) return false;
+      for (let dx = 0; dx < w; dx++) {
+        for (let dy = 0; dy < h; dy++) {
+          if (getPieceAt(gx + dx, gy + dy, ignoreId)) return false;
+        }
+      }
+      return true;
+    }
+
+    function getSvgTransform(ptype, gx, gy, rot) {
+      const p = PIECES[ptype];
+      const W = p.w * CELL;
+      const H = p.h * CELL;
+      const px = gx * CELL;
+      const py = gy * CELL;
+      if (rot === 0) return `translate(${px},${py})`;
+      if (rot === 1) return `translate(${px + H},${py}) rotate(90)`;
+      if (rot === 2) return `translate(${px + W},${py + H}) rotate(180)`;
+      return `translate(${px},${py + W}) rotate(270)`;
+    }
+
+    function buildPieceSvgInner(ptype, surfId, isGhost) {
+      const p = PIECES[ptype];
+      const surf = SURFACES[surfId] || SURFACES.asphalt;
+      const S = CELL;
+      const rw = S * 0.60;
+      const wallW = S * 0.72;
+      const fill = surf.color;
+      const wallCol = p.wall ? "#E2E8F0" : "#38BDF8";
+      const op = isGhost ? 0.65 : 1;
+
+      const drawStraightRoad = (hCells, extraMarkup = "") => {
+        const H = hCells * S;
+        const xWall = (S - wallW) / 2;
+        const xRoad = (S - rw) / 2;
+        const dashWall = p.wall ? "" : `stroke-dasharray="4,3"`;
+        return `
+          <g opacity="${op}">
+            ${p.wall ? `<rect x="${xWall}" y="0" width="${wallW}" height="${H}" fill="#0F172A" stroke="${wallCol}" stroke-width="2" />`
+                     : `<rect x="${xRoad}" y="0" width="${rw}" height="${H}" fill="${fill}" stroke="#38BDF8" stroke-width="2" ${dashWall} />`}
+            <rect x="${xRoad}" y="0" width="${rw}" height="${H}" fill="${fill}" />
+            <line x1="${S/2}" y1="3" x2="${S/2}" y2="${H-3}" stroke="${surf.stroke}" stroke-width="1.4" stroke-dasharray="4,4" opacity="0.65" />
+            ${surfId === "boost" ? `<path d="M ${S*0.35} ${H*0.64} L ${S*0.5} ${H*0.44} L ${S*0.65} ${H*0.64}" fill="none" stroke="#BBF7D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
+            ${extraMarkup}
+          </g>
+        `;
+      };
+
+      if (ptype === "start") {
+        return drawStraightRoad(1, `
+          <rect x="${S*0.2}" y="${S*0.54}" width="${S*0.6}" height="4" fill="#FACC15" />
+          <path d="M ${S*0.32} ${S*0.36} L ${S*0.5} ${S*0.16} L ${S*0.68} ${S*0.36}" fill="none" stroke="#FACC15" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        `);
+      }
+
+      if (ptype === "finish") {
+        // Checkered finish strip + gantry bar across the middle of the 1x1 straight
+        const sq = 4;
+        let checks = "";
+        for (let i = 0; i < 6; i++) {
+          const cx = S * 0.2 + i * sq;
+          checks += `<rect x="${cx}" y="${S*0.5 - sq}" width="${sq}" height="${sq}" fill="${i % 2 === 0 ? "#F8FAFC" : "#0F172A"}" />`;
+          checks += `<rect x="${cx}" y="${S*0.5}" width="${sq}" height="${sq}" fill="${i % 2 === 0 ? "#0F172A" : "#F8FAFC"}" />`;
+        }
+        return drawStraightRoad(1, `
+          ${checks}
+          <line x1="${S*0.10}" y1="${S*0.5}" x2="${S*0.90}" y2="${S*0.5}" stroke="#38BDF8" stroke-width="2" opacity="0.9" />
+          <circle cx="${S*0.12}" cy="${S*0.5}" r="2.2" fill="#F8FAFC" />
+          <circle cx="${S*0.88}" cy="${S*0.5}" r="2.2" fill="#F8FAFC" />
+        `);
+      }
+
+      if (ptype === "straight") return drawStraightRoad(1);
+      if (ptype === "plat_str") return drawStraightRoad(1, `<text x="${S/2}" y="${S*0.56}" fill="#7DD3FC" font-size="7.5" font-weight="800" text-anchor="middle">PLAT</text>`);
+      if (ptype === "bump") return drawStraightRoad(1, `<line x1="${S*0.22}" y1="${S*0.5}" x2="${S*0.78}" y2="${S*0.5}" stroke="#FDE047" stroke-width="3.2" stroke-linecap="round"/>`);
+      if (ptype === "whoops") {
+        return drawStraightRoad(1, `
+          <line x1="${S*0.24}" y1="${S*0.25}" x2="${S*0.76}" y2="${S*0.25}" stroke="#FDBA74" stroke-width="2"/>
+          <line x1="${S*0.24}" y1="${S*0.5}" x2="${S*0.76}" y2="${S*0.5}" stroke="#FDBA74" stroke-width="2"/>
+          <line x1="${S*0.24}" y1="${S*0.75}" x2="${S*0.76}" y2="${S*0.75}" stroke="#FDBA74" stroke-width="2"/>
+        `);
+      }
+      if (ptype === "jump") {
+        return drawStraightRoad(1, `
+          <polygon points="${S*0.26},${S*0.76} ${S*0.74},${S*0.76} ${S*0.5},${S*0.20}" fill="#F59E0B" opacity="0.88"/>
+          <text x="${S/2}" y="${S*0.92}" fill="#FEF3C7" font-size="6.8" font-weight="800" text-anchor="middle">JUMP</text>
+        `);
+      }
+      if (ptype === "big_jump") {
+        return drawStraightRoad(2, `
+          <polygon points="${S*0.25},${S*1.65} ${S*0.75},${S*1.65} ${S*0.5},${S*0.32}" fill="#F59E0B" opacity="0.88"/>
+          <text x="${S/2}" y="${S*1.88}" fill="#FEF3C7" font-size="6.8" font-weight="800" text-anchor="middle">BIG JUMP</text>
+        `);
+      }
+      if (ptype === "hill") {
+        return drawStraightRoad(2, `
+          <path d="M ${S*0.32} ${S*1.32} L ${S*0.5} ${S*0.68} L ${S*0.68} ${S*1.32}" fill="none" stroke="#93C5FD" stroke-width="2.4"/>
+          <text x="${S/2}" y="${S*1.72}" fill="#E0F2FE" font-size="7.5" font-weight="800" text-anchor="middle">HILL</text>
+        `);
+      }
+      if (ptype === "mountain") {
+        return drawStraightRoad(3, `
+          <path d="M ${S*0.28} ${S*1.8} L ${S*0.5} ${S*0.8} L ${S*0.72} ${S*1.8}" fill="none" stroke="#93C5FD" stroke-width="2.6"/>
+          <text x="${S/2}" y="${S*2.48}" fill="#E0F2FE" font-size="7.5" font-weight="800" text-anchor="middle">MTN</text>
+        `);
+      }
+      if (ptype === "rollers") {
+        return drawStraightRoad(2, `
+          <line x1="${S*0.22}" y1="${S*0.45}" x2="${S*0.78}" y2="${S*0.45}" stroke="#FDE047" stroke-width="2.8"/>
+          <line x1="${S*0.22}" y1="${S*1.0}" x2="${S*0.78}" y2="${S*1.0}" stroke="#FDE047" stroke-width="2.8"/>
+          <line x1="${S*0.22}" y1="${S*1.55}" x2="${S*0.78}" y2="${S*1.55}" stroke="#FDE047" stroke-width="2.8"/>
+        `);
+      }
+      if (ptype === "plateau") {
+        return drawStraightRoad(4, `
+          <rect x="${S*0.24}" y="${S*0.8}" width="${S*0.52}" height="${S*2.4}" fill="rgba(255,255,255,0.12)" stroke="#93C5FD" stroke-width="1.5"/>
+          <text x="${S/2}" y="${S*2.08}" fill="#E0F2FE" font-size="7" font-weight="800" text-anchor="middle">BRIDGE</text>
+        `);
+      }
+
+      if (ptype === "tight") {
+        const pathD = `M ${S/2} ${S} A ${S/2} ${S/2} 0 0 1 ${S} ${S/2}`;
+        return `<g opacity="${op}"><path d="${pathD}" fill="none" stroke="${wallCol}" stroke-width="${wallW}" /><path d="${pathD}" fill="none" stroke="${fill}" stroke-width="${rw}" /><path d="${pathD}" fill="none" stroke="${surf.stroke}" stroke-width="1.4" stroke-dasharray="4,4" opacity="0.7" /></g>`;
+      }
+      if (ptype === "plat_crn") {
+        const m = (S - rw) / 2;
+        return `<g opacity="${op}"><path d="M ${m} ${S} L ${m} ${m} L ${S} ${m} L ${S} ${S-m} L ${S-m} ${S-m} L ${S-m} ${S} Z" fill="${fill}" stroke="#38BDF8" stroke-width="2" stroke-dasharray="4,3"/><path d="M ${S/2} ${S} L ${S/2} ${S/2} L ${S} ${S/2}" fill="none" stroke="${surf.stroke}" stroke-width="1.4" stroke-dasharray="4,4" opacity="0.7"/></g>`;
+      }
+      if (ptype === "corner") {
+        const pathD = `M ${S*0.5} ${S*2} A ${S*1.5} ${S*1.5} 0 0 1 ${S*2} ${S*0.5}`;
+        return `<g opacity="${op}"><path d="${pathD}" fill="none" stroke="${wallCol}" stroke-width="${wallW}" /><path d="${pathD}" fill="none" stroke="${fill}" stroke-width="${rw}" /><path d="${pathD}" fill="none" stroke="${surf.stroke}" stroke-width="1.5" stroke-dasharray="5,5" opacity="0.7" /></g>`;
+      }
+      if (ptype === "sweeper") {
+        const pathD = `M ${S*0.5} ${S*3} A ${S*2.5} ${S*2.5} 0 0 1 ${S*3} ${S*0.5}`;
+        return `<g opacity="${op}"><path d="${pathD}" fill="none" stroke="${wallCol}" stroke-width="${wallW}" /><path d="${pathD}" fill="none" stroke="${fill}" stroke-width="${rw}" /><path d="${pathD}" fill="none" stroke="${surf.stroke}" stroke-width="1.6" stroke-dasharray="6,5" opacity="0.7" /></g>`;
+      }
+      if (ptype === "hairpin") {
+        const pathD = `M ${S*0.5} ${S} L ${S*0.5} ${S*0.55} A ${S*0.5} ${S*0.42} 0 0 1 ${S*1.5} ${S*0.55} L ${S*1.5} ${S}`;
+        return `<g opacity="${op}"><path d="${pathD}" fill="none" stroke="${wallCol}" stroke-width="${wallW}" /><path d="${pathD}" fill="none" stroke="${fill}" stroke-width="${rw}" /><path d="${pathD}" fill="none" stroke="${surf.stroke}" stroke-width="1.4" stroke-dasharray="4,4" opacity="0.75" /></g>`;
+      }
+      if (ptype === "sbend_r") {
+        const pathD = `M ${S*0.5} ${S*2} C ${S*0.5} ${S*0.9}, ${S*1.5} ${S*1.1}, ${S*1.5} 0`;
+        return `<g opacity="${op}"><path d="${pathD}" fill="none" stroke="${wallCol}" stroke-width="${wallW}" /><path d="${pathD}" fill="none" stroke="${fill}" stroke-width="${rw}" /><path d="${pathD}" fill="none" stroke="${surf.stroke}" stroke-width="1.5" stroke-dasharray="5,5" opacity="0.75" /></g>`;
+      }
+      if (ptype === "sbend_l") {
+        const pathD = `M ${S*1.5} ${S*2} C ${S*1.5} ${S*0.9}, ${S*0.5} ${S*1.1}, ${S*0.5} 0`;
+        return `<g opacity="${op}"><path d="${pathD}" fill="none" stroke="${wallCol}" stroke-width="${wallW}" /><path d="${pathD}" fill="none" stroke="${fill}" stroke-width="${rw}" /><path d="${pathD}" fill="none" stroke="${surf.stroke}" stroke-width="1.5" stroke-dasharray="5,5" opacity="0.75" /></g>`;
+      }
+      if (ptype === "loop_r") {
+        const pathD = `M 0 ${S*0.5} C ${S*0.9} ${S*0.5}, ${S*1.1} ${S*1.5}, ${S*2} ${S*1.5}`;
+        return `<g opacity="${op}"><path d="${pathD}" fill="none" stroke="${wallCol}" stroke-width="${wallW}" /><path d="${pathD}" fill="none" stroke="${fill}" stroke-width="${rw}" /><ellipse cx="${S}" cy="${S}" rx="${S*0.42}" ry="${S*0.60}" fill="none" stroke="#38BDF8" stroke-width="4.5" opacity="0.9"/><ellipse cx="${S}" cy="${S}" rx="${S*0.42}" ry="${S*0.60}" fill="none" stroke="#0B1220" stroke-width="1.4" stroke-dasharray="4,3"/><text x="${S}" y="${S+3}" fill="#F8FAFC" font-size="7.8" font-weight="800" text-anchor="middle">LOOP R</text></g>`;
+      }
+      if (ptype === "loop_l") {
+        const pathD = `M 0 ${S*1.5} C ${S*0.9} ${S*1.5}, ${S*1.1} ${S*0.5}, ${S*2} ${S*0.5}`;
+        return `<g opacity="${op}"><path d="${pathD}" fill="none" stroke="${wallCol}" stroke-width="${wallW}" /><path d="${pathD}" fill="none" stroke="${fill}" stroke-width="${rw}" /><ellipse cx="${S}" cy="${S}" rx="${S*0.42}" ry="${S*0.60}" fill="none" stroke="#38BDF8" stroke-width="4.5" opacity="0.9"/><ellipse cx="${S}" cy="${S}" rx="${S*0.42}" ry="${S*0.60}" fill="none" stroke="#0B1220" stroke-width="1.4" stroke-dasharray="4,3"/><text x="${S}" y="${S+3}" fill="#F8FAFC" font-size="7.8" font-weight="800" text-anchor="middle">LOOP L</text></g>`;
+      }
+      return "";
+    }
+
+    function portEdgePoint(pt) {
+      const S = CELL;
+      const cx = pt.x * S + S / 2;
+      const cy = pt.y * S + S / 2;
+      if (pt.d === 0) return [cx, pt.y * S];
+      if (pt.d === 1) return [(pt.x + 1) * S, cy];
+      if (pt.d === 2) return [cx, (pt.y + 1) * S];
+      return [pt.x * S, cy];
+    }
+
+    // =========================================================================
+    // 3. CHANNEL-BY-CHANNEL PHYSICS & GEOMETRY TRACK ANALYZER ENGINE (v11)
+    // =========================================================================
+    function simulateTrackPhysics(steps, startPiece, isCircuit) {
+      // Calibrated against in-game Gold benchmarks:
+      // Rookie Arch (308.5m Sprint ~6.5s), Breeze Oval (1028m Circuit ~16.0s), Frost Rink (948m Ice ~19.3s)
+      const V_TOP = 64.0;   // m/s asphalt top speed
+      const A_BASE = 18.0;  // m/s^2 base launch/accel
+      const B_BASE = 36.0;  // m/s^2 base braking decel
+      const LAT_G = 75.0;   // m/s^2 lateral grip limit
+
+      const segList = [];
+      for (let i = 0; i < steps.length; i++) {
+        const st = steps[i];
+        const p = PIECES[st.piece.t];
+        if (p.exactLen <= 0) continue;
+        segList.push({
+          stepIdx: i,
+          len: p.exactLen,
+          radius: p.radius,
+          surf: st.piece.s || "asphalt",
+          kind: p.kind,
+          name: p.name
+        });
+      }
+      if (isCircuit && startPiece) {
+        segList.push({
+          stepIdx: 0,
+          len: 20,
+          radius: 999,
+          surf: startPiece.s || "asphalt",
+          kind: "start",
+          name: "Start (ขาเข้า)"
+        });
+      }
+
+      const nodes = [];
+      for (const seg of segList) {
+        const n = Math.max(1, Math.round(seg.len / 8.0));
+        const dl = seg.len / n;
+        const s = SURFACES[seg.surf] || SURFACES.asphalt;
+        let vSurfTop = V_TOP * s.speedMult;
+        if (seg.kind === "rough") vSurfTop *= 0.85;
+        else if (seg.kind === "slope") vSurfTop *= 0.94;
+
+        let vLim = vSurfTop;
+        if (seg.radius < 900) {
+          let vCorner = Math.sqrt(LAT_G * s.grip * seg.radius);
+          if (seg.kind === "hairpin") vCorner *= 0.90;
+          else if (seg.kind === "plat_crn") vCorner *= 0.82;
+          else if (seg.kind === "sbend") vCorner *= 0.94;
+          vLim = Math.min(vSurfTop, vCorner);
+        }
+        for (let k = 0; k < n; k++) {
+          nodes.push({
+            stepIdx: seg.stepIdx,
+            dl,
+            vLim,
+            a: A_BASE * s.accel,
+            b: B_BASE * s.brake,
+            radius: seg.radius,
+            surf: seg.surf,
+            kind: seg.kind,
+            name: seg.name
+          });
+        }
+      }
+
+      const m = nodes.length;
+      if (m === 0) {
+        return { estTime: 0, maxV: 0, minV: 0, minCornerV: 0, brakeZones: 0, maxBrakeDrop: 0, maxBrakeDist: 0, brakingStepIndices: new Set() };
+      }
+
+      const v = nodes.map(nd => nd.vLim);
+      const passes = isCircuit ? 2 : 1;
+
+      // Backward pass (braking constraints)
+      for (let pass = 0; pass < passes; pass++) {
+        for (let i = m - 1; i >= 0; i--) {
+          const nxt = isCircuit ? (i + 1) % m : (i + 1 < m ? i + 1 : -1);
+          if (nxt !== -1) {
+            const vAllow = Math.sqrt(v[nxt] * v[nxt] + 2 * nodes[i].b * nodes[i].dl);
+            if (vAllow < v[i]) v[i] = vAllow;
+          }
+        }
+      }
+
+      // Forward pass (acceleration constraints)
+      let vCur = isCircuit ? v[m - 1] : 2.0;
+      for (let pass = 0; pass < passes; pass++) {
+        if (!isCircuit) vCur = 2.0;
+        for (let i = 0; i < m; i++) {
+          const vAcc = Math.sqrt(vCur * vCur + 2 * nodes[i].a * nodes[i].dl);
+          if (vAcc < v[i]) v[i] = vAcc;
+          vCur = v[i];
+        }
+      }
+
+      // Final backward pass for circuit boundary consistency
+      if (isCircuit) {
+        for (let i = m - 1; i >= 0; i--) {
+          const nxt = (i + 1) % m;
+          const vAllow = Math.sqrt(v[nxt] * v[nxt] + 2 * nodes[i].b * nodes[i].dl);
+          if (vAllow < v[i]) v[i] = vAllow;
+        }
+      }
+
+      let estTime = 0;
+      let maxV = 0;
+      let minV = 999;
+      let minCornerV = 999;
+      let brakeZones = 0;
+      let maxBrakeDrop = 0;
+      let maxBrakeDist = 0;
+      let curDrop = 0;
+      let curBDist = 0;
+      let inBrake = false;
+      const brakingStepIndices = new Set();
+
+      for (let i = 0; i < m; i++) {
+        const vPrev = isCircuit ? v[(i - 1 + m) % m] : (i === 0 ? 2.0 : v[i - 1]);
+        const vAvg = Math.max(4.0, 0.5 * (vPrev + v[i]));
+        estTime += nodes[i].dl / vAvg;
+        if (v[i] > maxV) maxV = v[i];
+        if (v[i] < minV) minV = v[i];
+        if (nodes[i].radius < 900 && v[i] < minCornerV) minCornerV = v[i];
+
+        const dv = vPrev - v[i];
+        if (dv > 0.8) {
+          if (!inBrake) {
+            inBrake = true;
+            brakeZones++;
+          }
+          curDrop += dv;
+          curBDist += nodes[i].dl;
+          if (curDrop > maxBrakeDrop) maxBrakeDrop = curDrop;
+          if (curBDist > maxBrakeDist) maxBrakeDist = curBDist;
+          const nxtIdx = isCircuit ? (i + 1) % m : Math.min(m - 1, i + 1);
+          brakingStepIndices.add(nodes[nxtIdx].stepIdx);
+        } else {
+          inBrake = false;
+          curDrop = 0;
+          curBDist = 0;
+        }
+      }
+
+      return {
+        estTime: Math.max(0.5, Number(estTime.toFixed(2))),
+        maxV: Number(maxV.toFixed(1)),
+        minV: minV < 999 ? Number(minV.toFixed(1)) : 0,
+        minCornerV: minCornerV < 999 ? Number(minCornerV.toFixed(1)) : Number(maxV.toFixed(1)),
+        brakeZones,
+        maxBrakeDrop: Number(maxBrakeDrop.toFixed(1)),
+        maxBrakeDist: Math.round(maxBrakeDist),
+        brakingStepIndices
+      };
+    }
+
+    function analyzeGridTrack() {
+      const totalPlaced = placedPieces.length;
+      const startPiece = placedPieces.find(p => p.t === "start");
+
+      if (!startPiece) {
+        return {
+          valid: false,
+          reason: "กระดานยังว่างหรือยังไม่ได้วางจุด Start — เลือก Start (1×1) กด R หมุนทิศออกตัว แล้วคลิกวางบนกริด 16×16",
+          totalPlaced,
+          connectedCount: 0,
+          steps: [],
+          totalDistExact: 0
+        };
+      }
+
+      const piecePorts = new Map();
+      placedPieces.forEach(it => piecePorts.set(it.id, transformPiece(it.t, it.x, it.y, it.r)));
+
+      const startTf = piecePorts.get(startPiece.id);
+      const steps = [];
+      const visitedIds = new Set([startPiece.id]);
+
+      steps.push({
+        piece: startPiece,
+        entryPort: startTf.ports[0],
+        exitPort: startTf.ports[1],
+        inHeading: startTf.ports[1].d,
+        outHeading: startTf.ports[1].d,
+        turnDir: "straight"
+      });
+
+      let curExit = startTf.ports[1];
+      let isCircuit = false;
+      let hitFinish = false;
+
+      while (true) {
+        const nx = curExit.x + DIRS[curExit.d].dx;
+        const ny = curExit.y + DIRS[curExit.d].dy;
+        const opp = (curExit.d + 2) % 4;
+        let found = null;
+
+        for (const it of placedPieces) {
+          const tf = piecePorts.get(it.id);
+          for (let pi = 0; pi < tf.ports.length; pi++) {
+            const pt = tf.ports[pi];
+            if (pt.x === nx && pt.y === ny && pt.d === opp) {
+              found = { piece: it, entryPort: pt, exitPort: tf.ports[1 - pi] };
+              break;
+            }
+          }
+          if (found) break;
+        }
+
+        if (!found) break;
+        if (found.piece.id === startPiece.id) {
+          isCircuit = true;
+          break;
+        }
+        if (visitedIds.has(found.piece.id)) break;
+
+        visitedIds.add(found.piece.id);
+        const inH = (found.entryPort.d + 2) % 4;
+        const outH = found.exitPort.d;
+        const spec = PIECES[found.piece.t];
+        let turnDir = "straight";
+
+        if (spec.kind === "sbend") {
+          turnDir = found.piece.t === "sbend_r" ? "s_right" : "s_left";
+        } else if (spec.kind === "loop") {
+          turnDir = found.piece.t === "loop_r" ? "loop_r" : "loop_l";
+        } else if (outH === (inH + 1) % 4) {
+          turnDir = "right";
+        } else if (outH === (inH + 3) % 4) {
+          turnDir = "left";
+        } else if (outH === (inH + 2) % 4) {
+          const hx = DIRS[inH].dx, hy = DIRS[inH].dy;
+          const dx = found.exitPort.x - found.entryPort.x;
+          const dy = found.exitPort.y - found.entryPort.y;
+          const cross = hx * dy - hy * dx;
+          turnDir = cross >= 0 ? "u_right" : "u_left";
+        }
+
+        steps.push({
+          piece: found.piece,
+          entryPort: found.entryPort,
+          exitPort: found.exitPort,
+          inHeading: inH,
+          outHeading: outH,
+          turnDir
+        });
+
+        if (found.piece.t === "finish") {
+          hitFinish = true;
+          break;
+        }
+
+        curExit = found.exitPort;
+      }
+
+      const trackState = isCircuit ? "circuit" : (hitFinish ? "sprint" : "open");
+      const modeLabel = isCircuit ? "Circuit" : (hitFinish ? "Sprint" : "ยังไม่ปิดปลาย");
+
+      // Run 1D Forward-Backward Speed Profile Physics Simulator!
+      const phys = simulateTrackPhysics(steps, startPiece, isCircuit);
+
+      let totalDistExact = 0;
+      const surfDist = { asphalt: 0, dirt: 0, sand: 0, ice: 0, rubber: 0, boost: 0 };
+      let leftTurns = 0, rightTurns = 0;
+      let totalCorners = 0;
+      let tightCount = 0, cornerCount = 0, sweeperCount = 0, hairpinCount = 0, sbendCount = 0;
+      let jumpCount = 0, roughCount = 0, slopeCount = 0, loopCount = 0, platformCount = 0, platCornerCount = 0;
+      let minRadius = 999;
+      let maxRunup = 0;
+      let curRunup = 0;
+      let curBoostCarry = 0;
+      let prevTurnSide = null;
+      let alternatingTurns = 0;
+      let surfaceTransitions = 0;
+
+      const hazards = [];
+      let hasBoostIntoCorner = false;
+      let hasIceCorner = false;
+      let hasDirtCorner = false;
+      let hasRubberCorner = false;
+      let hasSand = false;
+      let hasJumpIntoCorner = false;
+
+      if (isCircuit && steps.length > 1) {
+        let backRun = 0;
+        for (let i = steps.length - 1; i >= 1; i--) {
+          const sp = PIECES[steps[i].piece.t];
+          if (sp.radius === 999 && sp.kind !== "loop") backRun += sp.exactLen;
+          else break;
+        }
+        curRunup = backRun + 20;
+      }
+
+      for (let i = 0; i < steps.length; i++) {
+        const st = steps[i];
+        const p = PIECES[st.piece.t];
+        const sId = st.piece.s || "asphalt";
+        const prevStep = i > 0 ? steps[i - 1] : (isCircuit ? steps[steps.length - 1] : null);
+        const prevP = prevStep ? PIECES[prevStep.piece.t] : null;
+        const prevSurf = prevStep ? (prevStep.piece.s || "asphalt") : sId;
+
+        totalDistExact += p.exactLen;
+        if (p.exactLen > 0) {
+          surfDist[sId] = (surfDist[sId] || 0) + p.exactLen;
+          if (prevStep && prevSurf !== sId && prevP.exactLen > 0) surfaceTransitions++;
+        }
+
+        if (p.kind === "finish") continue;
+
+        const isCornerish = (p.kind === "corner" || p.kind === "hairpin" || p.kind === "sbend" || p.kind === "plat_crn");
+        if (sId === "sand") hasSand = true;
+
+        if (p.kind === "jump") jumpCount++;
+        if (p.kind === "rough") roughCount++;
+        if (p.kind === "slope") slopeCount++;
+        if (p.kind === "loop") loopCount++;
+        if (p.kind === "platform") platformCount++;
+        if (p.kind === "plat_crn") { platformCount++; platCornerCount++; }
+
+        if (isCornerish) {
+          totalCorners++;
+          minRadius = Math.min(minRadius, p.radius);
+          if (p.id === "tight") tightCount++;
+          if (p.id === "corner") cornerCount++;
+          if (p.id === "sweeper") sweeperCount++;
+          if (p.id === "hairpin") hairpinCount++;
+          if (p.kind === "sbend") sbendCount++;
+
+          if (st.turnDir === "left" || st.turnDir === "u_left") leftTurns++;
+          if (st.turnDir === "right" || st.turnDir === "u_right") rightTurns++;
+          if (st.turnDir === "s_right" || st.turnDir === "s_left") { leftTurns++; rightTurns++; alternatingTurns++; }
+
+          const side = (st.turnDir === "left" || st.turnDir === "u_left") ? "L"
+                     : (st.turnDir === "right" || st.turnDir === "u_right") ? "R" : null;
+          if (side && prevTurnSide && side !== prevTurnSide) alternatingTurns++;
+          if (side) prevTurnSide = side;
+
+          const effectiveEntrySpeed = curRunup + curBoostCarry;
+          maxRunup = Math.max(maxRunup, effectiveEntrySpeed);
+
+          if (curBoostCarry > 0 && phys.brakingStepIndices.has(i)) {
+            hasBoostIntoCorner = true;
+            hazards.push({ sev: "crit", text: `ช่อง #${i+1} (${p.name}): พุ่งจาก Boost เกินลิมิตโค้ง R=${p.radius}m → ต้องเปิด Speed + Curve preview ≥ 2 เพื่อชะลอก่อนเข้า` });
+          } else if (phys.brakingStepIndices.has(i) && p.radius <= 20 && sId !== "rubber") {
+            hazards.push({ sev: "crit", text: `ช่อง #${i+1} (${p.name}): ฟิสิกส์ชี้ว่าเป็นจุดเบรกหนักเข้าหักศอก R=20m → ต้องเปิด Speed = ON` });
+          }
+
+          if (prevP && prevP.kind === "jump") {
+            hasJumpIntoCorner = true;
+            hazards.push({ sev: "crit", text: `ช่อง #${i}→#${i+1}: เนินกระโดด (${prevP.name}) ต่อเข้าโค้ง (${p.name}) → รถลอยเบรกกลางอากาศไม่ได้ ต้องเปิด Speed + Curve ≥ 2` });
+          }
+
+          if (sId === "ice") {
+            hasIceCorner = true;
+            hazards.push({ sev: "crit", text: `ช่อง #${i+1} (${p.name} • Ice): โค้งน้ำแข็งแรงยึดเกาะต่ำมาก → เปิด Slip = ON, เบรกแต่เนิ่นๆ, ลดแรงหักพวงมาลัย` });
+          } else if (sId === "dirt") {
+            hasDirtCorner = true;
+            hazards.push({ sev: "warn", text: `ช่อง #${i+1} (${p.name} • Dirt): โค้งดินรถดริฟต์บาน → เปิด Slip = ON และถ่าง FOV เผื่อมุมขวางลำ` });
+          } else if (sId === "rubber") {
+            hasRubberCorner = true;
+          }
+
+          curRunup = p.radius >= 100 ? Math.min(curRunup, 40) : 0;
+          curBoostCarry = 0;
+        } else {
+          if (sId === "sand") { curRunup = 0; curBoostCarry = 0; }
+          else if (sId === "boost") { curRunup += p.exactLen; curBoostCarry = Math.min(160, curBoostCarry + 80); }
+          else if (sId === "rubber") { curRunup = Math.min(60, curRunup + p.exactLen * 0.5); curBoostCarry = Math.max(0, curBoostCarry - 40); }
+          else { curRunup += p.exactLen; curBoostCarry = Math.max(0, curBoostCarry - 20); }
+        }
+      }
+
+      if (isCircuit) {
+        const startSurf = startPiece.s || "asphalt";
+        totalDistExact += 20;
+        surfDist[startSurf] = (surfDist[startSurf] || 0) + 20;
+      }
+
+      // Track-level physics & geometry flags
+      const hasBothDirs = (leftTurns > 0 && rightTurns > 0);
+      const hasIce = surfDist.ice > 0;
+      const hasDirt = surfDist.dirt > 0;
+      const hasBoost = surfDist.boost > 0;
+      const isSlip = hasIce || hasDirt;
+      const iceRatio = surfDist.ice / Math.max(1, totalDistExact);
+      const isPureStraight = (totalCorners === 0 && loopCount === 0);
+      const needBraking = (phys.maxBrakeDrop >= 5.0);
+      const hasHardBraking = (phys.maxBrakeDrop >= 14.0) || hairpinCount > 0;
+
+      // Global hazards & contextual guidance
+      if (trackState === "open") {
+        hazards.unshift({ sev: "warn", text: `ปลายสนามยังไม่ปิด — วางชิ้น Finish (20m) ปิดท้ายสำหรับสนาม Sprint หรือวนถนนกลับมาเชื่อมจุด Start (+20m ขาเข้า) สำหรับสนาม Circuit` });
+      }
+      if (isPureStraight && platformCount === 0) {
+        hazards.push({ sev: "good", text: `สนามทางตรงล้วน (0 โค้ง): ไม่ต้องเปิด Curve Preview และไม่ต้องส่อง Ray ไกล — เน้นล็อกพวงมาลัยนิ่ง (Smooth steering 0.5) + กด GAS เต็มหลอด` });
+      }
+      if (loopCount > 0) hazards.push({ sev: "info", text: `มีทางม้วนตีลังกา (${loopCount} จุด): ต้องอัดความเร็วเข้าลูปให้ถึงเกณฑ์ → เปิด Speed = ON และดัน Speed Reward ช่วง Phase 1 = 2.0` });
+      if (platformCount > 0) hazards.push({ sev: "crit", text: `มีแพลตฟอร์มไร้กำแพง (${platformCount} ชิ้น${platCornerCount ? `, หักศอก ${platCornerCount}` : ""}): หลุดขอบคือตกทันที → เปิด Penalty "Stay on the road" ช่วยประคอง` });
+      if (hasSand) hazards.push({ sev: "info", text: `มีพื้นทรายลึก (Sand ${Math.round(surfDist.sand)}m): รถจะโดนหน่วงช้าลงมาก ความเร็วเข้าโค้งถัดไปจะต่ำลงตามจริง` });
+      if (hasRubberCorner) hazards.push({ sev: "good", text: `มีพื้นยางเหนียวบนโค้ง (Rubber): แรงยึดเกาะสูง เข้าโค้งได้คมขึ้นโดยไม่บานง่าย แต่ความเร็วปลายจะถูกจำกัด` });
+      if (roughCount > 0) hazards.push({ sev: "warn", text: `มีทางขรุขระ/ลูกระนาด (${roughCount} ชิ้น): เสี่ยงพวงมาลัยสะบัดตอนล้อกระเด้ง → เพิ่ม Smooth steering 0.5 ใน Phase 1–2` });
+      if (hasIce && !hasIceCorner) hazards.push({ sev: "warn", text: `มีทางตรงน้ำแข็ง (Ice ${Math.round(surfDist.ice)}m): แรงยึดเกาะต่ำมาก หากหักพวงมาลัยแรงจะเสียอาการ → เพิ่ม Smooth steering 0.5` });
+      if (hazards.length === 0) {
+        hazards.push({ sev: "good", text: `สนามทางเรียบอัดคันเร่งเต็มหลอดได้ตลอด (0 จุดเบรก) เหมาะกับสมอง Direct ขนาดเล็กสุดเพื่อให้คอนเวิร์จเข้า WR ไวสุด` });
+      }
+
+      // =======================================================================
+      // 4. PHYSICS-DRIVEN VIRGIL BRAIN ARCHITECTURE & ARCHETYPE CLASSIFICATION
+      // =======================================================================
+      const reasons = [];
+      let archetype = { id: "flow", label: "🏎️ Full-Throttle Flow", badgeClass: "badge green" };
+
+      let needSpeed = false;
+      let needSteering = false;
+      let needSlip = false;
+      let needTrackPos = false;
+      let rays = 5;
+      let fov = 100;
+      let range = 250;
+      let curvePreview = 0;
+      let hiddenLayers = [];
+      let hiddenLabel = "None (Direct)";
+      let complexity = 0;
+
+      if (isPureStraight && platformCount === 0) {
+        // CASE A: Pure Straight / Drag Track (0 corners, walled)
+        archetype = { id: "drag", label: "⚡ Pure Drag (ทางตรงล้วน)", badgeClass: "badge" };
+        rays = 3;
+        fov = 60;
+        range = Math.min(150, Math.max(80, Math.round((totalDistExact * 1.1) / 10) * 10));
+        curvePreview = 0;
+        needSpeed = false;
+        needSteering = false;
+        needSlip = false;
+        needTrackPos = false;
+        hiddenLayers = [];
+        hiddenLabel = "None (Direct)";
+        complexity = 0;
+
+        reasons.push(`ไม่มีโค้งเลย (0 โค้ง) → ปิด Curve Preview = 0 และปิด Extra Senses ทั้งหมดเพื่อตัด Weight ขยะ`);
+        reasons.push(`ใช้ Distance Rays ต่ำสุด (${rays} เส้น หรือค่าต่ำสุดที่เกมยอม), FOV แคบ ${fov}°, Range ${range} แค่พอเช็กผนังซ้าย-ขวา`);
+        reasons.push(`สมอง Direct (~8w) จะล็อกพวงมาลัยตรงและเหยียบ GAS เต็มหลอดได้ในไม่กี่ Gen`);
+      } else if (isPureStraight && platformCount > 0) {
+        // CASE B: Pure Straight on No-Wall Platform
+        archetype = { id: "plat_drag", label: "🧱 Straight Platform", badgeClass: "badge amber" };
+        rays = 5;
+        fov = 80;
+        range = Math.min(180, Math.max(100, Math.round((totalDistExact * 1.1) / 10) * 10));
+        curvePreview = 0;
+        needSpeed = false;
+        needSteering = false;
+        needSlip = hasIce;
+        needTrackPos = false;
+        complexity = hasIce ? 3 : 1;
+        hiddenLayers = hasIce ? [4] : [];
+        hiddenLabel = hasIce ? "1 layer (4)" : "None (Direct)";
+
+        reasons.push(`ทางตรงไร้กำแพง (Platform) → ปิด Curve = 0 แต่ใช้ ${rays} เส้น / FOV ${fov}° เพื่อจับขอบเหวซ้าย-ขวา`);
+        reasons.push(`เปิด Penalty "Stay on the road" แทน Wall penalty เพื่อดัดรถให้อยู่กลางแผ่น`);
+      } else {
+        // CASE C: Tracks with Corners / Loops
+        needSpeed = needBraking || loopCount > 0 || hairpinCount > 0 || platCornerCount > 0 || hasJumpIntoCorner || (sbendCount > 0 && phys.maxV > 45);
+        needSlip = hasIceCorner || hasDirtCorner || (hasIce && (totalCorners > 0 || platformCount > 0));
+        needSteering = (hasBothDirs && (totalCorners >= 3 || sbendCount > 0 || needBraking || platCornerCount > 0)) || hairpinCount > 0;
+        if (totalCorners <= 2 && hairpinCount === 0 && platCornerCount === 0 && sbendCount === 0) {
+          needSteering = false;
+        }
+        needTrackPos = (surfaceTransitions >= 4 && (hasIce || hasDirt || hasBoost)) || (platformCount >= 3 && hasBothDirs);
+
+        // Archetype classification
+        if (platformCount > 0) archetype = { id: "platform", label: "🧱 No-Wall Platform", badgeClass: "badge red" };
+        else if (hasIceCorner || hasDirtCorner) archetype = { id: "drift", label: "❄️ Low-Grip Drift", badgeClass: "badge" };
+        else if (loopCount > 0 || hasJumpIntoCorner) archetype = { id: "stunt", label: "🎢 Stunt / Combo", badgeClass: "badge amber" };
+        else if (hasHardBraking || (hasBothDirs && needBraking)) archetype = { id: "tech", label: "🛑 Technical Braking", badgeClass: "badge red" };
+        else if (hasBothDirs) archetype = { id: "alt", label: "🔀 Alternating Flow", badgeClass: "badge amber" };
+        else if (needBraking) archetype = { id: "tight", label: "↩️ Tight Cornering", badgeClass: "badge amber" };
+        else archetype = { id: "flow", label: "🏎️ Full-Throttle Flow", badgeClass: "badge green" };
+
+        // Curve Preview driven by braking distance & alternating corners
+        if (phys.maxBrakeDist >= 55 || hasJumpIntoCorner || (hasBoostIntoCorner && (hasBothDirs || minRadius <= 20))) {
+          curvePreview = (hasBothDirs || hairpinCount > 0 || hasIceCorner) ? 3 : 2;
+        } else if (needBraking || hairpinCount > 0 || platCornerCount > 0 || (hasBothDirs && totalCorners >= 4)) {
+          curvePreview = (hasBothDirs || hairpinCount > 0 || phys.maxBrakeDist >= 36) ? 2 : 1;
+        } else if (totalCorners >= 1) {
+          curvePreview = 1;
+        } else {
+          curvePreview = 0;
+        }
+
+        // Rays driven by corner tightness, direction switching & no-wall platforms
+        if (platCornerCount > 0 || hairpinCount > 0 || (hasIceCorner && hasBothDirs) || (minRadius <= 20 && hasBothDirs)) {
+          rays = 9;
+        } else if (hasBothDirs || hasIceCorner || hasDirtCorner || minRadius <= 20 || platformCount > 0 || loopCount > 0) {
+          rays = 7;
+        } else {
+          rays = 5;
+        }
+
+        // FOV driven by sharpest turn angle & slip angle
+        if (hairpinCount > 0 || hasIceCorner) fov = 130;
+        else if (minRadius <= 20 || platCornerCount > 0 || hasDirtCorner) fov = 120;
+        else if (hasBothDirs) fov = 115;
+        else if (totalCorners > 0) fov = 100;
+        else fov = 80;
+
+        // Range driven by physics speed + actual braking distance
+        let lookahead = phys.maxV * 4.0 + phys.maxBrakeDist * 1.6;
+        if (totalDistExact < 260 && !hasIce && !hasBoostIntoCorner) {
+          lookahead = Math.min(lookahead, Math.max(160, totalDistExact * 0.95));
+        }
+        range = Math.min(300, Math.max(120, Math.round(lookahead / 10) * 10));
+
+        // Complexity score -> Hidden Layers
+        if (needBraking) complexity += 2;
+        if (hasHardBraking) complexity += 1;
+        if (hasBothDirs) complexity += 2;
+        if (totalCorners >= 4 && hasBothDirs) complexity += 2;
+        if (hairpinCount > 0) complexity += 3;
+        if (minRadius <= 20) complexity += 2;
+        if (sbendCount > 0) complexity += 2;
+        if (hasIceCorner) complexity += 3;
+        else if (hasIce) complexity += 1;
+        if (hasDirtCorner) complexity += 2;
+        if (loopCount > 0) complexity += 2;
+        if (platformCount > 0) complexity += 2;
+        if (platCornerCount > 0) complexity += 2;
+        if (hasJumpIntoCorner) complexity += 2;
+        if (surfaceTransitions >= 3) complexity += 1;
+
+        if (complexity <= 1 && !needSpeed && !needSlip && !needSteering) {
+          hiddenLayers = []; hiddenLabel = "None (Direct)";
+        } else if (complexity <= 4) {
+          hiddenLayers = [4]; hiddenLabel = "1 layer (4)";
+        } else if (complexity <= 7) {
+          hiddenLayers = [6]; hiddenLabel = "1 layer (6)";
+        } else if (complexity <= 13) {
+          hiddenLayers = [8]; hiddenLabel = "1 layer (8)";
+        } else {
+          hiddenLayers = [12, 8]; hiddenLabel = "2 layers (12 → 8)";
+        }
+
+        // Build transparent per-parameter explanations
+        if (needBraking) {
+          reasons.push(`ฟิสิกส์พบ ${phys.brakeZones} จุดเบรก (ลดความเร็วสูงสุด -${phys.maxBrakeDrop} m/s, ระยะเบรก ~${phys.maxBrakeDist}m) → เปิด Speed = ON, Range ${range}, Curve = ${curvePreview}`);
+        } else if (loopCount > 0) {
+          reasons.push(`มีทางม้วนตีลังกา (Loop) → เปิด Speed = ON เพื่อคุมความเร็วเข้าลูปไม่ให้ร่วง`);
+        } else {
+          reasons.push(`ฟิสิกส์ยืนยันว่ากดคันเร่งมิดได้ทุกโค้ง (0 จุดเบรก) → ปิด Speed = OFF เพื่อประหยัด Weight และรีดเวลาเร็วขึ้น`);
+        }
+
+        if (needSlip && !needSteering) {
+          reasons.push(`มีโค้งพื้นลื่นแต่เลี้ยวทิศทางเดียว → เปิด Slip = ON และปิด Steering = OFF (เหมือนสูตร Frost Rink)`);
+        } else if (needSlip && needSteering) {
+          reasons.push(`มีทั้งโค้งพื้นลื่นและโค้งสลับซ้าย-ขวา → เปิดทั้ง Slip และ Steering พร้อมถ่าง FOV ${fov}° เผื่อมุมสไลด์`);
+        } else if (needSteering) {
+          reasons.push(`มีโค้งสลับซ้าย-ขวาหรือหักศอกต่อเนื่อง → เปิด Steering = ON + ใช้ ${rays} Rays / FOV ${fov}°`);
+        } else {
+          reasons.push(`เลี้ยวทิศทางเดียวตลอดสนาม → ปิด Steering & Slip, ใช้ ${rays} Rays / FOV ${fov}° โฟกัสเส้น Apex ข้างหน้า`);
+        }
+
+        if (hiddenLayers.length === 0) {
+          reasons.push(`ความซับซ้อนต่ำ (${complexity}) → ใช้ None (Direct) เพื่อลดจำนวน Weights ให้เล็กสุดและเข้า WR ไวสุด`);
+        } else {
+          reasons.push(`ความซับซ้อนระดับ ${complexity} → แนะนำ ${hiddenLabel} เพื่อให้แยกจังหวะโค้ง/การเบรกได้ขาดโดยไม่ชนเพดานสมการเส้นตรง`);
+        }
+      }
+
+      const numInputs = rays + (needSpeed ? 1 : 0) + (needSteering ? 1 : 0) + (needSlip ? 1 : 0) + (needTrackPos ? 1 : 0) + curvePreview;
+      let estWeights = 0;
+      let prevNodes = numInputs;
+      for (const h of hiddenLayers) {
+        estWeights += (prevNodes + 1) * h;
+        prevNodes = h;
+      }
+      estWeights += (prevNodes + 1) * 2;
+
+      const estGold = phys.estTime;
+      const estWr = Number((estGold * 0.96).toFixed(2));
+
+      // =======================================================================
+      // 5. TRACK-ADAPTIVE TUNING MODIFIERS (PHASE 1, 2, 3 & MINI SHOCK)
+      // =======================================================================
+      const isHeavyBraking = hasHardBraking || (phys.brakeZones >= 2 && phys.maxBrakeDrop >= 10);
+      const needSmoothP12 = (isPureStraight && (hasBoost || hasIce)) || hasIce || roughCount > 0 || jumpCount > 0;
+      const needSmoothP3 = (hasIceCorner && iceRatio >= 0.30);
+
+      const tuneMods = {
+        archetypeId: archetype.id,
+        archetypeLabel: archetype.label,
+        isPureStraight,
+        isSlip, hasIce, hasDirt, hasBoost, hasSand,
+        hasRubber: surfDist.rubber > 0,
+        hasLoop: loopCount > 0,
+        hasPlatform: platformCount > 0,
+        hasJump: jumpCount > 0,
+        hasRough: roughCount > 0,
+        needBraking,
+        isHeavyBraking,
+        p1EndGen: isPureStraight ? 10 : (estWeights <= 24 ? 20 : (estWeights <= 150 ? 25 : 30)),
+
+        // Rewards per phase
+        progressP1: (isHeavyBraking || hasIceCorner || platformCount > 0) ? 1.5 : 1.0,
+        progressP2: isPureStraight ? 0.0 : 0.5,
+        speedP1: (loopCount > 0 || (isPureStraight && !hasIce)) ? 2.0 : ((isHeavyBraking || hasIceCorner) ? 1.0 : 1.5),
+        speedP2: loopCount > 0 ? 0.5 : ((isPureStraight || isHeavyBraking || hasIceCorner) ? 0.0 : 0.5),
+
+        // Penalties per phase
+        wallP1: (hasIceCorner || isHeavyBraking) ? 1.5 : 1.0,
+        wallP2: (hasIceCorner || hasDirtCorner || isHeavyBraking) ? 1.0 : 0.5,
+        wallP3: (hasIceCorner || hasDirtCorner) ? 1.0 : 0.5,
+        smoothP1: needSmoothP12 ? 0.5 : 0.0,
+        smoothP2: needSmoothP12 ? 0.5 : 0.0,
+        smoothP3: needSmoothP3 ? 0.5 : 0.0,
+        centerP1: (isPureStraight && !platformCount) ? 0.5 : 0.0,
+        roadP1: platformCount > 0 ? 2.0 : 0.0,
+        roadP2: platformCount > 0 ? 1.0 : 0.0,
+        roadP3: platformCount > 0 ? 0.5 : 0.0
+      };
+
+      const extraList = [
+        needSpeed ? "Speed ON" : null,
+        needSteering ? "Steering ON" : null,
+        needSlip ? "Slip ON" : null,
+        needTrackPos ? "Track pos ON" : null
+      ].filter(Boolean);
+
+      const sensesText = `${extraList.length ? extraList.join(", ") : "ปิดหมดทุกตัว (OFF)"} • Curve preview = ${curvePreview}`;
+
+      return {
+        valid: true,
+        totalPlaced,
+        connectedCount: steps.length,
+        disconnectedCount: totalPlaced - steps.length,
+        isCircuit,
+        hitFinish,
+        trackState,
+        mode: modeLabel,
+        archetype,
+        phys,
+        totalDistExact,
+        distStr: fmtGameDist(totalDistExact),
+        steps,
+        surfDist,
+        hazards,
+        reasons,
+        brain: {
+          rays, fov, range,
+          needSpeed, needSteering, needSlip, needTrackPos,
+          curvePreview, hiddenLayers, hiddenLabel,
+          numInputs, estWeights, complexity, sensesText
+        },
+        estGold,
+        estWr,
+        tuneMods
+      };
+    }
+
+    // =========================================================================
+    // 4. RENDER 16x16 GRID SVG & ANALYSIS REPORT
+    // =========================================================================
+    function renderBuilderUi() {
+      const sGrid = document.getElementById("surfaceGrid");
+      sGrid.innerHTML = Object.values(SURFACES).map(s => `
+        <button type="button" class="surf-btn ${selectedSurface === s.id ? "active" : ""}" onclick="selectSurface('${s.id}')">
+          <span class="surf-dot" style="background:${s.color};"></span>
+          <span>${s.name}</span>
+        </button>
+      `).join("");
+      document.getElementById("surfaceDesc").textContent = SURFACES[selectedSurface].desc;
+
+      const pal = document.getElementById("piecePalette");
+      pal.innerHTML = PIECE_CATEGORIES.map(cat => `
+        <div class="palette-cat">${cat.title}</div>
+        <div class="piece-grid">
+          ${cat.ids.map(id => {
+            const p = PIECES[id];
+            return `
+              <button type="button" class="piece-btn ${selectedPieceType === id && currentTool === "place" ? "active" : ""}" onclick="selectPiece('${id}')">
+                <div>
+                  ${p.name}
+                  <span class="p-meta">${p.sizeLbl} • ${p.rangeLbl}</span>
+                </div>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      `).join("");
+
+      document.getElementById("rotBadge").textContent = `ทิศ: ${currentRot * 90}° (กด R)`;
+      [0, 1, 2, 3].forEach(r => {
+        document.getElementById("rot" + r).classList.toggle("active", currentRot === r);
+      });
+      ["Place", "Rotate", "Paint", "Erase"].forEach(t => {
+        document.getElementById("tool" + t).classList.toggle("active", currentTool === t.toLowerCase());
+      });
+    }
+
+    function renderGrid() {
+      const svg = document.getElementById("trackSvg");
+      const W = GRID_COLS * CELL;
+      const H = GRID_ROWS * CELL;
+      svg.setAttribute("width", W);
+      svg.setAttribute("height", H);
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+      const analysis = analyzeGridTrack();
+      lastGridAnalysis = analysis;
+
+      let out = "";
+      out += `<rect x="0" y="0" width="${W}" height="${H}" fill="#08172E" />`;
+      for (let x = 0; x <= GRID_COLS; x++) {
+        out += `<line x1="${x*CELL}" y1="0" x2="${x*CELL}" y2="${H}" stroke="#1E3A5F" stroke-width="${x % 4 === 0 ? 1.2 : 0.65}" />`;
+      }
+      for (let y = 0; y <= GRID_ROWS; y++) {
+        out += `<line x1="0" y1="${y*CELL}" x2="${W}" y2="${y*CELL}" stroke="#1E3A5F" stroke-width="${y % 4 === 0 ? 1.2 : 0.65}" />`;
+      }
+
+      if (placedPieces.length === 0) {
+        out += `<text x="${W/2}" y="${H/2 - 8}" fill="#33527A" font-size="16" font-weight="800" text-anchor="middle" pointer-events="none">16 × 16 BLANK GRID (640m × 640m)</text>`;
+        out += `<text x="${W/2}" y="${H/2 + 14}" fill="#274366" font-size="12" font-weight="600" text-anchor="middle" pointer-events="none">วางจุด Start ต่อถนน แล้วปิดด้วย Finish (Sprint) หรือวนชน Start (Circuit)</text>`;
+      }
+
+      const connectedStepMap = new Map();
+      if (analysis.valid) {
+        analysis.steps.forEach((st, idx) => connectedStepMap.set(st.piece.id, idx + 1));
+      }
+
+      for (const it of placedPieces) {
+        const tf = transformPiece(it.t, it.x, it.y, it.r);
+        const svgTf = getSvgTransform(it.t, it.x, it.y, it.r);
+        const isConn = connectedStepMap.has(it.id);
+        out += `<g transform="${svgTf}">${buildPieceSvgInner(it.t, it.s, false)}</g>`;
+
+        if (isConn) {
+          const stepNum = connectedStepMap.get(it.id);
+          const bx = it.x * CELL + 10;
+          const by = it.y * CELL + 11;
+          const badgeStroke = it.t === "finish" ? "#10B981" : (it.t === "start" ? "#FACC15" : "#38BDF8");
+          out += `<circle cx="${bx}" cy="${by}" r="7.5" fill="#0F172A" stroke="${badgeStroke}" stroke-width="1.3" opacity="0.92"/>`;
+          out += `<text x="${bx}" y="${by + 2.8}" fill="#F8FAFC" font-size="8" font-weight="800" text-anchor="middle">${stepNum}</text>`;
+        } else {
+          out += `<rect x="${it.x*CELL + 2}" y="${it.y*CELL + 2}" width="${tf.w*CELL - 4}" height="${tf.h*CELL - 4}" fill="none" stroke="#EF4444" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.7"/>`;
+        }
+
+        for (const pt of tf.ports) {
+          const [px, py] = portEdgePoint(pt);
+          const nx = pt.x + DIRS[pt.d].dx;
+          const ny = pt.y + DIRS[pt.d].dy;
+          const opp = (pt.d + 2) % 4;
+          let linked = false;
+          for (const other of placedPieces) {
+            if (other.id === it.id) continue;
+            const otf = transformPiece(other.t, other.x, other.y, other.r);
+            if (otf.ports.some(op => op.x === nx && op.y === ny && op.d === opp)) {
+              linked = true; break;
+            }
+          }
+          out += `<circle cx="${px}" cy="${py}" r="3.2" fill="${linked ? "#10B981" : "#FACC15"}" stroke="#0B1220" stroke-width="1" />`;
+        }
+      }
+
+      if (analysis.valid && analysis.steps.length > 1) {
+        const pts = [];
+        for (const st of analysis.steps) {
+          if (st.piece.t === "finish") {
+            const [ex, ey] = portEdgePoint(st.entryPort);
+            pts.push(`${ex},${ey}`);
+            pts.push(`${st.piece.x * CELL + CELL/2},${st.piece.y * CELL + CELL/2}`);
+          } else {
+            const [ex, ey] = portEdgePoint(st.exitPort);
+            pts.push(`${ex},${ey}`);
+          }
+        }
+        if (analysis.isCircuit) {
+          const [sx, sy] = portEdgePoint(analysis.steps[0].entryPort);
+          pts.unshift(`${sx},${sy}`);
+        }
+        out += `<polyline points="${pts.join(" ")}" fill="none" stroke="#F8FAFC" stroke-width="1.3" stroke-dasharray="3,4" opacity="0.45" pointer-events="none" />`;
+      }
+
+      if (hoverCell) {
+        const { x, y } = hoverCell;
+        if (currentTool === "place") {
+          const ok = canPlace(selectedPieceType, x, y, currentRot);
+          const tf = transformPiece(selectedPieceType, x, y, currentRot);
+          const svgTf = getSvgTransform(selectedPieceType, x, y, currentRot);
+          out += `<g transform="${svgTf}" pointer-events="none">${buildPieceSvgInner(selectedPieceType, selectedSurface, true)}</g>`;
+          out += `<rect x="${x*CELL+1}" y="${y*CELL+1}" width="${tf.w*CELL-2}" height="${tf.h*CELL-2}" fill="${ok ? "rgba(56,189,248,0.12)" : "rgba(239,68,68,0.28)"}" stroke="${ok ? "#38BDF8" : "#EF4444"}" stroke-width="2" pointer-events="none"/>`;
+        } else if (currentTool === "rotate") {
+          const target = getPieceAt(x, y);
+          if (target) {
+            const tf = transformPiece(target.t, target.x, target.y, target.r);
+            out += `<rect x="${target.x*CELL+1}" y="${target.y*CELL+1}" width="${tf.w*CELL-2}" height="${tf.h*CELL-2}" fill="rgba(245,158,11,0.24)" stroke="#F59E0B" stroke-width="2" pointer-events="none"/>`;
+          }
+        } else if (currentTool === "paint") {
+          const target = getPieceAt(x, y);
+          if (target) {
+            const tf = transformPiece(target.t, target.x, target.y, target.r);
+            out += `<rect x="${target.x*CELL+1}" y="${target.y*CELL+1}" width="${tf.w*CELL-2}" height="${tf.h*CELL-2}" fill="${SURFACES[selectedSurface].color}" opacity="0.35" stroke="#F8FAFC" stroke-width="2" pointer-events="none"/>`;
+          }
+        } else if (currentTool === "erase") {
+          const target = getPieceAt(x, y);
+          if (target) {
+            const tf = transformPiece(target.t, target.x, target.y, target.r);
+            out += `<rect x="${target.x*CELL+1}" y="${target.y*CELL+1}" width="${tf.w*CELL-2}" height="${tf.h*CELL-2}" fill="rgba(239,68,68,0.3)" stroke="#EF4444" stroke-width="2" pointer-events="none"/>`;
+          }
+        }
+      }
+
+      svg.innerHTML = out;
+      renderGridAnalysis(analysis);
+    }
+
+    function renderGridAnalysis(a) {
+      const pieceCountBadge = document.getElementById("pieceCountBadge");
+      if (pieceCountBadge) {
+        pieceCountBadge.textContent = `${a.totalPlaced} / ${MAX_PIECES} pieces`;
+        pieceCountBadge.className = a.totalPlaced >= MAX_PIECES ? "badge red" : (a.totalPlaced >= 100 ? "badge amber" : "badge neutral");
+      }
+      const archBadge = document.getElementById("gridArchBadge");
+      const statusBadge = document.getElementById("gridStatusBadge");
+      const weightBadge = document.getElementById("gridWeightBadge");
+      const kpis = document.getElementById("gridKpis");
+      const physStrip = document.getElementById("gridPhysicsStrip");
+      const surfBar = document.getElementById("surfBar");
+      const surfLegend = document.getElementById("surfLegend");
+      const hazardList = document.getElementById("hazardList");
+      const brainTable = document.getElementById("gridBrainTable");
+      const brainNotes = document.getElementById("gridBrainNotes");
+      const tuneModBox = document.getElementById("gridTuneModBox");
+
+      if (!a.valid) {
+        archBadge.textContent = "-";
+        archBadge.className = "badge neutral";
+        statusBadge.textContent = a.totalPlaced === 0 ? "กริดว่าง 16×16" : "ยังไม่มีจุด Start";
+        statusBadge.className = "badge neutral";
+        weightBadge.textContent = "Est. ~0w";
+        kpis.innerHTML = `
+          <div class="kpi-box"><span>โหมด</span><strong>-</strong></div>
+          <div class="kpi-box"><span>ระยะทางเกม</span><strong>0 m</strong></div>
+          <div class="kpi-box"><span>ชิ้นส่วน (Max 120)</span><strong>${a.totalPlaced} / ${MAX_PIECES}</strong><small>เชื่อม 0 ชิ้น</small></div>
+          <div class="kpi-box"><span>Est. Gold</span><strong>-</strong></div>
+        `;
+        physStrip.innerHTML = `
+          <div><span>Top Speed</span><strong>-</strong></div>
+          <div><span>Min Corner</span><strong>-</strong></div>
+          <div><span>จุดเบรก</span><strong>-</strong></div>
+          <div><span>ระยะเบรกสูงสุด</span><strong>-</strong></div>
+        `;
+        surfBar.innerHTML = "";
+        surfLegend.innerHTML = "";
+        hazardList.innerHTML = `<li class="hazard-item info">${a.reason}</li>`;
+        brainTable.innerHTML = "";
+        brainNotes.textContent = "วางจุด Start แล้วต่อชิ้นส่วนบนกริด 16×16 เพื่อจำลองฟิสิกส์และคำนวณสเปกสมอง Virgil อัตโนมัติ";
+        tuneModBox.textContent = "รอข้อมูลสนามจากกริด 16×16...";
+        return;
+      }
+
+      archBadge.textContent = a.archetype.label;
+      archBadge.className = a.archetype.badgeClass;
+
+      if (a.trackState === "circuit") {
+        statusBadge.textContent = a.disconnectedCount > 0
+          ? `Circuit (หลุด ${a.disconnectedCount} ชิ้น)`
+          : `Circuit • วนครบรอบ (${a.connectedCount} ชิ้น)`;
+        statusBadge.className = a.disconnectedCount > 0 ? "badge amber" : "badge green";
+      } else if (a.trackState === "sprint") {
+        statusBadge.textContent = a.disconnectedCount > 0
+          ? `Sprint • ถึงเส้นชัย (ส่วนเกิน ${a.disconnectedCount})`
+          : `Sprint • ครบเส้นชัย (${a.connectedCount} ชิ้น)`;
+        statusBadge.className = a.disconnectedCount > 0 ? "badge amber" : "badge green";
+      } else {
+        statusBadge.textContent = `ยังไม่ปิดปลาย (เชื่อม ${a.connectedCount}/${a.totalPlaced})`;
+        statusBadge.className = "badge amber";
+      }
+
+      weightBadge.textContent = `Virgil ~${a.brain.estWeights}w (${a.brain.hiddenLabel})`;
+
+      kpis.innerHTML = `
+        <div class="kpi-box"><span>โหมดสนาม</span><strong>${a.mode}</strong></div>
+        <div class="kpi-box"><span>ระยะทางเกม</span><strong>${a.distStr}</strong><small>จริง ${a.totalDistExact.toFixed(1)} m</small></div>
+        <div class="kpi-box"><span>ชิ้นส่วน (Max 120)</span><strong>${a.totalPlaced} / ${MAX_PIECES}</strong><small>เชื่อม ${a.connectedCount} ชิ้น</small></div>
+        <div class="kpi-box"><span>Est. Gold</span><strong>~${fmtTime(a.estGold)}</strong><small>จากโปรไฟล์ 1D</small></div>
+      `;
+
+      const p = a.phys;
+      physStrip.innerHTML = `
+        <div><span>Top Speed</span><strong>${p.maxV} m/s</strong></div>
+        <div><span>Min Corner</span><strong>${p.minCornerV} m/s</strong></div>
+        <div><span>จุดเบรกจริง</span><strong style="color:${p.brakeZones > 0 ? "var(--amber)" : "var(--green)"};">${p.brakeZones} จุด</strong></div>
+        <div><span>ระยะเบรกสูงสุด</span><strong>${p.maxBrakeDist > 0 ? p.maxBrakeDist + " m" : "0 m (เต็มหลอด)"}</strong></div>
+      `;
+
+      const barSegs = [];
+      const legItems = [];
+      Object.values(SURFACES).forEach(s => {
+        const d = a.surfDist[s.id] || 0;
+        if (d > 0) {
+          const pct = (d / Math.max(1, a.totalDistExact)) * 100;
+          barSegs.push(`<div style="width:${pct.toFixed(1)}%;background:${s.color};" title="${s.name}: ${d.toFixed(1)}m (${pct.toFixed(0)}%)"></div>`);
+          legItems.push(`<span style="display:inline-flex;align-items:center;gap:4px;"><span class="surf-dot" style="background:${s.color};width:9px;height:9px;"></span>${s.name} ${pct.toFixed(0)}% (${Math.round(d)}m)</span>`);
+        }
+      });
+      surfBar.innerHTML = barSegs.join("");
+      surfLegend.innerHTML = legItems.join("");
+
+      hazardList.innerHTML = a.hazards.map(h => `<li class="hazard-item ${h.sev}">${h.text}</li>`).join("");
+
+      const b = a.brain;
+      const raysDisplay = b.rays === 3 ? "3 เส้น (หรือต่ำสุดเกม)" : `${b.rays} เส้น`;
+      brainTable.innerHTML = `
+        <div class="brain-kv"><span>Distance Rays</span><strong class="hi">${raysDisplay}</strong></div>
+        <div class="brain-kv"><span>Field of View</span><strong class="hi">${b.fov}°</strong></div>
+        <div class="brain-kv"><span>Ray Range</span><strong class="hi">${b.range}</strong></div>
+        <div class="brain-kv"><span>Curve Preview</span><strong class="${b.curvePreview === 0 ? "off" : "hi"}">${b.curvePreview}</strong></div>
+        <div class="brain-kv"><span>Speed Sense</span><strong class="${b.needSpeed ? "on" : "off"}">${b.needSpeed ? "ON" : "OFF"}</strong></div>
+        <div class="brain-kv"><span>Steering Sense</span><strong class="${b.needSteering ? "on" : "off"}">${b.needSteering ? "ON" : "OFF"}</strong></div>
+        <div class="brain-kv"><span>Slip Sense</span><strong class="${b.needSlip ? "on" : "off"}">${b.needSlip ? "ON" : "OFF"}</strong></div>
+        <div class="brain-kv"><span>Track Position</span><strong class="${b.needTrackPos ? "on" : "off"}">${b.needTrackPos ? "ON" : "OFF"}</strong></div>
+        <div class="brain-kv" style="grid-column:1 / -1;"><span>Hidden Layers (Complexity ${b.complexity})</span><strong class="hi">${b.hiddenLabel} ≈ ${b.estWeights} weights</strong></div>
+      `;
+
+      brainNotes.innerHTML =
+        `<strong>เหตุผลการออกแบบสมอง (${a.archetype.label}):</strong>` +
+        `<ul class="reason-list">${a.reasons.map(r => `<li>${r}</li>`).join("")}</ul>`;
+
+      const m = a.tuneMods;
+      tuneModBox.textContent =
+        `ประเภทสนาม: ${m.archetypeLabel} | ช่วงสลับ Phase 1→2: Gen ${m.p1EndGen}\n` +
+        `Rewards (P1→P2→P3): Progress ${fmtHalf(m.progressP1)}→${fmtHalf(m.progressP2)}→0 | Speed ${fmtHalf(m.speedP1)}→${fmtHalf(m.speedP2)}→0 | Lap 10\n` +
+        `Penalties (P1→P2→P3): Wall ${fmtHalf(m.wallP1)}→${fmtHalf(m.wallP2)}→${fmtHalf(m.wallP3)} | Smooth ${fmtHalf(m.smoothP1)}→${fmtHalf(m.smoothP2)}→${fmtHalf(m.smoothP3)} | Center ${fmtHalf(m.centerP1)}→0→0 | Road ${fmtHalf(m.roadP1)}→${fmtHalf(m.roadP2)}→${fmtHalf(m.roadP3)}`;
+    }
+
+    function setTool(t) { currentTool = t; renderBuilderUi(); renderGrid(); }
+    function selectSurface(s) { selectedSurface = s; renderBuilderUi(); renderGrid(); }
+    function selectPiece(id) { selectedPieceType = id; currentTool = "place"; renderBuilderUi(); renderGrid(); }
+    function setRot(r) { currentRot = ((r % 4) + 4) % 4; renderBuilderUi(); renderGrid(); }
+    function rotatePiece() { setRot(currentRot + 1); }
+    function syncTrackName() {
+      customTrackName = document.getElementById("trackNameInput").value.trim();
+      saveDraftState();
+      refreshConsoleTrackDropdown();
+    }
+
+    function syncMedalInputs(source) {
+      if (source === "console") {
+        const val = document.getElementById("targetInput").value;
+        document.getElementById("fastestInput").value = val;
+      } else {
+        const val = document.getElementById("fastestInput").value;
+        const tEl = document.getElementById("targetInput");
+        if (tEl) tEl.value = val;
+      }
+      trackMedals = {
+        bronze: document.getElementById("bronzeInput").value.trim(),
+        silver: document.getElementById("silverInput").value.trim(),
+        gold: document.getElementById("goldInput").value.trim(),
+        fastest: document.getElementById("fastestInput").value.trim()
+      };
+      saveDraftState();
+      updateConsole();
+    }
+
+    function setMedalInputsUI(m) {
+      trackMedals = {
+        bronze: (m && m.bronze) ? String(m.bronze) : "",
+        silver: (m && m.silver) ? String(m.silver) : "",
+        gold: (m && m.gold) ? String(m.gold) : "",
+        fastest: (m && m.fastest) ? String(m.fastest) : ""
+      };
+      document.getElementById("bronzeInput").value = trackMedals.bronze;
+      document.getElementById("silverInput").value = trackMedals.silver;
+      document.getElementById("goldInput").value = trackMedals.gold;
+      document.getElementById("fastestInput").value = trackMedals.fastest;
+      const tEl = document.getElementById("targetInput");
+      if (tEl) tEl.value = trackMedals.fastest;
+    }
+
+    function fillEstTargets() {
+      const a = lastGridAnalysis || analyzeGridTrack();
+      if (!a || !a.valid) {
+        showToast("กรุณาวางสนามบนกริด 16×16 ก่อนคำนวณเวลาประมาณ");
+        return;
+      }
+      const g = a.estGold;
+      const f = a.estWr;
+      if (!document.getElementById("goldInput").value.trim()) {
+        document.getElementById("goldInput").value = fmtTime(g);
+      }
+      document.getElementById("fastestInput").value = fmtTime(f);
+      if (!document.getElementById("silverInput").value.trim()) {
+        document.getElementById("silverInput").value = fmtTime(Number((g * 1.12).toFixed(2)));
+      }
+      if (!document.getElementById("bronzeInput").value.trim()) {
+        document.getElementById("bronzeInput").value = fmtTime(Number((g * 1.38).toFixed(2)));
+      }
+      syncMedalInputs("builder");
+      showToast("เติมเวลาประมาณจากฟิสิกส์ 1D แล้ว (แก้เป็นเลขจริงในเกมได้เลย)");
+    }
+
+    // --- Saved Track Library (localStorage + GitHub tracks.json ready) ---
+    function loadSavedTracks() {
+      try {
+        const raw = safeGetStorage(SAVED_TRACKS_KEY);
+        const arr = JSON.parse(raw || "[]");
+        return Array.isArray(arr) ? arr : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function writeSavedTracks(list) {
+      safeSetStorage(SAVED_TRACKS_KEY, JSON.stringify(list));
+    }
+
+    function saveDraftState() {
+      const draft = {
+        activeSavedTrackId,
+        name: customTrackName,
+        medals: trackMedals,
+        pieces: placedPieces.map(({ t, x, y, r, s }) => ({ t, x, y, r, s }))
+      };
+      safeSetStorage(DRAFT_STATE_KEY, JSON.stringify(draft));
+    }
+
+    function loadDraftState() {
+      try {
+        const raw = safeGetStorage(DRAFT_STATE_KEY);
+        if (!raw) return false;
+        const d = JSON.parse(raw);
+        if (!d || !Array.isArray(d.pieces)) return false;
+        activeSavedTrackId = d.activeSavedTrackId || null;
+        customTrackName = d.name || "";
+        document.getElementById("trackNameInput").value = customTrackName;
+        setMedalInputsUI(d.medals || {});
+        placedPieces = d.pieces
+          .filter(it => PIECES[it.t] && it.x >= 0 && it.y >= 0)
+          .slice(0, MAX_PIECES)
+          .map(it => ({
+            id: nextPieceUid++,
+            t: it.t,
+            x: Math.min(GRID_COLS - 1, Math.max(0, Number(it.x) || 0)),
+            y: Math.min(GRID_ROWS - 1, Math.max(0, Number(it.y) || 0)),
+            r: ((Number(it.r) || 0) % 4 + 4) % 4,
+            s: SURFACES[it.s] ? it.s : "asphalt"
+          }));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function saveCurrentTrack(asNew) {
+      const a = lastGridAnalysis || analyzeGridTrack();
+      if (placedPieces.length === 0) {
+        showToast("กริดยังว่างอยู่ — วางสนามก่อนกดเมม");
+        return;
+      }
+      const list = loadSavedTracks();
+      let name = (document.getElementById("trackNameInput").value || "").trim();
+      if (!name) {
+        name = `Track #${list.length + 1} (${a.valid ? a.distStr : placedPieces.length + " ชิ้น"})`;
+        document.getElementById("trackNameInput").value = name;
+        customTrackName = name;
+      }
+
+      const prevId = activeSavedTrackId;
+      const isUpdate = !asNew && activeSavedTrackId && list.some(t => t.id === activeSavedTrackId);
+      const id = isUpdate ? activeSavedTrackId : `trk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+
+      const record = {
+        id,
+        name,
+        updatedAt: new Date().toISOString(),
+        pieces: placedPieces.map(({ t, x, y, r, s }) => ({ t, x, y, r, s })),
+        medals: { ...trackMedals },
+        summary: {
+          mode: a.valid ? a.mode : "Draft",
+          distStr: a.valid ? a.distStr : "0 m",
+          pieceCount: placedPieces.length,
+          estWeights: a.valid ? a.brain.estWeights : 0,
+          archetypeLabel: a.valid ? a.archetype.label : "-"
+        }
+      };
+
+      if (isUpdate) {
+        const idx = list.findIndex(t => t.id === id);
+        list[idx] = record;
+      } else {
+        list.unshift(record);
+        // Carry over unsaved draft logs if saving fresh draft
+        if (!prevId) {
+          const draftLogs = loadLogsForId("draft");
+          if (draftLogs.length > 0 && loadLogsForId(id).length === 0) {
+            saveLogsForId(id, draftLogs);
+          }
+        }
+      }
+
+      writeSavedTracks(list);
+      activeSavedTrackId = id;
+      saveDraftState();
+      renderSavedTracks();
+      refreshConsoleTrackDropdown();
+      updateConsole();
+      showToast(isUpdate ? `อัปเดตสนาม "${name}" แล้ว` : `เมมสนาม "${name}" ลงคลังแล้ว`);
+    }
+
+    function loadSavedTrackById(id, silent) {
+      const list = loadSavedTracks();
+      const found = list.find(t => t.id === id);
+      if (!found) return;
+      activeSavedTrackId = found.id;
+      customTrackName = found.name || "";
+      document.getElementById("trackNameInput").value = customTrackName;
+      setMedalInputsUI(found.medals || {});
+      placedPieces = (found.pieces || [])
+        .filter(it => PIECES[it.t] && it.x >= 0 && it.y >= 0)
+        .slice(0, MAX_PIECES)
+        .map(it => ({
+          id: nextPieceUid++,
+          t: it.t,
+          x: Math.min(GRID_COLS - 1, Math.max(0, Number(it.x) || 0)),
+          y: Math.min(GRID_ROWS - 1, Math.max(0, Number(it.y) || 0)),
+          r: ((Number(it.r) || 0) % 4 + 4) % 4,
+          s: SURFACES[it.s] ? it.s : "asphalt"
+        }));
+      saveDraftState();
+      renderGrid();
+      renderSavedTracks();
+      refreshConsoleTrackDropdown();
+      updateConsole();
+      if (!silent) showToast(`โหลดสนาม "${found.name}" แล้ว`);
+    }
+
+    function deleteSavedTrack(id, evt) {
+      if (evt) evt.stopPropagation();
+      const list = loadSavedTracks();
+      const target = list.find(t => t.id === id);
+      if (!target) return;
+      const next = list.filter(t => t.id !== id);
+      writeSavedTracks(next);
+      safeRemoveStorage(getLogKeyForId(id));
+      if (activeSavedTrackId === id) {
+        activeSavedTrackId = null;
+        saveDraftState();
+      }
+      renderSavedTracks();
+      refreshConsoleTrackDropdown();
+      updateConsole();
+      showToast(`ลบสนาม "${target.name}" แล้ว`);
+    }
+
+    function newBlankTrack() {
+      activeSavedTrackId = null;
+      customTrackName = "";
+      document.getElementById("trackNameInput").value = "";
+      setMedalInputsUI({ bronze: "", silver: "", gold: "", fastest: "" });
+      placedPieces = [];
+      saveDraftState();
+      renderGrid();
+      renderSavedTracks();
+      refreshConsoleTrackDropdown();
+      updateConsole();
+      showToast("เปิดกระดานเปล่า 16×16 สำหรับสร้างสนามใหม่แล้ว");
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderSavedTracks() {
+      const list = loadSavedTracks();
+      const shelf = document.getElementById("savedTracksShelf");
+      const countBadge = document.getElementById("savedCountBadge");
+      const stateBadge = document.getElementById("activeTrackStateBadge");
+      const btnSaveAsNew = document.getElementById("btnSaveAsNew");
+
+      countBadge.textContent = `${list.length} สนาม`;
+      const activeObj = list.find(t => t.id === activeSavedTrackId);
+      if (activeObj) {
+        stateBadge.textContent = `กำลังแก้ไข: ${activeObj.name}`;
+        stateBadge.className = "badge amber";
+        btnSaveAsNew.style.display = "inline-block";
+      } else {
+        stateBadge.textContent = "ร่างใหม่ (ยังไม่เมม)";
+        stateBadge.className = "badge neutral";
+        btnSaveAsNew.style.display = "none";
+      }
+
+      if (list.length === 0) {
+        shelf.innerHTML = `<div style="grid-column:1 / -1;font-size:0.78rem;color:var(--muted);padding:6px 4px;">ยังไม่มีสนามที่เมมไว้ — วาดสนาม กรอกเวลาเหรียญ/เป้าเร็วสุด แล้วกดปุ่ม <strong>💾 เมมสนามนี้</strong> เพื่อเก็บไว้เปิดใช้ซ้ำได้ตลอด</div>`;
+        return;
+      }
+
+      shelf.innerHTML = list.map(t => {
+        const isAct = t.id === activeSavedTrackId;
+        const m = t.medals || {};
+        const s = t.summary || {};
+        const gSec = parseTime(m.gold);
+        const fSec = parseTime(m.fastest);
+        return `
+          <div class="saved-item ${isAct ? "active" : ""}" onclick="loadSavedTrackById('${t.id}')">
+            <div class="saved-item-top">
+              <div class="saved-item-name">${isAct ? "★ " : ""}${escapeHtml(t.name)}</div>
+              <button type="button" class="del-mini" title="ลบสนามนี้" onclick="deleteSavedTrack('${t.id}', event)">✕</button>
+            </div>
+            <div class="saved-item-meta">
+              <span>${escapeHtml(s.mode || "-")}</span>
+              <span>• ${escapeHtml(s.distStr || "-")}</span>
+              <span>• ${s.pieceCount || (t.pieces ? t.pieces.length : 0)} ชิ้น</span>
+              ${s.estWeights ? `<span>• ~${s.estWeights}w</span>` : ""}
+            </div>
+            <div class="saved-item-medals">
+              <span>🥇 ${gSec > 0 ? fmtTime(gSec) : "-"}</span>
+              <span style="color:#22D3EE;">⚡ ${fSec > 0 ? fmtTime(fSec) : "-"}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function refreshConsoleTrackDropdown() {
+      const sel = document.getElementById("consoleTrackSelect");
+      if (!sel) return;
+      const list = loadSavedTracks();
+      let htmlOpts = "";
+      if (!activeSavedTrackId) {
+        const draftName = customTrackName || "กริดปัจจุบัน (ยังไม่เมม)";
+        htmlOpts += `<option value="__draft__">📝 ${escapeHtml(draftName)}</option>`;
+      }
+      list.forEach(t => {
+        const s = t.summary || {};
+        const gSec = parseTime(t.medals && t.medals.gold);
+        const fSec = parseTime(t.medals && t.medals.fastest);
+        const extra = [
+          s.mode || "-",
+          s.distStr || "-",
+          gSec > 0 ? `Gold ${fmtTime(gSec)}` : null,
+          fSec > 0 ? `เป้า ${fmtTime(fSec)}` : null
+        ].filter(Boolean).join(" • ");
+        htmlOpts += `<option value="${t.id}">💾 ${escapeHtml(t.name)} (${extra})</option>`;
+      });
+      if (!htmlOpts) {
+        htmlOpts = `<option value="__draft__">📝 กริดปัจจุบัน (ยังว่าง)</option>`;
+      }
+      sel.innerHTML = htmlOpts;
+      sel.value = activeSavedTrackId || "__draft__";
+    }
+
+    function onConsoleTrackSelectChange() {
+      const val = document.getElementById("consoleTrackSelect").value;
+      if (val && val !== "__draft__") {
+        loadSavedTrackById(val, false);
+      }
+    }
+
+    function clearGrid() {
+      placedPieces = [];
+      saveDraftState();
+      renderGrid();
+      updateConsole();
+      showToast("ล้างชิ้นส่วนบนกริด 16×16 เรียบร้อย");
+    }
+
+    function setIoMode(mode) {
+      ioMode = mode;
+      document.getElementById("ioTabSingle").classList.toggle("active", mode === "single");
+      document.getElementById("ioTabLibrary").classList.toggle("active", mode === "library");
+      populateIoTextarea();
+    }
+
+    function populateIoTextarea() {
+      const lbl = document.getElementById("ioLabel");
+      const ta = document.getElementById("ioText");
+      if (ioMode === "library") {
+        lbl.textContent = "คลังสนามทั้งหมด + Run Logs (บันทึกเป็น tracks.json วางคู่กับ index.html บน GitHub ได้เลย)";
+        const tracks = loadSavedTracks();
+        const logsMap = {};
+        tracks.forEach(t => {
+          const l = loadLogsForId(t.id);
+          if (l.length > 0) logsMap[t.id] = l;
+        });
+        const bundle = {
+          version: 12,
+          exportedAt: new Date().toISOString(),
+          tracks,
+          logs: logsMap
+        };
+        ta.value = JSON.stringify(bundle, null, 2);
+      } else {
+        lbl.textContent = "โค้ด JSON เฉพาะสนามปัจจุบัน (รวมชิ้นส่วน 16×16 + เวลาเหรียญ + เป้าเร็วสุด)";
+        const data = {
+          version: 12,
+          name: customTrackName,
+          cols: GRID_COLS,
+          rows: GRID_ROWS,
+          medals: { ...trackMedals },
+          pieces: placedPieces.map(({ t, x, y, r, s }) => ({ t, x, y, r, s }))
+        };
+        ta.value = JSON.stringify(data);
+      }
+    }
+
+    function toggleIoModal(preferredMode) {
+      const m = document.getElementById("ioModal");
+      if (preferredMode) {
+        m.classList.add("open");
+        setIoMode(preferredMode);
+      } else {
+        m.classList.toggle("open");
+        if (m.classList.contains("open")) populateIoTextarea();
+      }
+    }
+
+    function copyTrackJson() {
+      copyText(document.getElementById("ioText").value, ioMode === "library" ? "คัดลอกคลัง tracks.json แล้ว" : "คัดลอกโค้ดสนาม JSON แล้ว");
+    }
+
+    function downloadJsonFile() {
+      populateIoTextarea();
+      const text = document.getElementById("ioText").value;
+      const safeName = (customTrackName || "custom_track").replace(/[^a-zA-Z0-9ก-๙_-]+/g, "_");
+      const fname = ioMode === "library" ? "tracks.json" : `${safeName}.json`;
+      const blob = new Blob([text], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`ดาวน์โหลด ${fname} แล้ว`);
+    }
+
+    function handleJsonFileUpload(evt) {
+      const file = evt.target.files && evt.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById("ioText").value = String(reader.result || "");
+        importTrackJson();
+      };
+      reader.readAsText(file);
+      evt.target.value = "";
+    }
+
+    function applyImportedLibrary(parsed, mergeExisting) {
+      const incoming = Array.isArray(parsed.tracks) ? parsed.tracks : [];
+      const existing = mergeExisting ? loadSavedTracks() : [];
+      const byId = new Map();
+      existing.forEach(t => byId.set(t.id, t));
+      incoming.forEach(t => {
+        if (!t || !Array.isArray(t.pieces)) return;
+        const tid = t.id || `trk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+        byId.set(tid, {
+          id: tid,
+          name: String(t.name || "Untitled Track"),
+          updatedAt: t.updatedAt || new Date().toISOString(),
+          pieces: t.pieces.filter(it => PIECES[it.t]).slice(0, MAX_PIECES),
+          medals: {
+            bronze: (t.medals && t.medals.bronze) || "",
+            silver: (t.medals && t.medals.silver) || "",
+            gold: (t.medals && t.medals.gold) || "",
+            fastest: (t.medals && t.medals.fastest) || ""
+          },
+          summary: t.summary || {}
+        });
+      });
+      const merged = Array.from(byId.values());
+      writeSavedTracks(merged);
+      if (parsed.logs && typeof parsed.logs === "object") {
+        Object.entries(parsed.logs).forEach(([tid, arr]) => {
+          if (Array.isArray(arr) && arr.length > 0) saveLogsForId(tid, arr);
+        });
+      }
+      renderSavedTracks();
+      refreshConsoleTrackDropdown();
+      return merged.length;
+    }
+
+    function importTrackJson() {
+      try {
+        const parsed = JSON.parse(document.getElementById("ioText").value);
+        // Auto-detect library bundle vs single track
+        if (Array.isArray(parsed.tracks)) {
+          const total = applyImportedLibrary(parsed, true);
+          if (total > 0 && placedPieces.length === 0) {
+            const first = loadSavedTracks()[0];
+            if (first) loadSavedTrackById(first.id, true);
+          }
+          toggleIoModal();
+          showToast(`นำเข้าคลังสนามแล้ว (รวม ${total} สนามในคลัง)`);
+          return;
+        }
+        if (!Array.isArray(parsed.pieces)) throw new Error("invalid");
+        activeSavedTrackId = null;
+        if (typeof parsed.name === "string") {
+          customTrackName = parsed.name;
+          document.getElementById("trackNameInput").value = parsed.name;
+        }
+        setMedalInputsUI(parsed.medals || {});
+        placedPieces = parsed.pieces
+          .filter(it => PIECES[it.t] && it.x >= 0 && it.y >= 0)
+          .slice(0, MAX_PIECES)
+          .map(it => ({
+            id: nextPieceUid++,
+            t: it.t,
+            x: Math.min(GRID_COLS - 1, Math.max(0, Number(it.x) || 0)),
+            y: Math.min(GRID_ROWS - 1, Math.max(0, Number(it.y) || 0)),
+            r: ((Number(it.r) || 0) % 4 + 4) % 4,
+            s: SURFACES[it.s] ? it.s : "asphalt"
+          }));
+        saveDraftState();
+        renderGrid();
+        renderSavedTracks();
+        refreshConsoleTrackDropdown();
+        updateConsole();
+        toggleIoModal();
+        showToast("โหลดสนามจาก JSON เรียบร้อย");
+      } catch {
+        showToast("โค้ด JSON ไม่ถูกต้อง");
+      }
+    }
+
+    async function fetchGithubTracksJson(manual) {
+      try {
+        const resp = await fetch("./tracks.json", { cache: "no-store" });
+        if (!resp.ok) {
+          if (manual) showToast("ไม่พบไฟล์ ./tracks.json ในโฟลเดอร์เดียวกับเว็บนี้");
+          return;
+        }
+        const parsed = await resp.json();
+        if (!parsed || !Array.isArray(parsed.tracks)) {
+          if (manual) showToast("ไฟล์ tracks.json รูปแบบไม่ถูกต้อง");
+          return;
+        }
+        const total = applyImportedLibrary(parsed, true);
+        if (manual) {
+          showToast(`ซิงก์จาก ./tracks.json สำเร็จ (${total} สนาม)`);
+          toggleIoModal();
+        } else if (total > 0 && placedPieces.length === 0) {
+          const first = loadSavedTracks()[0];
+          if (first) loadSavedTrackById(first.id, true);
+        }
+      } catch {
+        if (manual) showToast("โหลด ./tracks.json ไม่ได้ (ต้องเปิดผ่าน GitHub Pages / HTTP server)");
+      }
+    }
+
+    function svgCoordsToCell(evt) {
+      const svg = document.getElementById("trackSvg");
+      const rect = svg.getBoundingClientRect();
+      const scaleX = (GRID_COLS * CELL) / rect.width;
+      const scaleY = (GRID_ROWS * CELL) / rect.height;
+      const x = Math.floor(((evt.clientX - rect.left) * scaleX) / CELL);
+      const y = Math.floor(((evt.clientY - rect.top) * scaleY) / CELL);
+      if (x < 0 || y < 0 || x >= GRID_COLS || y >= GRID_ROWS) return null;
+      return { x, y };
+    }
+
+    function rotatePlacedInPlace(hit) {
+      for (let step = 1; step <= 3; step++) {
+        const candRot = (hit.r + step) % 4;
+        if (canPlace(hit.t, hit.x, hit.y, candRot, hit.id)) {
+          hit.r = candRot;
+          saveDraftState();
+          renderGrid();
+          showToast(`หมุน ${PIECES[hit.t].name} เป็น ${candRot * 90}°`);
+          return;
+        }
+      }
+      showToast("พื้นที่ข้างเคียงไม่พอหมุนชิ้นนี้ในตำแหน่งเดิม");
+    }
+
+    function setupGridEvents() {
+      const svg = document.getElementById("trackSvg");
+      svg.addEventListener("mousemove", e => {
+        const cell = svgCoordsToCell(e);
+        if (!hoverCell || !cell || hoverCell.x !== cell.x || hoverCell.y !== cell.y) {
+          hoverCell = cell;
+          renderGrid();
+        }
+      });
+      svg.addEventListener("mouseleave", () => {
+        hoverCell = null;
+        renderGrid();
+      });
+      svg.addEventListener("contextmenu", e => {
+        e.preventDefault();
+        const cell = svgCoordsToCell(e);
+        if (!cell) return;
+        const hit = getPieceAt(cell.x, cell.y);
+        if (hit) {
+          placedPieces = placedPieces.filter(p => p.id !== hit.id);
+          saveDraftState();
+          renderGrid();
+        }
+      });
+      svg.addEventListener("click", e => {
+        const cell = svgCoordsToCell(e);
+        if (!cell) return;
+        if (currentTool === "place") {
+          const existingUnique = (selectedPieceType === "start" || selectedPieceType === "finish")
+            ? placedPieces.find(p => p.t === selectedPieceType)
+            : null;
+          if (!existingUnique && placedPieces.length >= MAX_PIECES) {
+            showToast(`วางครบโควตาสูงสุด ${MAX_PIECES} ชิ้นแล้ว`);
+            return;
+          }
+          if (canPlace(selectedPieceType, cell.x, cell.y, currentRot, existingUnique ? existingUnique.id : null)) {
+            if (existingUnique) {
+              placedPieces = placedPieces.filter(p => p.id !== existingUnique.id);
+            }
+            placedPieces.push({
+              id: nextPieceUid++,
+              t: selectedPieceType,
+              x: cell.x,
+              y: cell.y,
+              r: currentRot,
+              s: selectedSurface
+            });
+            saveDraftState();
+            renderGrid();
+          } else {
+            showToast("วางทับชิ้นอื่นหรือออกนอกขอบ 16×16 ไม่ได้");
+          }
+        } else if (currentTool === "rotate") {
+          const hit = getPieceAt(cell.x, cell.y);
+          if (hit) rotatePlacedInPlace(hit);
+        } else if (currentTool === "paint") {
+          const hit = getPieceAt(cell.x, cell.y);
+          if (hit) {
+            hit.s = selectedSurface;
+            saveDraftState();
+            renderGrid();
+          }
+        } else if (currentTool === "erase") {
+          const hit = getPieceAt(cell.x, cell.y);
+          if (hit) {
+            placedPieces = placedPieces.filter(p => p.id !== hit.id);
+            renderGrid();
+          }
+        }
+      });
+
+      window.addEventListener("keydown", e => {
+        if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") return;
+        if (e.key === "r" || e.key === "R") rotatePiece();
+      });
+    }
+
+    function sendGridToConsole() {
+      const a = lastGridAnalysis || analyzeGridTrack();
+      if (!a.valid) {
+        showToast("กรุณาวางชิ้นส่วน Start บนกริด 16×16 ก่อนส่งผลวิเคราะห์");
+        return;
+      }
+      switchView("console");
+      updateConsole();
+      showToast("ส่งผลวิเคราะห์จากกริด 16×16 เข้า Console แล้ว!");
+    }
+
+    function switchView(view) {
+      document.getElementById("viewBuilder").classList.toggle("active", view === "builder");
+      document.getElementById("viewConsole").classList.toggle("active", view === "console");
+      document.getElementById("navBuilder").classList.toggle("active", view === "builder");
+      document.getElementById("navConsole").classList.toggle("active", view === "console");
+      if (view === "console") updateConsole();
+    }
+
+    // =========================================================================
+    // 5. AI TUNING CONSOLE (DIRECTLY DRIVEN BY 16x16 GRID TRACK)
+    // =========================================================================
+    const DANTE_SPEC_HTML = `
+      <div class="spec-list">
+        <div><strong>Distance Rays:</strong> <span>11 เส้น • FOV 135° • Range 300</span></div>
+        <div><strong>Extra Senses:</strong> <span>Speed ON • Steering ON • Slip ON • Track position ON • Curve preview = 3</span></div>
+        <div><strong>Hidden Layers:</strong> <span>2 layers (16 → 10) = 512 weights • ห้ามล้างสมองข้ามสนาม</span></div>
+      </div>
+    `;
+
+    let currentModel = "Virgil";
+    let phaseOverride = "auto";
+    let lastRec = null;
+    const memStore = {};
+
+    function safeGetStorage(key) { try { return window.localStorage.getItem(key); } catch { return memStore[key] || null; } }
+    function safeSetStorage(key, val) { memStore[key] = val; try { window.localStorage.setItem(key, val); } catch {} }
+    function safeRemoveStorage(key) { delete memStore[key]; try { window.localStorage.removeItem(key); } catch {} }
+
+    const snap = (val, step, min, max) => Math.min(max, Math.max(min, Number((Math.round(val / step) * step).toFixed(4))));
+    const fmtHalf = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+    const parseTime = (str) => {
+      const s = String(str || "").trim();
+      if (!s || s === "0") return 0;
+      if (s.includes(":")) {
+        const parts = s.split(":").map(Number);
+        if (parts.some(isNaN)) return 0;
+        return parts.length === 2 ? parts[0] * 60 + parts[1] : parts[0] * 3600 + parts[1] * 60 + parts[2];
+      }
+      const n = parseFloat(s);
+      return isNaN(n) || n < 0 ? 0 : n;
+    };
+    const fmtTime = (sec) => {
+      if (!sec || sec <= 0) return "-";
+      const m = Math.floor(sec / 60);
+      const s = (sec % 60).toFixed(2).padStart(5, "0");
+      return `${m}:${s}`;
+    };
+
+    function getActiveTrackFromGrid() {
+      const a = lastGridAnalysis || analyzeGridTrack();
+      const label = customTrackName || "Custom Grid 16×16";
+      const bronzeSec = parseTime(trackMedals.bronze);
+      const silverSec = parseTime(trackMedals.silver);
+      const goldSec = parseTime(trackMedals.gold);
+      const fastestSec = parseTime(trackMedals.fastest);
+      const logId = activeSavedTrackId || "draft";
+
+      if (a && a.valid) {
+        const b = a.brain;
+        const raysStr = b.rays === 3 ? "3 เส้น (หรือต่ำสุดเกม)" : `${b.rays} เส้น`;
+        return {
+          hasGrid: true,
+          id: logId,
+          name: label,
+          mode: a.mode,
+          archetype: a.archetype,
+          phys: a.phys,
+          dist: a.distStr,
+          exactDist: a.totalDistExact,
+          bronze: bronzeSec > 0 ? bronzeSec : null,
+          silver: silverSec > 0 ? silverSec : null,
+          gold: goldSec > 0 ? goldSec : a.estGold,
+          isUserGold: goldSec > 0,
+          estGold: a.estGold,
+          fastest: fastestSec > 0 ? fastestSec : null,
+          wr: fastestSec > 0 ? fastestSec : Number(((goldSec > 0 ? goldSec : a.estGold) * 0.96).toFixed(2)),
+          defaultW: b.estWeights,
+          isSlip: a.tuneMods.isSlip,
+          tuneMods: a.tuneMods,
+          vSpec: {
+            rays: `${raysStr} • FOV ${b.fov}° • Range ${b.range}`,
+            senses: b.sensesText,
+            layers: `${b.hiddenLabel} • ~${b.estWeights} weights`,
+            focus: a.reasons[0] || (a.hazards[0] ? a.hazards[0].text : "วิเคราะห์จากกริด 16×16")
+          }
+        };
+      }
+      return {
+        hasGrid: false,
+        id: logId,
+        name: `${label} (ยังไม่ได้วาด)`,
+        mode: "-",
+        archetype: { id: "none", label: "ยังไม่ได้วาดสนาม", badgeClass: "badge neutral" },
+        phys: null,
+        dist: "0 m",
+        exactDist: 0,
+        bronze: bronzeSec > 0 ? bronzeSec : null,
+        silver: silverSec > 0 ? silverSec : null,
+        gold: goldSec > 0 ? goldSec : 10.0,
+        isUserGold: goldSec > 0,
+        estGold: 10.0,
+        fastest: fastestSec > 0 ? fastestSec : null,
+        wr: fastestSec > 0 ? fastestSec : Number(((goldSec > 0 ? goldSec : 10.0) * 0.96).toFixed(2)),
+        defaultW: 16,
+        isSlip: false,
+        tuneMods: null,
+        vSpec: {
+          rays: "ยังไม่มีข้อมูลกริด — กลับไปวาดสนามบน 16×16 Grid ก่อน",
+          senses: "-",
+          layers: "-",
+          focus: "คุณยังสามารถกรอก Weights / Gen / Lap Time เพื่อคำนวณค่าจูนด้วยมือได้ทันที"
+        }
+      };
+    }
+
+    function getMedalStatus(track, timeSec) {
+      if (!timeSec || timeSec <= 0) return { text: "", cls: "badge neutral" };
+      if (track.fastest && timeSec <= track.fastest) return { text: "🏆 ทะลุเป้าเร็วสุดแล้ว!", cls: "badge green" };
+      if (track.isUserGold && timeSec <= track.gold) return { text: "🥇 ผ่าน Gold แล้ว", cls: "badge green" };
+      if (track.silver && timeSec <= track.silver) return { text: "🥈 ผ่าน Silver", cls: "badge amber" };
+      if (track.bronze && timeSec <= track.bronze) return { text: "🥉 ผ่าน Bronze", cls: "badge amber" };
+      if (!track.isUserGold && track.hasGrid && timeSec <= track.gold) return { text: "🥇 ผ่าน Est. Gold", cls: "badge green" };
+      return { text: "กำลังไล่เหรียญ", cls: "badge neutral" };
+    }
+
+    function getBrainTier(effectiveW, model) {
+      if (model === "Dante" || effectiveW > 150) return { id: "dante", label: "2-Layer / Large (>150w)", minRate: 1, maxRate: 15 };
+      if (effectiveW <= 24) return { id: "direct", label: "Direct (<=24w)", minRate: 8, maxRate: 35 };
+      if (effectiveW <= 70) return { id: "mid1", label: "1-Layer กลาง (25–70w)", minRate: 3, maxRate: 25 };
+      return { id: "large1", label: "1-Layer ใหญ่ (71–150w)", minRate: 2, maxRate: 20 };
+    }
+
+    function setModel(m) {
+      currentModel = m;
+      document.getElementById("btnVirgil").classList.toggle("active", m === "Virgil");
+      document.getElementById("btnDante").classList.toggle("active", m === "Dante");
+      updateConsole();
+    }
+
+    function setPhaseOverride(mode) {
+      phaseOverride = mode;
+      ["auto", "p1", "p2", "p3", "shock"].forEach(id => {
+        document.getElementById("tab_" + id).classList.toggle("active", id === mode);
+      });
+      updateConsole();
+    }
+
+    function markNewBest() {
+      document.getElementById("stagInput").value = 0;
+      setPhaseOverride("auto");
+      const timeEl = document.getElementById("timeInput");
+      timeEl.focus();
+      timeEl.select();
+      showToast("รีเซ็ต Stagnant = 0 แล้ว • พิมพ์เวลาใหม่ได้เลย");
+    }
+
+    function bumpGen(delta) {
+      const genEl = document.getElementById("genInput");
+      const stagEl = document.getElementById("stagInput");
+      genEl.value = Math.max(0, Math.floor(parseFloat(genEl.value) || 0)) + delta;
+      stagEl.value = Math.max(0, Math.floor(parseFloat(stagEl.value) || 0)) + delta;
+      updateConsole();
+      showToast(`บวก Gen +${delta} และ Stagnant +${delta} แล้ว`);
+    }
+
+    function finishShockToPhase3() {
+      const genEl = document.getElementById("genInput");
+      const curGen = Math.max(0, Math.floor(parseFloat(genEl.value) || 0));
+      if (curGen > 0) genEl.value = curGen + 15;
+      document.getElementById("stagInput").value = 0;
+      setPhaseOverride("p3");
+      showToast("จบ Shock แล้ว • สลับแสดงค่า Phase 3 เพื่อขัดเวลาต่อ");
+    }
+
+    function resetInputs() {
+      document.getElementById("weightsInput").value = 0;
+      document.getElementById("popInput").value = 0;
+      document.getElementById("genInput").value = 0;
+      document.getElementById("timeInput").value = "0";
+      document.getElementById("stagInput").value = 0;
+      setPhaseOverride("auto");
+      showToast("รีเซ็ตค่าเทรนเป็น 0 แล้ว (คงเวลาเหรียญและเป้าสนามเดิมไว้)");
+    }
+
+    function calcForPhase(ctx, phaseKey) {
+      const { track, effectiveW, effectivePop, sqrtW, popFactor, tier, isSlipTrack, gapGoldPct, gapTargetPct, stag, gen } = ctx;
+      const mods = track.tuneMods || null;
+
+      let phase = "Phase 1 — Explore";
+      let badgeClass = "badge";
+      let alertClass = "alert-box";
+      let kScale = currentModel === "Dante" ? 0.80 : 0.95;
+      let rawStrength = 0.16;
+      let rawCrossover = 10;
+      let elites = 1;
+
+      let progressReward = mods ? mods.progressP1 : 1.0;
+      let finishReward = 2.0;
+      let lapReward = 10.0;
+      let speedReward = mods ? mods.speedP1 : 1.5;
+      let survivalReward = 0.0;
+
+      let smoothPenalty = mods ? mods.smoothP1 : 0.0;
+      let centerPenalty = mods ? mods.centerP1 : 0.0;
+      let wallPenalty = mods ? mods.wallP1 : (isSlipTrack ? 1.5 : 1.0);
+      let roadPenalty = mods ? mods.roadP1 : 0.0;
+      let note = "";
+
+      if (phaseKey === "idle") {
+        phase = "รอรับค่าพารามิเตอร์";
+        alertClass = "alert-box info";
+        kScale = currentModel === "Dante" ? 0.80 : 0.95;
+        rawStrength = (mods && mods.isPureStraight) ? 0.12 : 0.16;
+        rawCrossover = (mods && mods.isPureStraight) ? 5 : (currentModel === "Dante" ? 15 : 10);
+        note = track.hasGrid
+          ? `รับผลวิเคราะห์จาก "${track.name}" (${track.archetype.label} • ${track.mode} • ${track.dist} • ~${effectiveW}w) — ค่าด้านล่างปรับเป็นสูตร Phase 1 ของสนามนี้แล้ว กรอก Gen / Best Lap Time หรือกดแถบ Phase ด้านบนได้เลย`
+          : `ยังไม่ได้วาดสนามบนกริด 16×16 — กลับไปแท็บ "16×16 Grid วาดสนาม" เพื่อวิเคราะห์สนาม หรือกรอกตัวเลขในช่องซ้ายเพื่อคำนวณค่าจูนได้เลย`;
+      } else if (phaseKey === "shock") {
+        phase = "Mini Shock — เขย่าทะลุหลุม";
+        badgeClass = "badge red";
+        alertClass = "alert-box danger";
+        kScale = currentModel === "Dante" ? 0.65 : 0.75;
+        rawStrength = (currentModel === "Dante" ? 0.13 : 0.10) + (stag >= 30 ? 0.02 : 0);
+        rawCrossover = tier.id === "direct" ? 10 : 15;
+        elites = 1;
+        progressReward = (mods && mods.isPureStraight) ? 0.0 : 0.5;
+        finishReward = 2.0;
+        speedReward = (mods && mods.hasLoop) ? 0.5 : 0.0;
+        survivalReward = 0.0;
+        wallPenalty = mods ? mods.wallP3 : (isSlipTrack ? 1.0 : 0.5);
+        smoothPenalty = mods ? mods.smoothP2 : 0.0;
+        centerPenalty = 0.0;
+        roadPenalty = mods ? mods.roadP3 : 0.0;
+        note = `โหมดเขย่าหลุม (ล็อก Elites = 1 กันแชมป์เดิมหาย) — ตั้งค่าตามตารางด้านล่างแล้วปล่อยรันแค่ 10–15 Gen เพื่อโยนลูกหลานอีก ${Math.max(1, effectivePop - 1)} คันออกไปหาไลน์ใหม่`;
+        if (currentModel === "Virgil" && tier.id === "direct" && !(mods && mods.isPureStraight) && gen >= 140) {
+          note += " • ข้อควรระวัง: สมอง Direct (<=24w) ลากเลย Gen 140 แล้ว ถ้าเขย่าแล้วยังไม่หลุดแปลว่าชนเพดานสมการเส้นตรง ให้ขยับไปใช้ 1 Layer (3–4 โหนด)";
+        }
+      } else if (phaseKey === "p3") {
+        phase = "Phase 3 — WR Polish (รีดเสี้ยววิ)";
+        badgeClass = "badge green";
+        alertClass = "alert-box green";
+        kScale = currentModel === "Dante" ? 0.25 : (tier.id === "direct" ? 0.34 : 0.30);
+        const effTargetGap = gapTargetPct !== null ? gapTargetPct : 0.01;
+        rawStrength = effTargetGap <= 0.012 ? 0.03 : 0.03 + Math.min(0.03, effTargetGap * 1.2);
+        if (currentModel === "Dante") { rawCrossover = 5; elites = 2; }
+        else if (tier.id === "direct") { rawCrossover = 0; elites = 1; }
+        else { rawCrossover = effTargetGap <= 0.015 ? 0 : 5; elites = 1; }
+        progressReward = 0.0;
+        finishReward = 2.0;
+        speedReward = 0.0;
+        survivalReward = 0.0;
+        wallPenalty = mods ? mods.wallP3 : (isSlipTrack ? 1.0 : 0.5);
+        smoothPenalty = mods ? mods.smoothP3 : 0.0;
+        centerPenalty = 0.0;
+        roadPenalty = mods ? mods.roadP3 : 0.0;
+        note = `Phase 3 (รีดเสี้ยววิ WR): ปิด Progress / Speed / Survival = 0 และกด Strength ต่ำสุด (${snap(rawStrength, 0.01, 0.03, 0.30).toFixed(2)}) เพื่อค่อยๆ ขัดน้ำหนักทีละ ~1–2 เส้นจากแชมป์เดิม`;
+      } else if (phaseKey === "p2") {
+        phase = "Phase 2 — Apex Tune (บีบไลน์)";
+        badgeClass = "badge amber";
+        alertClass = "alert-box";
+        kScale = currentModel === "Dante" ? 0.50 : 0.60;
+        const posGap = gapGoldPct !== null ? Math.max(0, gapGoldPct) : 0.035;
+        rawStrength = 0.06 + Math.min(0.05, posGap * 0.8);
+        rawCrossover = (mods && mods.isPureStraight) ? 0 : (currentModel === "Dante" ? 10 : 5);
+        elites = 1;
+        progressReward = mods ? mods.progressP2 : 0.5;
+        finishReward = 2.0;
+        speedReward = mods
+          ? (gapGoldPct !== null && gapGoldPct <= 0.035 && !mods.hasLoop ? 0.0 : mods.speedP2)
+          : ((gapGoldPct !== null && gapGoldPct <= 0.035) ? 0.0 : 0.5);
+        survivalReward = 0.0;
+        wallPenalty = mods ? mods.wallP2 : (isSlipTrack ? 1.0 : 0.5);
+        smoothPenalty = mods ? mods.smoothP2 : 0.0;
+        centerPenalty = 0.0;
+        roadPenalty = mods ? mods.roadP2 : 0.0;
+        note = (mods && mods.isPureStraight)
+          ? `Phase 2 (ทางตรงล้วน): ปิด Progress / Speed / Stay centered = 0 แล้วคง Smooth steering = ${fmtHalf(smoothPenalty)} เพื่อให้รถพุ่งตรงนิ่งสุด`
+          : (mods && mods.isHeavyBraking)
+            ? `Phase 2 (บีบจุดเบรก): ปิด Speed = 0 แล้วเพื่อไม่ให้รถเร่งพุ่งชนกำแพงก่อนเข้าหักศอก เน้นคุมจังหวะเบรกและตัด Apex`
+            : `Phase 2 (บีบไลน์ Apex): ลดแรงสุ่มลงเพื่อให้รถกล้าเลียเคิร์บในมากขึ้น เช็กใน BRAIN-LIVE ถ้าแถบ GAS เต็มหลอดแล้วปิด Speed = 0 ได้เลย`;
+      } else {
+        phase = "Phase 1 — Explore (เปิดหัว)";
+        badgeClass = "badge";
+        alertClass = "alert-box info";
+        kScale = currentModel === "Dante" ? 0.80 : 0.95;
+        rawStrength = ((mods && mods.isPureStraight) ? 0.12 : 0.16) * popFactor;
+        rawCrossover = (mods && mods.isPureStraight) ? 5 : (currentModel === "Dante" ? 15 : 10);
+        elites = 1;
+        progressReward = mods ? mods.progressP1 : 1.0;
+        finishReward = 2.0;
+        speedReward = mods ? mods.speedP1 : 1.5;
+        survivalReward = 0.0;
+        wallPenalty = mods ? mods.wallP1 : (isSlipTrack ? 1.5 : 1.0);
+        smoothPenalty = mods ? mods.smoothP1 : 0.0;
+        centerPenalty = mods ? mods.centerP1 : 0.0;
+        roadPenalty = mods ? mods.roadP1 : 0.0;
+        note = (mods && mods.isPureStraight)
+          ? `Phase 1 (ทางตรงล้วน): ดัน Speed = ${fmtHalf(speedReward)} + Smooth steering = ${fmtHalf(smoothPenalty)} + Stay centered = ${fmtHalf(centerPenalty)} เพื่อดัดให้พุ่งตรงเต็มหลอดไวที่สุด (ถึง Gen ${mods.p1EndGen} สลับ Phase 2 ได้เลย)`
+          : (mods && mods.isHeavyBraking)
+            ? `Phase 1 (สนามเบรกหนัก): ดัน Progress = ${fmtHalf(progressReward)} และ Wall = ${fmtHalf(wallPenalty)} พร้อมลด Speed เหลือ ${fmtHalf(speedReward)} เพื่อให้ฝูงหัดเบรกผ่านโค้งแรกให้รอดก่อน`
+            : `Phase 1 (เปิดหัว): ใช้ Mutation กว้างเพื่อให้ฝูงเรียนรู้วิธีเข้าเส้นชัยและเหยียบ GAS เต็มหลอดให้ไวที่สุด (ปิด Survival = 0 กันรถวิ่งช้าถ่วงเวลา)`;
+      }
+
+      if (currentModel === "Dante" && isSlipTrack && smoothPenalty === 0) smoothPenalty = 0.5;
+
+      const targetFlips = kScale * sqrtW * popFactor;
+      const rawRate = (targetFlips / effectiveW) * 100;
+
+      const elitesSnapped = snap(elites, 1, 1, Math.max(1, Math.floor(effectivePop / 5)));
+      const rate = snap(rawRate, 1, tier.minRate, tier.maxRate);
+      const strength = snap(rawStrength, 0.01, 0.03, 0.30);
+      const crossover = snap(rawCrossover, 5, 0, 30);
+
+      const rewards = [
+        { name: "Progress", val: snap(progressReward, 0.5, 0, 10) },
+        { name: "Finish bonus", val: snap(finishReward, 0.5, 0, 10) },
+        { name: "Lap time", val: snap(lapReward, 0.5, 0, 10) },
+        { name: "Speed", val: snap(speedReward, 0.5, 0, 10) },
+        { name: "Survival", val: snap(survivalReward, 0.5, 0, 10) }
+      ];
+
+      const penalties = [
+        { name: "Smooth steering", val: snap(smoothPenalty, 0.5, 0, 10) },
+        { name: "Stay centered", val: snap(centerPenalty, 0.5, 0, 10) },
+        { name: "Wall penalty", val: snap(wallPenalty, 0.5, 0, 10) },
+        { name: "Stay on the road", val: snap(roadPenalty, 0.5, 0, 10) }
+      ];
+
+      return {
+        phaseKey, phase, badgeClass, alertClass, note,
+        kScale, targetFlips, rawRate, rawStrength,
+        elites: elitesSnapped, rate, strength, crossover,
+        rewards, penalties
+      };
+    }
+
+    function computeRecommendation() {
+      const track = getActiveTrackFromGrid();
+      const wRaw = Math.max(0, parseFloat(document.getElementById("weightsInput").value) || 0);
+      const popRaw = Math.max(0, parseFloat(document.getElementById("popInput").value) || 0);
+      const gen = Math.max(0, Math.floor(parseFloat(document.getElementById("genInput").value) || 0));
+      const timeSec = parseTime(document.getElementById("timeInput").value);
+      const stag = Math.max(0, Math.floor(parseFloat(document.getElementById("stagInput").value) || 0));
+      const fastestCustom = parseTime(document.getElementById("targetInput").value);
+
+      // Priority: Gold from user input -> else if fastest target set, ~3% above fastest -> else physics estGold
+      const refGold = track.isUserGold
+        ? track.gold
+        : (fastestCustom > 0 ? Number((fastestCustom * 1.03).toFixed(2)) : track.gold);
+      const targetSec = fastestCustom > 0 ? fastestCustom : track.wr;
+
+      const defaultW = currentModel === "Dante" ? 512 : track.defaultW;
+      const effectiveW = wRaw > 0 ? wRaw : defaultW;
+      const effectivePop = popRaw > 0 ? popRaw : 40;
+      const sqrtW = Math.sqrt(effectiveW);
+      const popFactor = Math.max(0.85, Math.min(1.25, Math.sqrt(40 / effectivePop)));
+      const tier = getBrainTier(effectiveW, currentModel);
+      const isSlipTrack = track.isSlip;
+      const allZero = wRaw === 0 && popRaw === 0 && gen === 0 && timeSec === 0 && stag === 0;
+
+      const gapGoldPct = timeSec > 0 ? (timeSec - refGold) / refGold : null;
+      const gapTargetPct = timeSec > 0 ? Math.max(0, (timeSec - targetSec) / targetSec) : null;
+      const medalStatus = getMedalStatus(track, timeSec);
+      const p1EndGen = track.tuneMods ? track.tuneMods.p1EndGen : 25;
+
+      let autoPhaseKey = "p1";
+      if (allZero) autoPhaseKey = "idle";
+      else if (stag >= 20 && timeSec > 0) autoPhaseKey = "shock";
+      else if (gapGoldPct !== null && gapGoldPct <= 0.005) autoPhaseKey = "p3";
+      else if (gen >= p1EndGen || (gapGoldPct !== null && gapGoldPct <= 0.06)) autoPhaseKey = "p2";
+      else autoPhaseKey = "p1";
+
+      const activePhaseKey = phaseOverride === "auto" ? autoPhaseKey : phaseOverride;
+      const ctx = {
+        track, wRaw, effectiveW, popRaw, effectivePop, gen, timeSec, stag,
+        fastestCustom, targetSec, refGold, sqrtW, popFactor, tier, isSlipTrack,
+        gapGoldPct, gapTargetPct, medalStatus
+      };
+
+      const res = calcForPhase(ctx, activePhaseKey);
+      const p3Preview = calcForPhase(ctx, "p3");
+
+      const expFlips = ((res.rate / 100) * effectiveW).toFixed(2);
+      const gapGoldStr = gapGoldPct !== null ? `${gapGoldPct >= 0 ? "+" : ""}${(gapGoldPct * 100).toFixed(2)}%` : "-";
+      const gapTargetSecStr = timeSec > 0 ? `${(timeSec - targetSec) >= 0 ? "+" : ""}${(timeSec - targetSec).toFixed(2)}s` : "-";
+      const physLine = track.phys
+        ? `Physics 1D: Top ${track.phys.maxV} m/s | Min Corner ${track.phys.minCornerV} m/s | Brake Zones ${track.phys.brakeZones} (Max Brake ${track.phys.maxBrakeDist}m)\n`
+        : "";
+      const goldSourceLbl = track.isUserGold ? "Gold จริง" : (fastestCustom > 0 ? "คำนวณจากเป้าเร็วสุด" : "est. จากกริด");
+      const targetSourceLbl = fastestCustom > 0 ? "เป้าที่กรอก" : "est. 96% Gold";
+      const mathText =
+        `Track: ${track.name} [${track.archetype.label}] (${track.mode} • ${track.dist} [จริง ${track.exactDist.toFixed(1)}m])\n` +
+        physLine +
+        `Model: ${currentModel} | Tier: ${tier.label} | Mode: ${phaseOverride === "auto" ? "Auto" : "Manual (" + phaseOverride.toUpperCase() + ")"} | W: ${effectiveW} (√W=${sqrtW.toFixed(2)}) | Pop: ${effectivePop}\n` +
+        `Phase k = ${res.kScale.toFixed(2)} → Target flips = ${res.targetFlips.toFixed(2)} เส้น/คัน → Raw Rate = ${res.rawRate.toFixed(2)}% → Snap(1%, ${tier.minRate}%–${tier.maxRate}%): ${res.rate}% (~${expFlips}w/คัน)\n` +
+        `Strength = ${res.rawStrength.toFixed(3)} → Snap(0.01): ${res.strength.toFixed(2)} | Crossover: ${res.crossover}% | Elites: ${res.elites}\n` +
+        `Gold: ${fmtTime(refGold)} (${goldSourceLbl}, Gap ${gapGoldStr}) | ⚡ เป้าเร็วสุด: ${fmtTime(targetSec)} (${targetSourceLbl}, ส่วนต่าง ${gapTargetSecStr})`;
+
+      return { ...ctx, ...res, p3Preview, autoPhaseKey, mathText };
+    }
+
+    function buildNextStepHtml(r) {
+      const targetGenStart = r.gen > 0 ? r.gen + 10 : 10;
+      const targetGenEnd = r.gen > 0 ? r.gen + 15 : 15;
+      const p3 = r.p3Preview;
+      const p3Summary = `Progress 0 | Finish 2 | Lap 10 | Speed 0 | Wall ${fmtHalf(p3.penalties[2].val)} | Road ${fmtHalf(p3.penalties[3].val)} • Elites ${p3.elites} | Rate ${p3.rate}% | Strength ${p3.strength.toFixed(2)} | Crossover ${p3.crossover}%`;
+
+      if (r.phaseKey === "shock") {
+        return `
+          <h3>⚡ ขั้นตอนทำ Mini Shock แล้วไปต่อยังไง</h3>
+          <ul class="next-step-list">
+            <li><strong>1. ตั้งค่า Shock ตามตารางด้านล่าง:</strong> ปล่อยรันแค่ <strong>10–15 Gen</strong> ${r.gen > 0 ? `(จาก Gen ${r.gen} → ถึงแถว <strong>Gen ${targetGenStart}–${targetGenEnd}</strong>)` : ""}</li>
+            <li><strong>2. พอครบ 10–15 Gen (หรือได้ NEW BEST ระหว่างทาง):</strong> กดปุ่มด้านล่างเพื่อดึงสไลเดอร์กลับมา <strong>Phase 3</strong> ทันที</li>
+            <li><strong>3. ถ้า Shock ไปแล้ว 1–2 รอบแล้วยังนิ่งสนิท:</strong> แปลว่าสมองชุดนี้ชนเพดานแล้ว (โดยเฉพาะ Direct 16w → เปลี่ยนเป็น <strong>1 Layer 3–4 โหนด</strong> แทน)</li>
+          </ul>
+          <div class="preview-strip">ค่า Phase 3 ที่ต้องดึงกลับหลังครบ Shock:<br>${p3Summary}</div>
+          <div class="btn-row">
+            <button type="button" class="success" onclick="markNewBest()">🔥 ได้ NEW BEST แล้ว (อัปเดตเวลาใหม่)</button>
+            <button type="button" class="primary" onclick="finishShockToPhase3()">✅ ครบ 15 Gen แล้ว → สลับดูค่า Phase 3 เลย</button>
+          </div>
+        `;
+      }
+      if (r.phaseKey === "p3") {
+        return `
+          <h3>🎯 แผนรัน Phase 3 (รีดเวลา WR)</h3>
+          <ul class="next-step-list">
+            <li><strong>1. ปล่อยขัดยาวๆ:</strong> ตราบใดที่ยังเด้ง <code>NEW BEST</code> ทุกๆ 10–20 Gen ให้คงค่านี้ไว้แล้วกดปุ่ม <strong>🔥 ได้ NEW BEST</strong> เพื่ออัปเดตเวลา</li>
+            <li><strong>2. ถ้านิ่งเกิน 20–25 Gen:</strong> กดปุ่ม <strong>⏩ +15 Gen</strong> หรือสลับไปแท็บ <strong>Mini Shock</strong> เพื่อเขย่า 10–15 Gen แล้วค่อยกลับมา Phase 3 ใหม่</li>
+          </ul>
+          <div class="btn-row">
+            <button type="button" class="success" onclick="markNewBest()">🔥 ได้ NEW BEST (ล้าง Stagnant)</button>
+            <button type="button" class="danger" onclick="setPhaseOverride('shock')">⚡ นิ่งนานแล้ว → ลอง Mini Shock</button>
+            ${phaseOverride !== "auto" ? `<button type="button" class="secondary" onclick="setPhaseOverride('auto')">กลับโหมด Auto</button>` : ""}
+          </div>
+        `;
+      }
+      if (r.phaseKey === "p2") {
+        return `
+          <h3>🏁 แผนรัน Phase 2 (บีบไลน์เข้าโค้ง)</h3>
+          <ul class="next-step-list">
+            <li><strong>1. เช็กคันเร่ง (GAS):</strong> ดูในหน้าจอ BRAIN-LIVE ถ้าคันนำเหยียบ GAS เขียวเต็มหลอดแล้ว ให้ปิด <strong>Speed = 0</strong> ทันที</li>
+            <li><strong>2. จังหวะขึ้น Phase 3:</strong> พอเวลาแตะใกล้เป้าหมาย (<code>${fmtTime(r.refGold)}</code>) หรือเริ่มนิ่งเกิน 10–15 Gen ให้สับไป <strong>Phase 3</strong></li>
+          </ul>
+          <div class="btn-row">
+            <button type="button" class="success" onclick="setPhaseOverride('p3')">🎯 ข้ามไปดูค่า Phase 3</button>
+            ${phaseOverride !== "auto" ? `<button type="button" class="secondary" onclick="setPhaseOverride('auto')">กลับโหมด Auto</button>` : ""}
+          </div>
+        `;
+      }
+      return `
+        <h3>🚀 แผนรัน Phase 1 (เปิดหัว)</h3>
+        <ul class="next-step-list">
+          <li><strong>1. ปล่อยฝูงหาทางเข้าเส้นชัย:</strong> ช่วง Gen 0–${r.track.tuneMods ? r.track.tuneMods.p1EndGen : 25} อย่าเพิ่งรีบลด Mutation ตราบใดที่เวลายังไหลลงต่อเนื่อง</li>
+          <li><strong>2. จังหวะขึ้น Phase 2:</strong> พอถึงแถว Gen ${r.track.tuneMods ? r.track.tuneMods.p1EndGen : 25} หรือเวลาห่างเป้าหมายไม่เกิน 6% ระบบจะสลับเข้า <strong>Phase 2</strong> ให้อัตโนมัติ</li>
+        </ul>
+      `;
+    }
+
+    function updateConsole() {
+      const r = computeRecommendation();
+      lastRec = r;
+
+      document.getElementById("tierBadge").textContent = `${r.tier.label} • ${r.effectiveW}w`;
+      const badge = document.getElementById("phaseBadge");
+      badge.textContent = r.phase + (phaseOverride !== "auto" ? " [Manual]" : "");
+      badge.className = r.badgeClass;
+
+      const mBadge = document.getElementById("medalStatusBadge");
+      if (r.medalStatus && r.medalStatus.text) {
+        mBadge.style.display = "inline-flex";
+        mBadge.textContent = r.medalStatus.text;
+        mBadge.className = r.medalStatus.cls;
+      } else {
+        mBadge.style.display = "none";
+      }
+
+      const alertEl = document.getElementById("statusAlert");
+      alertEl.textContent = r.note;
+      alertEl.className = r.alertClass;
+
+      document.getElementById("nextStepBox").innerHTML = buildNextStepHtml(r);
+
+      const gapDisplay = r.gapGoldPct !== null ? `${r.gapGoldPct >= 0 ? "+" : ""}${(r.gapGoldPct * 100).toFixed(1)}%` : "-";
+      const fastDiff = r.timeSec > 0 ? `${(r.timeSec - r.targetSec) >= 0 ? "+" : ""}${(r.timeSec - r.targetSec).toFixed(2)}s` : "-";
+
+      document.getElementById("trackMeta").innerHTML = `
+        <div style="font-size:0.84rem;font-weight:800;color:var(--text);display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <span>🗺️ ${escapeHtml(r.track.name)}</span>
+          <span class="badge ${r.track.hasGrid ? "green" : "neutral"}">${r.track.hasGrid ? r.track.archetype.label : "กริดว่าง"}</span>
+        </div>
+        <div class="track-meta-row" style="padding-top:6px;border-top:1px solid var(--border-soft);">
+          <div><span>โหมด</span><strong>${r.track.mode}</strong></div>
+          <div><span>ระยะทาง</span><strong>${r.track.dist}</strong></div>
+          <div><span>Gap vs Gold</span><strong>${gapDisplay}</strong></div>
+          <div><span>ห่างเป้าเร็วสุด</span><strong style="color:${r.timeSec > 0 && r.timeSec <= r.targetSec ? "var(--green)" : "var(--accent)"};">${fastDiff}</strong></div>
+        </div>
+        <div class="medals-strip-4">
+          <div><span>🥉 Bronze</span><div class="m-bronze">${fmtTime(r.track.bronze)}</div></div>
+          <div><span>🥈 Silver</span><div class="m-silver">${fmtTime(r.track.silver)}</div></div>
+          <div><span>🥇 Gold</span><div class="m-gold">${r.track.isUserGold ? "" : "~"}${fmtTime(r.refGold)}</div></div>
+          <div><span>⚡ คาดว่าจะทำได้</span><div class="m-fast">${r.fastestCustom > 0 ? "" : "~"}${fmtTime(r.targetSec)}</div></div>
+        </div>
+      `;
+
+      const v = r.track.vSpec;
+      const virgilSpecHtml = `
+        <div class="spec-list">
+          <div><strong>Rays / FOV / Range:</strong> <span>${v.rays}</span></div>
+          <div><strong>Extra Senses:</strong> <span>${v.senses}</span></div>
+          <div><strong>Hidden Layers:</strong> <span>${v.layers}</span></div>
+          <div><strong>จุดโฟกัส:</strong> <span>${v.focus}</span></div>
+        </div>
+      `;
+      document.getElementById("brainSpecBox").innerHTML =
+        `<strong>สเปกสมองที่แนะนำ (${currentModel}):</strong>` + (currentModel === "Virgil" ? virgilSpecHtml : DANTE_SPEC_HTML);
+
+      document.getElementById("rewardsList").innerHTML = r.rewards.map(item => `
+        <div class="param-row">
+          <div class="p-name">${item.name}</div>
+          <div class="p-val ${item.val === 0 ? "zero" : (item.val >= 10 ? "hi" : "")}">${fmtHalf(item.val)}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("penaltiesList").innerHTML = r.penalties.map(item => `
+        <div class="param-row">
+          <div class="p-name">${item.name}</div>
+          <div class="p-val ${item.val === 0 ? "zero" : ""}">${fmtHalf(item.val)}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("evolutionList").innerHTML = `
+        <div class="param-row">
+          <div class="p-name">Elites<span class="p-sub">step: 1 (กันแชมป์หาย)</span></div>
+          <div class="p-val hi">${r.elites}</div>
+        </div>
+        <div class="param-subhead">CHILDREN</div>
+        <div class="param-row">
+          <div class="p-name">Mutation rate<span class="p-sub">step: 1%</span></div>
+          <div class="p-val hi">${r.rate}%</div>
+        </div>
+        <div class="param-row">
+          <div class="p-name">Mutation strength<span class="p-sub">step: 0.01</span></div>
+          <div class="p-val hi">${r.strength.toFixed(2)}</div>
+        </div>
+        <div class="param-row">
+          <div class="p-name">Crossover<span class="p-sub">step: 5%</span></div>
+          <div class="p-val ${r.crossover === 0 ? "zero" : ""}">${r.crossover}%</div>
+        </div>
+      `;
+
+      document.getElementById("mathBox").textContent = r.mathText;
+      renderLogs(r);
+    }
+
+    function getLogKeyForId(trackId) { return LOG_KEY_PREFIX + (trackId || "draft"); }
+    function loadLogsForId(trackId) {
+      try { return JSON.parse(safeGetStorage(getLogKeyForId(trackId)) || "[]"); } catch { return []; }
+    }
+    function saveLogsForId(trackId, logs) {
+      safeSetStorage(getLogKeyForId(trackId), JSON.stringify(logs));
+    }
+
+    function logRun() {
+      const r = lastRec || computeRecommendation();
+      if (r.timeSec <= 0) { showToast("กรุณากรอก Best Lap Time ก่อนบันทึก"); return; }
+      const tid = r.track.id;
+      const logs = loadLogsForId(tid);
+      logs.push({
+        gen: r.gen, model: currentModel, weights: r.wRaw || r.effectiveW,
+        time: Number(r.timeSec.toFixed(2)), stag: r.stag,
+        summary: `${r.phase.split("—")[0].trim()} | E:${r.elites} R:${r.rate}% S:${r.strength.toFixed(2)} C:${r.crossover}%`
+      });
+      logs.sort((a, b) => a.gen - b.gen);
+      saveLogsForId(tid, logs);
+      renderLogs(r);
+      showToast("บันทึก Run Log ประจำสนามนี้แล้ว");
+    }
+
+    function clearLogs() {
+      const r = lastRec || computeRecommendation();
+      safeRemoveStorage(getLogKeyForId(r.track.id));
+      renderLogs(r);
+      showToast("ล้าง Log ของสนามนี้แล้ว");
+    }
+
+    function renderLogs(r) {
+      const logs = loadLogsForId(r.track.id);
+      const tbody = document.getElementById("logTableBody");
+      if (logs.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);text-align:center;">ยังไม่มี Run Log ของ "${escapeHtml(r.track.name)}"</td></tr>`;
+      } else {
+        tbody.innerHTML = logs.map(l => `
+          <tr>
+            <td>${l.gen}</td><td>${l.model}</td><td>${l.weights}</td>
+            <td><strong>${fmtTime(l.time)}</strong></td><td>${l.stag}</td><td>${l.summary}</td>
+          </tr>
+        `).join("");
+      }
+      renderChart(r, logs);
+    }
+
+    function renderChart(r, logs) {
+      const svg = document.getElementById("progressChart");
+      const W = 800, H = 135, pad = 18;
+      if (logs.length === 0) {
+        svg.innerHTML = `<text x="400" y="72" fill="#64748B" font-size="14" text-anchor="middle">กรอกเวลาแล้วกด "บันทึก Run Log" เพื่อแสดงกราฟเทียบ Gold &amp; เป้าเร็วสุด</text>`;
+        return;
+      }
+      const refTimes = [r.refGold, r.targetSec].filter(x => x && x > 0);
+      const times = logs.map(l => l.time).concat(refTimes);
+      const minT = Math.min(...times) - 0.12, maxT = Math.max(...times) + 0.12;
+      const rangeT = Math.max(0.25, maxT - minT);
+      const gens = logs.map(l => l.gen);
+      const minG = Math.min(...gens), maxG = Math.max(...gens);
+      const rangeG = Math.max(1, maxG - minG);
+      const xOf = g => logs.length === 1 ? W / 2 : pad + ((g - minG) / rangeG) * (W - pad * 2);
+      const yOf = t => H - pad - ((maxT - t) / rangeT) * (H - pad * 2);
+
+      const goldY = yOf(r.refGold);
+      const fastY = yOf(r.targetSec);
+      const showFastLine = Math.abs(r.targetSec - r.refGold) > 0.01;
+      const pts = logs.map(l => `${xOf(l.gen).toFixed(1)},${yOf(l.time).toFixed(1)}`).join(" ");
+      const dots = logs.map(l => `<circle cx="${xOf(l.gen).toFixed(1)}" cy="${yOf(l.time).toFixed(1)}" r="4.5" fill="#38BDF8" />`).join("");
+
+      let linesHtml = `
+        <line x1="${pad}" y1="${goldY.toFixed(1)}" x2="${W - pad}" y2="${goldY.toFixed(1)}" stroke="#F59E0B" stroke-width="1.5" stroke-dasharray="6,4" />
+        <text x="${W - pad}" y="${Math.max(12, goldY - 4).toFixed(1)}" fill="#F59E0B" font-size="11" text-anchor="end">Gold ${r.track.isUserGold ? "" : "~"}${fmtTime(r.refGold)}</text>
+      `;
+
+      if (showFastLine) {
+        const fastLabelY = Math.abs(fastY - goldY) < 14 ? Math.min(H - 5, fastY + 12) : Math.max(12, fastY - 4);
+        linesHtml += `
+          <line x1="${pad}" y1="${fastY.toFixed(1)}" x2="${W - pad}" y2="${fastY.toFixed(1)}" stroke="#10B981" stroke-width="1.5" stroke-dasharray="4,3" />
+          <text x="${pad + 4}" y="${fastLabelY.toFixed(1)}" fill="#34D399" font-size="11" text-anchor="start">⚡ เป้า ${r.fastestCustom > 0 ? "" : "~"}${fmtTime(r.targetSec)}</text>
+        `;
+      }
+
+      svg.innerHTML = `
+        ${linesHtml}
+        ${logs.length > 1 ? `<polyline fill="none" stroke="#38BDF8" stroke-width="2.5" points="${pts}" />` : ""}
+        ${dots}
+      `;
+    }
+
+    function copyText(text, okMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(okMsg)).catch(() => fallbackCopy(text, okMsg));
+      } else {
+        fallbackCopy(text, okMsg);
+      }
+    }
+
+    function fallbackCopy(text, okMsg) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); showToast(okMsg); } catch { showToast("คัดลอกไม่สำเร็จ"); }
+      document.body.removeChild(ta);
+    }
+
+    function copySettings() {
+      const r = lastRec || computeRecommendation();
+      const rewardsStr = r.rewards.map(x => `${x.name} ${fmtHalf(x.val)}`).join(" | ");
+      const penaltiesStr = r.penalties.map(x => `${x.name} ${fmtHalf(x.val)}`).join(" | ");
+      const medalsStr = `Bronze ${fmtTime(r.track.bronze)} | Silver ${fmtTime(r.track.silver)} | Gold ${fmtTime(r.refGold)} | Fastest Target ${fmtTime(r.targetSec)}`;
+      const text = [
+        `[${currentModel}] ${r.track.name} (${r.phase} • ${r.tier.label})`,
+        `Medals: ${medalsStr}`,
+        `Weights: ${r.wRaw || r.effectiveW} | Pop: ${r.popRaw || r.effectivePop} | Gen: ${r.gen} | Time: ${fmtTime(r.timeSec)} | Stagnant: ${r.stag}`,
+        `REWARDS: ${rewardsStr}`,
+        `PENALTIES: ${penaltiesStr}`,
+        `EVOLUTION: Elites ${r.elites} | Mutation rate ${r.rate}% | Mutation strength ${r.strength.toFixed(2)} | Crossover ${r.crossover}%`
+      ].join("\n");
+      copyText(text, "คัดลอกค่าตั้งทั้งหมดแล้ว");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.remove("show"), 1900);
+    }
+
+    // Boot: restore saved draft / library & optionally pull ./tracks.json on GitHub Pages
+    renderBuilderUi();
+    setupGridEvents();
+    loadDraftState();
+    renderSavedTracks();
+    refreshConsoleTrackDropdown();
+    renderGrid();
+    updateConsole();
+    if (loadSavedTracks().length === 0) {
+      fetchGithubTracksJson(false);
+    }
+  </script>
+</body>
+</html>
