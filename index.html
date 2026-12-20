@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v13</title>
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v15</title>
   <style>
     :root {
       --bg: #0F172A;
@@ -1009,7 +1009,7 @@
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v13</h1>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v15</h1>
         <p>กริด 16×16 • แยกข้อมูลอิสระต่อผู้ใช้ 100% • เมมสนาม + กรอกเวลาเหรียญ • Auto-Sync ขึ้น GitHub Secret Gist ส่วนตัว</p>
       </div>
       <div class="header-actions">
@@ -1065,7 +1065,8 @@
           <button type="button" class="primary" onclick="connectAndSyncGist()">✨ เชื่อมต่อ / สร้าง Secret Gist</button>
           <button type="button" class="success" onclick="pushToGist(false)">⬆️ Push ขึ้น Gist</button>
           <button type="button" class="secondary" onclick="pullFromGist(false)">⬇️ Pull จาก Gist</button>
-          <button type="button" class="danger" onclick="disconnectGist()">🔌 ยกเลิกเชื่อมต่อ</button>
+          <button type="button" class="secondary" onclick="disconnectGist()">🔌 ยกเลิกเชื่อมต่อ</button>
+          <button type="button" class="danger" onclick="wipeLocalOnly()">🧹 ล้างข้อมูลในเครื่อง (ไม่กระทบ Gist)</button>
         </div>
       </div>
 
@@ -1298,23 +1299,23 @@
           <div class="input-grid">
             <div>
               <label for="weightsInput">Weights (สมอง)</label>
-              <input id="weightsInput" type="number" min="0" step="1" value="0" oninput="updateConsole()" />
+              <input id="weightsInput" type="number" min="0" step="1" value="0" oninput="onConsoleInputChanged()" />
             </div>
             <div>
               <label for="popInput">Cars / Gen (Pop)</label>
-              <input id="popInput" type="number" min="0" step="1" value="0" oninput="updateConsole()" />
+              <input id="popInput" type="number" min="0" step="1" value="0" oninput="onConsoleInputChanged()" />
             </div>
             <div>
-              <label for="genInput">Current Gen</label>
-              <input id="genInput" type="number" min="0" step="1" value="0" oninput="updateConsole()" />
+              <label for="genInput">Current Gen (กด Enter บันทึก Log)</label>
+              <input id="genInput" type="number" min="0" step="1" value="0" oninput="onConsoleInputChanged()" onkeydown="handleQuickLogKey(event)" />
             </div>
             <div>
-              <label for="timeInput">Best Lap Time</label>
-              <input id="timeInput" type="text" value="0" placeholder="0 หรือ 0:06.55" oninput="updateConsole()" />
+              <label for="timeInput">Best Lap Time (กด Enter บันทึก Log)</label>
+              <input id="timeInput" type="text" value="0" placeholder="0 หรือ 0:06.55" oninput="onConsoleInputChanged()" onkeydown="handleQuickLogKey(event)" />
             </div>
             <div>
               <label for="stagInput">Stagnant Gens</label>
-              <input id="stagInput" type="number" min="0" step="1" value="0" oninput="updateConsole()" />
+              <input id="stagInput" type="number" min="0" step="1" value="0" oninput="onConsoleInputChanged()" />
             </div>
             <div>
               <label for="targetInput">⚡ เร็วสุดที่คาดว่าจะทำได้</label>
@@ -1381,10 +1382,10 @@
             </div>
           </div>
 
-          <div>
-            <label>Math Breakdown (สูตรคำนวณสด)</label>
-            <div id="mathBox" class="math-box"></div>
-          </div>
+          <details class="sync-help" style="padding:9px 12px;">
+            <summary>🧮 Math Breakdown (คลิกดูรายละเอียดสูตรคำนวณสด)</summary>
+            <div id="mathBox" class="math-box" style="margin-top:8px;"></div>
+          </details>
         </section>
       </div>
 
@@ -2719,14 +2720,117 @@
       safeSetStorage(SAVED_TRACKS_KEY, JSON.stringify(list));
     }
 
-    function saveDraftState() {
+    let autoSaveActiveTimer = null;
+
+    function getConsoleInputsObj() {
+      const wEl = document.getElementById("weightsInput");
+      const pEl = document.getElementById("popInput");
+      const gEl = document.getElementById("genInput");
+      const tEl = document.getElementById("timeInput");
+      const sEl = document.getElementById("stagInput");
+      return {
+        model: currentModel === "Dante" ? "Dante" : "Virgil",
+        weights: wEl ? String(wEl.value ?? "0") : "0",
+        pop: pEl ? String(pEl.value ?? "0") : "0",
+        gen: gEl ? String(gEl.value ?? "0") : "0",
+        time: tEl ? String(tEl.value ?? "0") : "0",
+        stag: sEl ? String(sEl.value ?? "0") : "0",
+        phaseOverride: ["auto", "p1", "p2", "p3", "shock"].includes(phaseOverride) ? phaseOverride : "auto"
+      };
+    }
+
+    function applyConsoleInputsUI(cs) {
+      const s = cs || {};
+      const m = s.model === "Dante" ? "Dante" : "Virgil";
+      currentModel = m;
+      const bV = document.getElementById("btnVirgil");
+      const bD = document.getElementById("btnDante");
+      if (bV) bV.classList.toggle("active", m === "Virgil");
+      if (bD) bD.classList.toggle("active", m === "Dante");
+
+      const setVal = (id, val, def) => {
+        const el = document.getElementById(id);
+        if (el) el.value = (val !== undefined && val !== null && String(val) !== "") ? String(val) : def;
+      };
+      setVal("weightsInput", s.weights, "0");
+      setVal("popInput", s.pop, "0");
+      setVal("genInput", s.gen, "0");
+      setVal("timeInput", s.time, "0");
+      setVal("stagInput", s.stag, "0");
+
+      const po = ["auto", "p1", "p2", "p3", "shock"].includes(s.phaseOverride) ? s.phaseOverride : "auto";
+      phaseOverride = po;
+      ["auto", "p1", "p2", "p3", "shock"].forEach(id => {
+        const tab = document.getElementById("tab_" + id);
+        if (tab) tab.classList.toggle("active", id === po);
+      });
+    }
+
+    function fallbackConsoleStateFromLogs(trackId) {
+      const logs = loadLogsForId(trackId);
+      if (!logs || logs.length === 0) return null;
+      const last = logs[logs.length - 1];
+      return {
+        model: last.model === "Dante" ? "Dante" : "Virgil",
+        weights: String(last.weights || 0),
+        pop: "0",
+        gen: String(last.gen || 0),
+        time: last.time > 0 ? fmtTime(last.time) : "0",
+        stag: String(last.stag || 0),
+        phaseOverride: "auto"
+      };
+    }
+
+    function onConsoleInputChanged() {
+      updateConsole();
+      saveDraftState();
+    }
+
+    function syncActiveTrackInLibrary() {
+      if (!activeSavedTrackId) return;
+      const list = loadSavedTracks();
+      const idx = list.findIndex(t => t.id === activeSavedTrackId);
+      if (idx === -1) return;
+      const a = analyzeGridTrack();
+      const name = (customTrackName || list[idx].name || "Untitled Track").trim();
+      list[idx] = {
+        ...list[idx],
+        name,
+        updatedAt: new Date().toISOString(),
+        pieces: placedPieces.map(({ t, x, y, r, s }) => ({ t, x, y, r, s })),
+        medals: { ...trackMedals },
+        consoleState: getConsoleInputsObj(),
+        summary: {
+          mode: a.valid ? a.mode : "Draft",
+          distStr: a.valid ? a.distStr : "0 m",
+          pieceCount: placedPieces.length,
+          estWeights: a.valid ? a.brain.estWeights : 0,
+          archetypeLabel: a.valid ? a.archetype.label : "-"
+        }
+      };
+      writeSavedTracks(list);
+      renderSavedTracks();
+      refreshConsoleTrackDropdown();
+      scheduleGistAutoSync();
+    }
+
+    function saveDraftState(skipAutoUpdateSaved) {
       const draft = {
         activeSavedTrackId,
         name: customTrackName,
         medals: trackMedals,
+        consoleState: getConsoleInputsObj(),
         pieces: placedPieces.map(({ t, x, y, r, s }) => ({ t, x, y, r, s }))
       };
       safeSetStorage(DRAFT_STATE_KEY, JSON.stringify(draft));
+
+      // Auto-persist edits directly to the active saved track so users never lose tweaks
+      if (!skipAutoUpdateSaved && activeSavedTrackId) {
+        clearTimeout(autoSaveActiveTimer);
+        autoSaveActiveTimer = setTimeout(() => {
+          syncActiveTrackInLibrary();
+        }, 450);
+      }
     }
 
     function loadDraftState() {
@@ -2735,10 +2839,15 @@
         if (!raw) return false;
         const d = JSON.parse(raw);
         if (!d || !Array.isArray(d.pieces)) return false;
-        activeSavedTrackId = d.activeSavedTrackId || null;
-        customTrackName = d.name || "";
-        document.getElementById("trackNameInput").value = customTrackName;
-        setMedalInputsUI(d.medals || {});
+
+        const savedList = loadSavedTracks();
+        const candidateId = d.activeSavedTrackId || null;
+        if (candidateId && savedList.some(t => t.id === candidateId)) {
+          activeSavedTrackId = candidateId;
+        } else {
+          activeSavedTrackId = null;
+        }
+
         placedPieces = d.pieces
           .filter(it => PIECES[it.t] && it.x >= 0 && it.y >= 0)
           .slice(0, MAX_PIECES)
@@ -2750,6 +2859,26 @@
             r: ((Number(it.r) || 0) % 4 + 4) % 4,
             s: SURFACES[it.s] ? it.s : "asphalt"
           }));
+
+        // Always restore console inputs if saved in draft (even when using Console without drawing a track)
+        if (d.consoleState) {
+          applyConsoleInputsUI(d.consoleState);
+        } else if (activeSavedTrackId) {
+          const savedMatch = savedList.find(t => t.id === activeSavedTrackId);
+          applyConsoleInputsUI((savedMatch && savedMatch.consoleState) || fallbackConsoleStateFromLogs(activeSavedTrackId));
+        }
+
+        // Never resurrect a ghost track name if the grid is empty and not tied to a saved track
+        if (!activeSavedTrackId && placedPieces.length === 0) {
+          customTrackName = "";
+          document.getElementById("trackNameInput").value = "";
+          setMedalInputsUI({ bronze: "", silver: "", gold: "", fastest: "" });
+          return false;
+        }
+
+        customTrackName = d.name || "";
+        document.getElementById("trackNameInput").value = customTrackName;
+        setMedalInputsUI(d.medals || {});
         return true;
       } catch {
         return false;
@@ -2780,6 +2909,7 @@
         updatedAt: new Date().toISOString(),
         pieces: placedPieces.map(({ t, x, y, r, s }) => ({ t, x, y, r, s })),
         medals: { ...trackMedals },
+        consoleState: getConsoleInputsObj(),
         summary: {
           mode: a.valid ? a.mode : "Draft",
           distStr: a.valid ? a.distStr : "0 m",
@@ -2805,7 +2935,7 @@
 
       writeSavedTracks(list);
       activeSavedTrackId = id;
-      saveDraftState();
+      saveDraftState(true);
       renderSavedTracks();
       refreshConsoleTrackDropdown();
       updateConsole();
@@ -2821,6 +2951,7 @@
       customTrackName = found.name || "";
       document.getElementById("trackNameInput").value = customTrackName;
       setMedalInputsUI(found.medals || {});
+      applyConsoleInputsUI(found.consoleState || fallbackConsoleStateFromLogs(found.id) || null);
       placedPieces = (found.pieces || [])
         .filter(it => PIECES[it.t] && it.x >= 0 && it.y >= 0)
         .slice(0, MAX_PIECES)
@@ -2832,7 +2963,7 @@
           r: ((Number(it.r) || 0) % 4 + 4) % 4,
           s: SURFACES[it.s] ? it.s : "asphalt"
         }));
-      saveDraftState();
+      saveDraftState(true);
       renderGrid();
       renderSavedTracks();
       refreshConsoleTrackDropdown();
@@ -2848,9 +2979,23 @@
       const next = list.filter(t => t.id !== id);
       writeSavedTracks(next);
       safeRemoveStorage(getLogKeyForId(id));
+
       if (activeSavedTrackId === id) {
-        activeSavedTrackId = null;
-        saveDraftState();
+        clearTimeout(autoSaveActiveTimer);
+        if (next.length > 0) {
+          // Switch cleanly to the next remaining saved track
+          loadSavedTrackById(next[0].id, true);
+        } else {
+          // No saved tracks left: completely clear workspace so no ghost draft name remains
+          activeSavedTrackId = null;
+          customTrackName = "";
+          document.getElementById("trackNameInput").value = "";
+          setMedalInputsUI({ bronze: "", silver: "", gold: "", fastest: "" });
+          applyConsoleInputsUI(null);
+          placedPieces = [];
+          saveDraftState(true);
+          renderGrid();
+        }
       }
       renderSavedTracks();
       refreshConsoleTrackDropdown();
@@ -2864,8 +3009,9 @@
       customTrackName = "";
       document.getElementById("trackNameInput").value = "";
       setMedalInputsUI({ bronze: "", silver: "", gold: "", fastest: "" });
+      applyConsoleInputsUI(null);
       placedPieces = [];
-      saveDraftState();
+      saveDraftState(true);
       renderGrid();
       renderSavedTracks();
       refreshConsoleTrackDropdown();
@@ -2936,11 +3082,28 @@
       const sel = document.getElementById("consoleTrackSelect");
       if (!sel) return;
       const list = loadSavedTracks();
+      const hasValidActive = !!(activeSavedTrackId && list.some(t => t.id === activeSavedTrackId));
+      if (!hasValidActive) activeSavedTrackId = null;
+
       let htmlOpts = "";
-      if (!activeSavedTrackId) {
-        const draftName = customTrackName || "กริดปัจจุบัน (ยังไม่เมม)";
-        htmlOpts += `<option value="__draft__">📝 ${escapeHtml(draftName)}</option>`;
+      let selectedVal = "";
+
+      if (!hasValidActive) {
+        if (placedPieces.length > 0) {
+          const draftName = customTrackName ? `[ยังไม่เมม] ${customTrackName}` : "[ยังไม่เมม] ร่างบนกริดปัจจุบัน";
+          htmlOpts += `<option value="__draft__">📝 ${escapeHtml(draftName)}</option>`;
+          selectedVal = "__draft__";
+        } else {
+          const emptyLbl = list.length > 0
+            ? "— เลือกสนามจากคลังด้านล่าง —"
+            : "— ยังไม่มีสนามที่เมมไว้ (กลับไปวาดและกดเมมก่อน) —";
+          htmlOpts += `<option value="__empty__" disabled>${emptyLbl}</option>`;
+          selectedVal = "__empty__";
+        }
+      } else {
+        selectedVal = activeSavedTrackId;
       }
+
       list.forEach(t => {
         const s = t.summary || {};
         const gSec = parseTime(t.medals && t.medals.gold);
@@ -2953,24 +3116,27 @@
         ].filter(Boolean).join(" • ");
         htmlOpts += `<option value="${t.id}">💾 ${escapeHtml(t.name)} (${extra})</option>`;
       });
-      if (!htmlOpts) {
-        htmlOpts = `<option value="__draft__">📝 กริดปัจจุบัน (ยังว่าง)</option>`;
-      }
+
       sel.innerHTML = htmlOpts;
-      sel.value = activeSavedTrackId || "__draft__";
+      sel.value = selectedVal;
     }
 
     function onConsoleTrackSelectChange() {
       const val = document.getElementById("consoleTrackSelect").value;
-      if (val && val !== "__draft__") {
+      if (val && val !== "__draft__" && val !== "__empty__") {
         loadSavedTrackById(val, false);
       }
     }
 
     function clearGrid() {
       placedPieces = [];
+      if (!activeSavedTrackId) {
+        customTrackName = "";
+        document.getElementById("trackNameInput").value = "";
+      }
       saveDraftState();
       renderGrid();
+      refreshConsoleTrackDropdown();
       updateConsole();
       showToast("ล้างชิ้นส่วนบนกริด 16×16 เรียบร้อย");
     }
@@ -2994,7 +3160,7 @@
           if (l.length > 0) logsMap[t.id] = l;
         });
         const bundle = {
-          version: 13,
+          version: 15,
           exportedAt: new Date().toISOString(),
           tracks,
           logs: logsMap
@@ -3003,11 +3169,12 @@
       } else {
         lbl.textContent = "โค้ด JSON เฉพาะสนามปัจจุบัน (รวมชิ้นส่วน 16×16 + เวลาเหรียญ + เป้าเร็วสุด)";
         const data = {
-          version: 13,
+          version: 15,
           name: customTrackName,
           cols: GRID_COLS,
           rows: GRID_ROWS,
           medals: { ...trackMedals },
+          consoleState: getConsoleInputsObj(),
           pieces: placedPieces.map(({ t, x, y, r, s }) => ({ t, x, y, r, s }))
         };
         ta.value = JSON.stringify(data);
@@ -3077,6 +3244,7 @@
             gold: (t.medals && t.medals.gold) || "",
             fastest: (t.medals && t.medals.fastest) || ""
           },
+          consoleState: t.consoleState || null,
           summary: t.summary || {}
         });
       });
@@ -3114,6 +3282,7 @@
           document.getElementById("trackNameInput").value = parsed.name;
         }
         setMedalInputsUI(parsed.medals || {});
+        if (parsed.consoleState) applyConsoleInputsUI(parsed.consoleState);
         placedPieces = parsed.pieces
           .filter(it => PIECES[it.t] && it.x >= 0 && it.y >= 0)
           .slice(0, MAX_PIECES)
@@ -3286,7 +3455,7 @@
       const draftLogs = loadLogsForId("draft");
       if (draftLogs.length > 0) logsMap["draft"] = draftLogs;
       return {
-        version: 13,
+        version: 15,
         exportedAt: new Date().toISOString(),
         tracks,
         logs: logsMap
@@ -3351,12 +3520,12 @@
           isSyncBusy = false;
         }
       } else {
-        // Connect to existing Secret Gist: save config and pull/merge if local is empty, else verify
+        // Connect to existing Secret Gist: ALWAYS pull & smart-merge first so remote data is never overwritten!
         saveGistCfg({ token, gistId, autoSync, lastSyncAt: "" });
-        if (loadSavedTracks().length === 0) {
-          await pullFromGist(false);
-        } else {
-          await pushToGist(false);
+        const beforeCount = loadSavedTracks().length;
+        await pullFromGist(false);
+        if (beforeCount > 0) {
+          await pushToGist(true);
         }
       }
     }
@@ -3459,6 +3628,7 @@
                 gold: (t.medals && t.medals.gold) || "",
                 fastest: (t.medals && t.medals.fastest) || ""
               },
+              consoleState: t.consoleState || null,
               summary: t.summary || {}
             });
           }
@@ -3488,10 +3658,25 @@
 
         saveGistCfg({ token, gistId, autoSync: cfg.autoSync, lastSyncAt: parsed.exportedAt || new Date().toISOString() });
         renderSavedTracks();
-        refreshConsoleTrackDropdown();
-        if (placedPieces.length === 0 && merged.length > 0) {
-          loadSavedTrackById(merged[0].id, true);
+
+        // Automatically snap into the real synced saved track (so user is never stuck on an empty/ghost draft!)
+        if (merged.length > 0) {
+          const activeExists = activeSavedTrackId && merged.some(t => t.id === activeSavedTrackId);
+          if (activeExists) {
+            loadSavedTrackById(activeSavedTrackId, true);
+          } else {
+            const byName = customTrackName ? merged.find(t => t.name === customTrackName) : null;
+            if (byName) {
+              loadSavedTrackById(byName.id, true);
+            } else if (!silent || placedPieces.length === 0) {
+              loadSavedTrackById(merged[0].id, true);
+            } else {
+              refreshConsoleTrackDropdown();
+              updateConsole();
+            }
+          }
         } else {
+          refreshConsoleTrackDropdown();
           updateConsole();
         }
         renderSyncPanelState();
@@ -3512,6 +3697,35 @@
       document.getElementById("autoSyncCheck").checked = true;
       renderSyncPanelState();
       showToast("ยกเลิกการเชื่อมต่อ & ล้าง Token ออกจากเครื่องนี้แล้ว (สนามในเครื่องยังอยู่ครบ)");
+    }
+
+    function wipeLocalOnly() {
+      // Safely disconnects Gist FIRST so Auto-Sync NEVER deletes anything on Gist!
+      clearTimeout(autoSyncTimer);
+      clearTimeout(autoSaveActiveTimer);
+      const saved = loadSavedTracks();
+      saved.forEach(t => safeRemoveStorage(getLogKeyForId(t.id)));
+      safeRemoveStorage(getLogKeyForId("draft"));
+      safeRemoveStorage(SAVED_TRACKS_KEY);
+      safeRemoveStorage(DRAFT_STATE_KEY);
+      safeRemoveStorage(GIST_CFG_KEY);
+
+      activeSavedTrackId = null;
+      customTrackName = "";
+      placedPieces = [];
+      document.getElementById("trackNameInput").value = "";
+      setMedalInputsUI({ bronze: "", silver: "", gold: "", fastest: "" });
+      document.getElementById("gistTokenInput").value = "";
+      document.getElementById("gistIdInput").value = "";
+      document.getElementById("autoSyncCheck").checked = true;
+      applyConsoleInputsUI(null);
+
+      renderSavedTracks();
+      refreshConsoleTrackDropdown();
+      renderGrid();
+      updateConsole();
+      renderSyncPanelState();
+      showToast("ล้างข้อมูลในเครื่องทั้งหมดแล้ว (ข้อมูลบน Secret Gist ยังอยู่ครบ 100%)");
     }
 
     function svgCoordsToCell(evt) {
@@ -3605,6 +3819,7 @@
           const hit = getPieceAt(cell.x, cell.y);
           if (hit) {
             placedPieces = placedPieces.filter(p => p.id !== hit.id);
+            saveDraftState();
             renderGrid();
           }
         }
@@ -3764,14 +3979,16 @@
       document.getElementById("btnVirgil").classList.toggle("active", m === "Virgil");
       document.getElementById("btnDante").classList.toggle("active", m === "Dante");
       updateConsole();
+      saveDraftState();
     }
 
-    function setPhaseOverride(mode) {
+    function setPhaseOverride(mode, skipSave) {
       phaseOverride = mode;
       ["auto", "p1", "p2", "p3", "shock"].forEach(id => {
         document.getElementById("tab_" + id).classList.toggle("active", id === mode);
       });
       updateConsole();
+      if (!skipSave) saveDraftState();
     }
 
     function markNewBest() {
@@ -3789,6 +4006,7 @@
       genEl.value = Math.max(0, Math.floor(parseFloat(genEl.value) || 0)) + delta;
       stagEl.value = Math.max(0, Math.floor(parseFloat(stagEl.value) || 0)) + delta;
       updateConsole();
+      saveDraftState();
       showToast(`บวก Gen +${delta} และ Stagnant +${delta} แล้ว`);
     }
 
@@ -4189,11 +4407,27 @@
       safeSetStorage(getLogKeyForId(trackId), JSON.stringify(logs));
     }
 
+    function handleQuickLogKey(evt) {
+      if (evt.key === "Enter") {
+        evt.preventDefault();
+        logRun();
+      }
+    }
+
     function logRun() {
-      const r = lastRec || computeRecommendation();
+      let r = computeRecommendation();
       if (r.timeSec <= 0) { showToast("กรุณากรอก Best Lap Time ก่อนบันทึก"); return; }
       const tid = r.track.id;
       const logs = loadLogsForId(tid);
+
+      // If new lap time beats previous best log, automatically reset Stagnant Gens to 0!
+      const prevBest = logs.length > 0 ? Math.min(...logs.map(l => l.time)) : Infinity;
+      const isNewPB = r.timeSec < prevBest - 0.001;
+      if (isNewPB && r.stag > 0) {
+        document.getElementById("stagInput").value = 0;
+        r = computeRecommendation();
+      }
+
       logs.push({
         gen: r.gen, model: currentModel, weights: r.wRaw || r.effectiveW,
         time: Number(r.timeSec.toFixed(2)), stag: r.stag,
@@ -4201,8 +4435,9 @@
       });
       logs.sort((a, b) => a.gen - b.gen);
       saveLogsForId(tid, logs);
-      renderLogs(r);
-      showToast("บันทึก Run Log ประจำสนามนี้แล้ว");
+      saveDraftState();
+      updateConsole();
+      showToast(isNewPB && prevBest < Infinity ? "🔥 NEW BEST! ล้าง Stagnant และบันทึก Log แล้ว" : "บันทึก Run Log ประจำสนามนี้แล้ว");
       scheduleGistAutoSync();
     }
 
