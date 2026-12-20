@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v12</title>
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v13</title>
   <style>
     :root {
       --bg: #0F172A;
@@ -907,6 +907,97 @@
       cursor: pointer;
     }
 
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-dark);
+      color: #CBD5E1;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .sync-pill:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .sync-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .sync-dot.local   { background: #94A3B8; }
+    .sync-dot.synced  { background: var(--green); box-shadow: 0 0 8px rgba(16, 185, 129, 0.7); }
+    .sync-dot.syncing { background: var(--amber); box-shadow: 0 0 8px rgba(245, 158, 11, 0.7); }
+    .sync-dot.error   { background: var(--red);   box-shadow: 0 0 8px rgba(239, 68, 68, 0.7); }
+
+    .sync-panel {
+      display: none;
+      background: var(--surface);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      border-radius: 16px;
+      padding: 16px;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .sync-panel.open {
+      display: flex;
+    }
+
+    .sync-form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 780px) {
+      .sync-form-grid { grid-template-columns: 1fr; }
+    }
+
+    .input-with-btn {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .sync-help {
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.76rem;
+      color: #CBD5E1;
+    }
+
+    .sync-help summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .sync-help ol {
+      margin: 8px 0 2px 18px;
+      display: grid;
+      gap: 4px;
+      line-height: 1.5;
+    }
+
     .io-tab.active {
       background: var(--accent);
       color: #0B1220;
@@ -918,14 +1009,77 @@
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v12</h1>
-        <p>กริด 16×16 • เมมคลังสนามไว้ได้ • กรอกเวลาเหรียญ + เป้าเร็วสุดเอง • จำลองฟิสิกส์ 1D &amp; รองรับ GitHub Pages (tracks.json)</p>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v13</h1>
+        <p>กริด 16×16 • แยกข้อมูลอิสระต่อผู้ใช้ 100% • เมมสนาม + กรอกเวลาเหรียญ • Auto-Sync ขึ้น GitHub Secret Gist ส่วนตัว</p>
       </div>
-      <div class="nav-tabs">
-        <button type="button" id="navBuilder" class="nav-tab active" onclick="switchView('builder')">🗺️ 16×16 Grid วาดสนาม</button>
-        <button type="button" id="navConsole" class="nav-tab" onclick="switchView('console')">🎛️ AI Tuning Console</button>
+      <div class="header-actions">
+        <button type="button" id="syncPillBtn" class="sync-pill" onclick="toggleSyncPanel()" title="ตั้งค่าซิงก์ข้อมูลส่วนตัวขึ้น GitHub Secret Gist">
+          <span id="syncDot" class="sync-dot local"></span>
+          <span id="syncPillText">Local Only</span>
+        </button>
+        <div class="nav-tabs">
+          <button type="button" id="navBuilder" class="nav-tab active" onclick="switchView('builder')">🗺️ 16×16 Grid วาดสนาม</button>
+          <button type="button" id="navConsole" class="nav-tab" onclick="switchView('console')">🎛️ AI Tuning Console</button>
+        </div>
       </div>
     </header>
+
+    <!-- Private GitHub Secret Gist Sync Drawer -->
+    <section id="syncPanel" class="sync-panel">
+      <div class="card-header">
+        <div class="btn-row">
+          <h2>☁️ Cloud Sync ส่วนตัว (GitHub Secret Gist)</h2>
+          <span id="syncPanelBadge" class="badge neutral">ยังไม่ได้เชื่อมต่อ (เก็บเฉพาะในเครื่องนี้)</span>
+        </div>
+        <button type="button" class="secondary" style="padding:5px 10px;font-size:0.74rem;" onclick="toggleSyncPanel(false)">ปิดหน้าต่าง</button>
+      </div>
+
+      <div class="alert-box info" style="font-size:0.78rem;padding:9px 12px;">
+        <strong>🔒 แยกข้อมูลอิสระ 100% ต่อผู้ใช้:</strong>
+        <span>ใครก็ตามที่มาเปิดเว็บนี้จะใช้พื้นที่ <code>localStorage</code> ในเครื่องของเขาเอง ไม่เห็นและไม่ยุ่งกับสนามหรือ Run Log ของคุณ ส่วนการเชื่อมต่อ GitHub Secret Gist ด้านล่างจะเก็บ Token ไว้เฉพาะในเครื่องคุณ (ไม่ได้ฝังในโค้ดเว็บ) เพื่อแบ็กอัปและซิงก์ข้ามเครื่องให้อัตโนมัติ</span>
+      </div>
+
+      <div class="sync-form-grid">
+        <div>
+          <label for="gistTokenInput">GitHub Token (Classic • ติ๊กเฉพาะสิทธิ์ <code>gist</code>)</label>
+          <div class="input-with-btn">
+            <input id="gistTokenInput" type="password" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
+            <button type="button" class="secondary" style="padding:8px 10px;white-space:nowrap;" onclick="toggleTokenVis()">👁️</button>
+          </div>
+        </div>
+        <div>
+          <label for="gistIdInput">Secret Gist ID (ครั้งแรกเว้นว่างไว้ แล้วกดสร้างใหม่ได้เลย)</label>
+          <div class="input-with-btn">
+            <input id="gistIdInput" type="text" placeholder="เว้นว่างเพื่อสร้าง Secret Gist ใหม่" autocomplete="off" />
+            <button type="button" class="secondary" style="padding:8px 10px;white-space:nowrap;" onclick="copyGistId()">คัดลอก ID</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+        <label style="display:inline-flex;align-items:center;gap:7px;margin:0;cursor:pointer;font-size:0.8rem;">
+          <input id="autoSyncCheck" type="checkbox" checked style="width:auto;accent-color:var(--green);" onchange="saveSyncToggle()" />
+          <span>Auto-Sync อัตโนมัติทุกครั้งที่เมมสนาม / ลบสนาม / บันทึก Run Log</span>
+        </label>
+        <div class="btn-row">
+          <button type="button" class="primary" onclick="connectAndSyncGist()">✨ เชื่อมต่อ / สร้าง Secret Gist</button>
+          <button type="button" class="success" onclick="pushToGist(false)">⬆️ Push ขึ้น Gist</button>
+          <button type="button" class="secondary" onclick="pullFromGist(false)">⬇️ Pull จาก Gist</button>
+          <button type="button" class="danger" onclick="disconnectGist()">🔌 ยกเลิกเชื่อมต่อ</button>
+        </div>
+      </div>
+
+      <div id="syncStatusDetail" style="font-size:0.74rem;color:var(--muted);"></div>
+
+      <details class="sync-help">
+        <summary>📖 วิธีสร้าง GitHub Token แบบปลอดภัย (ทำครั้งเดียว 30 วินาที)</summary>
+        <ol>
+          <li>เข้า <strong>GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)</strong></li>
+          <li>กด <strong>Generate new token (classic)</strong> ตั้งชื่อเช่น <code>dv-console-sync</code> แล้ว<strong>ติ๊กแค่ช่อง <code>gist</code> ช่องเดียว</strong> (ไม่ต้องติ๊ก repo เพื่อความปลอดภัยสูงสุด)</li>
+          <li>คัดลอก Token ที่ขึ้นต้นด้วย <code>ghp_...</code> มาวางในช่องด้านบน เว้นช่อง Gist ID ว่างไว้ แล้วกด <strong>✨ เชื่อมต่อ / สร้าง Secret Gist</strong> (ถ้าจะเปิดซิงก์เครื่องอื่น ให้คัดลอก Token + Gist ID เดียวกันไปวางแล้วกด <strong>⬇️ Pull จาก Gist</strong>)</li>
+        </ol>
+      </details>
+    </section>
 
     <!-- ===================================================================== -->
     <!-- VIEW 1: 16x16 BLANK 2D GRID TRACK BUILDER & ANALYZER                  -->
@@ -943,7 +1097,7 @@
             <button type="button" class="success" onclick="saveCurrentTrack(false)">💾 เมมสนามนี้</button>
             <button type="button" id="btnSaveAsNew" class="secondary" style="display:none;" onclick="saveCurrentTrack(true)">➕ เมมเป็นสนามใหม่</button>
             <button type="button" class="secondary" onclick="newBlankTrack()">📄 สร้างสนามใหม่</button>
-            <button type="button" class="secondary" onclick="toggleIoModal('library')">📦 Backup / tracks.json</button>
+            <button type="button" class="secondary" onclick="toggleIoModal('library')">📦 Export / Import JSON</button>
           </div>
         </div>
         <div id="savedTracksShelf" class="saved-shelf"></div>
@@ -1006,7 +1160,7 @@
             <div class="card-header">
               <div class="io-tabs">
                 <button type="button" id="ioTabSingle" class="io-tab active" onclick="setIoMode('single')">เฉพาะสนามนี้</button>
-                <button type="button" id="ioTabLibrary" class="io-tab" onclick="setIoMode('library')">คลังสนามทั้งหมด (tracks.json)</button>
+                <button type="button" id="ioTabLibrary" class="io-tab" onclick="setIoMode('library')">คลังสนามทั้งหมด (Backup .json)</button>
               </div>
               <button type="button" class="secondary" style="padding:4px 10px;font-size:0.72rem;" onclick="toggleIoModal()">ปิด</button>
             </div>
@@ -1017,7 +1171,6 @@
               <button type="button" class="secondary" onclick="copyTrackJson()">คัดลอก JSON</button>
               <button type="button" class="success" onclick="downloadJsonFile()">📥 ดาวน์โหลดไฟล์ .json</button>
               <button type="button" class="secondary" onclick="document.getElementById('jsonFileInput').click()">📂 นำเข้าจากไฟล์ .json</button>
-              <button type="button" class="secondary" onclick="fetchGithubTracksJson(true)">🔄 โหลด ./tracks.json</button>
               <input id="jsonFileInput" type="file" accept=".json,application/json" style="display:none;" onchange="handleJsonFileUpload(event)" />
             </div>
           </div>
@@ -1349,9 +1502,12 @@
     let activeSavedTrackId = null;
     let trackMedals = { bronze: "", silver: "", gold: "", fastest: "" };
     let ioMode = "single"; // 'single' | 'library'
-    const SAVED_TRACKS_KEY = "dv_saved_tracks_v12";
-    const DRAFT_STATE_KEY = "dv_active_draft_v12";
-    const LOG_KEY_PREFIX = "dv_tuning_log_v12_";
+    // Permanent patch-proof keys (never change across future updates!)
+    const SAVED_TRACKS_KEY = "dv_console_saved_tracks";
+    const DRAFT_STATE_KEY  = "dv_console_active_draft";
+    const LOG_KEY_PREFIX   = "dv_console_log_";
+    const GIST_CFG_KEY     = "dv_console_gist_cfg";
+    const GIST_FILENAME    = "dv_tuning_console_data.json";
 
     function transformPiece(ptype, gx, gy, rot) {
       const p = PIECES[ptype];
@@ -2654,6 +2810,7 @@
       refreshConsoleTrackDropdown();
       updateConsole();
       showToast(isUpdate ? `อัปเดตสนาม "${name}" แล้ว` : `เมมสนาม "${name}" ลงคลังแล้ว`);
+      scheduleGistAutoSync();
     }
 
     function loadSavedTrackById(id, silent) {
@@ -2699,6 +2856,7 @@
       refreshConsoleTrackDropdown();
       updateConsole();
       showToast(`ลบสนาม "${target.name}" แล้ว`);
+      scheduleGistAutoSync();
     }
 
     function newBlankTrack() {
@@ -2828,7 +2986,7 @@
       const lbl = document.getElementById("ioLabel");
       const ta = document.getElementById("ioText");
       if (ioMode === "library") {
-        lbl.textContent = "คลังสนามทั้งหมด + Run Logs (บันทึกเป็น tracks.json วางคู่กับ index.html บน GitHub ได้เลย)";
+        lbl.textContent = "ไฟล์ Backup คลังสนามทั้งหมด + Run Logs ของคุณ (เก็บส่วนตัวหรือย้ายเครื่องได้ ไม่ปนกับคนอื่น)";
         const tracks = loadSavedTracks();
         const logsMap = {};
         tracks.forEach(t => {
@@ -2836,7 +2994,7 @@
           if (l.length > 0) logsMap[t.id] = l;
         });
         const bundle = {
-          version: 12,
+          version: 13,
           exportedAt: new Date().toISOString(),
           tracks,
           logs: logsMap
@@ -2845,7 +3003,7 @@
       } else {
         lbl.textContent = "โค้ด JSON เฉพาะสนามปัจจุบัน (รวมชิ้นส่วน 16×16 + เวลาเหรียญ + เป้าเร็วสุด)";
         const data = {
-          version: 12,
+          version: 13,
           name: customTrackName,
           cols: GRID_COLS,
           rows: GRID_ROWS,
@@ -2875,7 +3033,7 @@
       populateIoTextarea();
       const text = document.getElementById("ioText").value;
       const safeName = (customTrackName || "custom_track").replace(/[^a-zA-Z0-9ก-๙_-]+/g, "_");
-      const fname = ioMode === "library" ? "tracks.json" : `${safeName}.json`;
+      const fname = ioMode === "library" ? "dv_console_backup.json" : `${safeName}.json`;
       const blob = new Blob([text], { type: "application/json;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -2946,6 +3104,7 @@
           }
           toggleIoModal();
           showToast(`นำเข้าคลังสนามแล้ว (รวม ${total} สนามในคลัง)`);
+          scheduleGistAutoSync();
           return;
         }
         if (!Array.isArray(parsed.pieces)) throw new Error("invalid");
@@ -2978,29 +3137,381 @@
       }
     }
 
-    async function fetchGithubTracksJson(manual) {
+    // =========================================================================
+    // LEGACY DATA AUTO-MIGRATION (v9-v12 -> Permanent Keys)
+    // =========================================================================
+    function migrateLegacyStorage() {
       try {
-        const resp = await fetch("./tracks.json", { cache: "no-store" });
-        if (!resp.ok) {
-          if (manual) showToast("ไม่พบไฟล์ ./tracks.json ในโฟลเดอร์เดียวกับเว็บนี้");
-          return;
+        // 1. Saved tracks from v12
+        if (!safeGetStorage(SAVED_TRACKS_KEY)) {
+          const oldTracks = safeGetStorage("dv_saved_tracks_v12");
+          if (oldTracks) safeSetStorage(SAVED_TRACKS_KEY, oldTracks);
         }
-        const parsed = await resp.json();
-        if (!parsed || !Array.isArray(parsed.tracks)) {
-          if (manual) showToast("ไฟล์ tracks.json รูปแบบไม่ถูกต้อง");
-          return;
+        // 2. Active draft from v12
+        if (!safeGetStorage(DRAFT_STATE_KEY)) {
+          const oldDraft = safeGetStorage("dv_active_draft_v12");
+          if (oldDraft) safeSetStorage(DRAFT_STATE_KEY, oldDraft);
         }
-        const total = applyImportedLibrary(parsed, true);
-        if (manual) {
-          showToast(`ซิงก์จาก ./tracks.json สำเร็จ (${total} สนาม)`);
-          toggleIoModal();
-        } else if (total > 0 && placedPieces.length === 0) {
-          const first = loadSavedTracks()[0];
-          if (first) loadSavedTrackById(first.id, true);
+        // 3. Per-track Run Logs from v12 (including draft logs) & earlier v9-v11 logs
+        if (window.localStorage) {
+          for (let i = 0; i < window.localStorage.length; i++) {
+            const k = window.localStorage.key(i);
+            if (!k) continue;
+            if (k.startsWith("dv_tuning_log_v12_")) {
+              const suffix = k.slice("dv_tuning_log_v12_".length);
+              const newKey = LOG_KEY_PREFIX + suffix;
+              if (!safeGetStorage(newKey)) {
+                const val = safeGetStorage(k);
+                if (val) safeSetStorage(newKey, val);
+              }
+            }
+          }
+          // Fallback for v11/v10/v9 single-grid logs into draft if draft log is empty
+          if (!safeGetStorage(LOG_KEY_PREFIX + "draft")) {
+            for (const oldKey of ["dv_tuning_log_v11_grid16x16", "dv_tuning_log_v10_grid16x16", "dv_tuning_log_v9_grid16x16"]) {
+              const val = safeGetStorage(oldKey);
+              if (val && val !== "[]") {
+                safeSetStorage(LOG_KEY_PREFIX + "draft", val);
+                break;
+              }
+            }
+          }
         }
+      } catch {}
+    }
+
+    // =========================================================================
+    // PRIVATE GITHUB SECRET GIST AUTO-SYNC (ZERO INTERFERENCE MULTI-USER)
+    // =========================================================================
+    let autoSyncTimer = null;
+    let isSyncBusy = false;
+
+    function loadGistCfg() {
+      try {
+        const raw = safeGetStorage(GIST_CFG_KEY);
+        const cfg = JSON.parse(raw || "{}");
+        return {
+          token: String(cfg.token || "").trim(),
+          gistId: String(cfg.gistId || "").trim(),
+          autoSync: cfg.autoSync !== false,
+          lastSyncAt: cfg.lastSyncAt || ""
+        };
       } catch {
-        if (manual) showToast("โหลด ./tracks.json ไม่ได้ (ต้องเปิดผ่าน GitHub Pages / HTTP server)");
+        return { token: "", gistId: "", autoSync: true, lastSyncAt: "" };
       }
+    }
+
+    function saveGistCfg(cfg) {
+      safeSetStorage(GIST_CFG_KEY, JSON.stringify({
+        token: String(cfg.token || "").trim(),
+        gistId: String(cfg.gistId || "").trim(),
+        autoSync: cfg.autoSync !== false,
+        lastSyncAt: cfg.lastSyncAt || ""
+      }));
+    }
+
+    function setSyncStatus(state, label, detailMsg) {
+      const dot = document.getElementById("syncDot");
+      const pillText = document.getElementById("syncPillText");
+      const badge = document.getElementById("syncPanelBadge");
+      const detail = document.getElementById("syncStatusDetail");
+      if (dot) dot.className = `sync-dot ${state}`;
+      if (pillText) pillText.textContent = label;
+      if (badge) {
+        badge.textContent = label;
+        badge.className = state === "synced" ? "badge green"
+          : (state === "syncing" ? "badge amber"
+          : (state === "error" ? "badge red" : "badge neutral"));
+      }
+      if (detail && detailMsg !== undefined) detail.textContent = detailMsg;
+    }
+
+    function renderSyncPanelState() {
+      const cfg = loadGistCfg();
+      const tIn = document.getElementById("gistTokenInput");
+      const gIn = document.getElementById("gistIdInput");
+      const aChk = document.getElementById("autoSyncCheck");
+      if (tIn && !tIn.value) tIn.value = cfg.token;
+      if (gIn && !gIn.value) gIn.value = cfg.gistId;
+      if (aChk) aChk.checked = cfg.autoSync;
+
+      if (cfg.token && cfg.gistId) {
+        const timeStr = cfg.lastSyncAt ? new Date(cfg.lastSyncAt).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" }) : "";
+        setSyncStatus("synced", timeStr ? `Gist Synced ${timeStr}` : "Gist Connected",
+          `เชื่อมต่อ Secret Gist ส่วนตัวแล้ว (ID: ${cfg.gistId.slice(0, 8)}…${cfg.gistId.slice(-4)}) • ${cfg.autoSync ? "Auto-Sync เปิดอยู่" : "โหมดซิงก์ด้วยมือ"}`);
+      } else {
+        setSyncStatus("local", "Local Only", "กำลังเก็บข้อมูลเฉพาะในเครื่องนี้ (Local Storage) — ปลอดภัยและแยกจากผู้ใช้อื่น 100%");
+      }
+    }
+
+    function toggleSyncPanel(forceState) {
+      const p = document.getElementById("syncPanel");
+      if (!p) return;
+      if (typeof forceState === "boolean") p.classList.toggle("open", forceState);
+      else p.classList.toggle("open");
+      if (p.classList.contains("open")) {
+        const cfg = loadGistCfg();
+        document.getElementById("gistTokenInput").value = cfg.token;
+        document.getElementById("gistIdInput").value = cfg.gistId;
+        document.getElementById("autoSyncCheck").checked = cfg.autoSync;
+        renderSyncPanelState();
+      }
+    }
+
+    function toggleTokenVis() {
+      const el = document.getElementById("gistTokenInput");
+      el.type = el.type === "password" ? "text" : "password";
+    }
+
+    function copyGistId() {
+      const id = (document.getElementById("gistIdInput").value || "").trim() || loadGistCfg().gistId;
+      if (!id) { showToast("ยังไม่มี Gist ID — กดสร้าง Secret Gist ก่อน"); return; }
+      copyText(id, "คัดลอก Secret Gist ID แล้ว");
+    }
+
+    function saveSyncToggle() {
+      const cfg = loadGistCfg();
+      cfg.autoSync = document.getElementById("autoSyncCheck").checked;
+      saveGistCfg(cfg);
+      renderSyncPanelState();
+    }
+
+    function buildSyncPayload() {
+      const tracks = loadSavedTracks();
+      const logsMap = {};
+      tracks.forEach(t => {
+        const l = loadLogsForId(t.id);
+        if (l.length > 0) logsMap[t.id] = l;
+      });
+      const draftLogs = loadLogsForId("draft");
+      if (draftLogs.length > 0) logsMap["draft"] = draftLogs;
+      return {
+        version: 13,
+        exportedAt: new Date().toISOString(),
+        tracks,
+        logs: logsMap
+      };
+    }
+
+    function scheduleGistAutoSync() {
+      const cfg = loadGistCfg();
+      if (!cfg.token || !cfg.gistId || !cfg.autoSync) return;
+      clearTimeout(autoSyncTimer);
+      setSyncStatus("syncing", "รอซิงก์...");
+      autoSyncTimer = setTimeout(() => {
+        pushToGist(true);
+      }, 1100);
+    }
+
+    async function connectAndSyncGist() {
+      const token = (document.getElementById("gistTokenInput").value || "").trim();
+      const gistId = (document.getElementById("gistIdInput").value || "").trim();
+      const autoSync = document.getElementById("autoSyncCheck").checked;
+      if (!token) {
+        showToast("กรุณาวาง GitHub Token (สิทธิ์ gist) ก่อน");
+        return;
+      }
+
+      if (!gistId) {
+        // Create a brand new PRIVATE Secret Gist automatically
+        if (isSyncBusy) return;
+        isSyncBusy = true;
+        setSyncStatus("syncing", "กำลังสร้าง Secret Gist...", "กำลังสร้าง Secret Gist ส่วนตัวบนบัญชี GitHub ของคุณ...");
+        try {
+          const payload = buildSyncPayload();
+          const resp = await fetch("https://api.github.com/gists", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${token}`,
+              "Accept": "application/vnd.github+json",
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              description: "Dante & Virgil AI Tuning Console — Private Track & Run Log Backup",
+              public: false,
+              files: {
+                [GIST_FILENAME]: { content: JSON.stringify(payload, null, 2) }
+              }
+            })
+          });
+          if (!resp.ok) {
+            const errBody = await resp.json().catch(() => ({}));
+            throw new Error(errBody.message || `HTTP ${resp.status}`);
+          }
+          const created = await resp.json();
+          const newId = created.id;
+          document.getElementById("gistIdInput").value = newId;
+          saveGistCfg({ token, gistId: newId, autoSync, lastSyncAt: payload.exportedAt });
+          renderSyncPanelState();
+          showToast("สร้าง Secret Gist ส่วนตัว & ซิงก์ข้อมูลเรียบร้อย!");
+        } catch (err) {
+          setSyncStatus("error", "เชื่อมต่อไม่สำเร็จ", `สร้าง Gist ไม่สำเร็จ: ${err.message} (เช็กว่า Token ติ๊กสิทธิ์ gist แล้ว)`);
+          showToast("สร้าง Secret Gist ไม่สำเร็จ");
+        } finally {
+          isSyncBusy = false;
+        }
+      } else {
+        // Connect to existing Secret Gist: save config and pull/merge if local is empty, else verify
+        saveGistCfg({ token, gistId, autoSync, lastSyncAt: "" });
+        if (loadSavedTracks().length === 0) {
+          await pullFromGist(false);
+        } else {
+          await pushToGist(false);
+        }
+      }
+    }
+
+    async function pushToGist(silent) {
+      const cfg = loadGistCfg();
+      const token = (document.getElementById("gistTokenInput").value || "").trim() || cfg.token;
+      const gistId = (document.getElementById("gistIdInput").value || "").trim() || cfg.gistId;
+      if (!token || !gistId) {
+        if (!silent) showToast("กรุณาใส่ Token และ Gist ID (หรือกดสร้าง Secret Gist ใหม่)");
+        return;
+      }
+      if (isSyncBusy) return;
+      isSyncBusy = true;
+      setSyncStatus("syncing", "กำลังอัปขึ้น Gist...");
+      try {
+        const payload = buildSyncPayload();
+        const resp = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
+          method: "PATCH",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            files: {
+              [GIST_FILENAME]: { content: JSON.stringify(payload, null, 2) }
+            }
+          })
+        });
+        if (!resp.ok) {
+          const errBody = await resp.json().catch(() => ({}));
+          throw new Error(errBody.message || `HTTP ${resp.status}`);
+        }
+        saveGistCfg({ token, gistId, autoSync: cfg.autoSync, lastSyncAt: payload.exportedAt });
+        renderSyncPanelState();
+        if (!silent) showToast(`ซิงก์ขึ้น Secret Gist แล้ว (${payload.tracks.length} สนาม)`);
+      } catch (err) {
+        setSyncStatus("error", "Push ล้มเหลว", `อัปโหลดไม่สำเร็จ: ${err.message}`);
+        if (!silent) showToast("Push ขึ้น Gist ไม่สำเร็จ");
+      } finally {
+        isSyncBusy = false;
+      }
+    }
+
+    async function pullFromGist(silent) {
+      const cfg = loadGistCfg();
+      const token = (document.getElementById("gistTokenInput").value || "").trim() || cfg.token;
+      const gistId = (document.getElementById("gistIdInput").value || "").trim() || cfg.gistId;
+      if (!token || !gistId) {
+        if (!silent) showToast("กรุณาใส่ Token และ Gist ID ก่อนดึงข้อมูล");
+        return;
+      }
+      if (isSyncBusy) return;
+      isSyncBusy = true;
+      setSyncStatus("syncing", "กำลังดึงจาก Gist...");
+      try {
+        const resp = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
+          method: "GET",
+          cache: "no-store",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github+json"
+          }
+        });
+        if (!resp.ok) {
+          const errBody = await resp.json().catch(() => ({}));
+          throw new Error(errBody.message || `HTTP ${resp.status}`);
+        }
+        const gist = await resp.json();
+        const fileObj = (gist.files && gist.files[GIST_FILENAME]) || (gist.files && Object.values(gist.files)[0]);
+        if (!fileObj || !fileObj.content) throw new Error("ไม่พบไฟล์ข้อมูลใน Gist นี้");
+
+        const parsed = JSON.parse(fileObj.content);
+        if (!parsed || !Array.isArray(parsed.tracks)) throw new Error("รูปแบบไฟล์ใน Gist ไม่ถูกต้อง");
+
+        // On silent boot pull, only apply if remote is newer than our last sync OR local is empty
+        if (silent && cfg.lastSyncAt && parsed.exportedAt && parsed.exportedAt <= cfg.lastSyncAt && loadSavedTracks().length > 0) {
+          renderSyncPanelState();
+          return;
+        }
+
+        // Smart merge by newest updatedAt so no device accidentally wipes newer data
+        const existing = loadSavedTracks();
+        const byId = new Map();
+        existing.forEach(t => byId.set(t.id, t));
+        parsed.tracks.forEach(t => {
+          if (!t || !Array.isArray(t.pieces)) return;
+          const tid = t.id || `trk_${Date.now().toString(36)}`;
+          const prev = byId.get(tid);
+          if (!prev || !prev.updatedAt || (t.updatedAt && t.updatedAt >= prev.updatedAt)) {
+            byId.set(tid, {
+              id: tid,
+              name: String(t.name || "Untitled Track"),
+              updatedAt: t.updatedAt || new Date().toISOString(),
+              pieces: t.pieces.filter(it => PIECES[it.t]).slice(0, MAX_PIECES),
+              medals: {
+                bronze: (t.medals && t.medals.bronze) || "",
+                silver: (t.medals && t.medals.silver) || "",
+                gold: (t.medals && t.medals.gold) || "",
+                fastest: (t.medals && t.medals.fastest) || ""
+              },
+              summary: t.summary || {}
+            });
+          }
+        });
+
+        const merged = Array.from(byId.values());
+        writeSavedTracks(merged);
+
+        if (parsed.logs && typeof parsed.logs === "object") {
+          Object.entries(parsed.logs).forEach(([tid, remoteArr]) => {
+            if (!Array.isArray(remoteArr)) return;
+            const localArr = loadLogsForId(tid);
+            // Merge logs deduplicating by gen+model+time
+            const seen = new Set(localArr.map(x => `${x.gen}|${x.model}|${x.time}|${x.stag}`));
+            const combined = [...localArr];
+            remoteArr.forEach(x => {
+              const sig = `${x.gen}|${x.model}|${x.time}|${x.stag}`;
+              if (!seen.has(sig)) {
+                seen.add(sig);
+                combined.push(x);
+              }
+            });
+            combined.sort((a, b) => a.gen - b.gen);
+            saveLogsForId(tid, combined);
+          });
+        }
+
+        saveGistCfg({ token, gistId, autoSync: cfg.autoSync, lastSyncAt: parsed.exportedAt || new Date().toISOString() });
+        renderSavedTracks();
+        refreshConsoleTrackDropdown();
+        if (placedPieces.length === 0 && merged.length > 0) {
+          loadSavedTrackById(merged[0].id, true);
+        } else {
+          updateConsole();
+        }
+        renderSyncPanelState();
+        if (!silent) showToast(`ดึงข้อมูลจาก Secret Gist สำเร็จ (รวม ${merged.length} สนาม)`);
+      } catch (err) {
+        setSyncStatus("error", "Pull ล้มเหลว", `ดึงข้อมูลไม่สำเร็จ: ${err.message}`);
+        if (!silent) showToast("Pull จาก Gist ไม่สำเร็จ");
+      } finally {
+        isSyncBusy = false;
+      }
+    }
+
+    function disconnectGist() {
+      clearTimeout(autoSyncTimer);
+      safeRemoveStorage(GIST_CFG_KEY);
+      document.getElementById("gistTokenInput").value = "";
+      document.getElementById("gistIdInput").value = "";
+      document.getElementById("autoSyncCheck").checked = true;
+      renderSyncPanelState();
+      showToast("ยกเลิกการเชื่อมต่อ & ล้าง Token ออกจากเครื่องนี้แล้ว (สนามในเครื่องยังอยู่ครบ)");
     }
 
     function svgCoordsToCell(evt) {
@@ -3692,6 +4203,7 @@
       saveLogsForId(tid, logs);
       renderLogs(r);
       showToast("บันทึก Run Log ประจำสนามนี้แล้ว");
+      scheduleGistAutoSync();
     }
 
     function clearLogs() {
@@ -3699,6 +4211,7 @@
       safeRemoveStorage(getLogKeyForId(r.track.id));
       renderLogs(r);
       showToast("ล้าง Log ของสนามนี้แล้ว");
+      scheduleGistAutoSync();
     }
 
     function renderLogs(r) {
@@ -3803,7 +4316,8 @@
       window.__toastTimer = setTimeout(() => el.classList.remove("show"), 1900);
     }
 
-    // Boot: restore saved draft / library & optionally pull ./tracks.json on GitHub Pages
+    // Boot: migrate legacy v12 keys -> permanent keys, restore local data, & check personal Secret Gist if connected
+    migrateLegacyStorage();
     renderBuilderUi();
     setupGridEvents();
     loadDraftState();
@@ -3811,8 +4325,10 @@
     refreshConsoleTrackDropdown();
     renderGrid();
     updateConsole();
-    if (loadSavedTracks().length === 0) {
-      fetchGithubTracksJson(false);
+    renderSyncPanelState();
+    const __bootCfg = loadGistCfg();
+    if (__bootCfg.token && __bootCfg.gistId && __bootCfg.autoSync) {
+      pullFromGist(true);
     }
   </script>
 </body>
