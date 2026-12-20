@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v15</title>
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v17</title>
   <style>
     :root {
       --bg: #0F172A;
@@ -998,6 +998,337 @@
       line-height: 1.5;
     }
 
+    /* v16 On-Site Observation Chips, Auto-Stag & Slider Deltas */
+    .stag-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+
+    .stag-label-row label {
+      margin-bottom: 0;
+    }
+
+    .auto-stag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-dark);
+      color: var(--muted);
+      font-size: 0.65rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .auto-stag-pill.on {
+      border-color: rgba(16, 185, 129, 0.5);
+      background: rgba(16, 185, 129, 0.14);
+      color: #6EE7B7;
+    }
+
+    .stag-hint {
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-top: 4px;
+      line-height: 1.35;
+      min-height: 15px;
+    }
+
+    .stag-hint.pb { color: #6EE7B7; font-weight: 700; }
+    .stag-hint.warn { color: #FDE68A; font-weight: 700; }
+    .stag-hint.shock { color: #FCA5A5; font-weight: 800; }
+
+    .obs-box {
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .obs-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .obs-header span {
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: #E2E8F0;
+    }
+
+    .obs-chip-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .obs-chip {
+      padding: 5px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(30, 41, 59, 0.7);
+      color: #CBD5E1;
+      font-size: 0.71rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .obs-chip:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .obs-chip.active {
+      border-color: #C084FC;
+      background: rgba(168, 85, 247, 0.22);
+      color: #F3E8FF;
+      box-shadow: 0 0 0 1px rgba(192, 132, 252, 0.25);
+    }
+
+    .obs-chip.auto-hit {
+      border-style: dashed;
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.16);
+      color: #BAE6FD;
+    }
+
+    .obs-comment-input {
+      font-size: 0.82rem !important;
+      font-weight: 600 !important;
+      padding: 8px 10px !important;
+    }
+
+    .obs-detected-strip {
+      font-size: 0.69rem;
+      color: #7DD3FC;
+      display: none;
+    }
+
+    .obs-detected-strip.show {
+      display: block;
+    }
+
+    .field-fix-banner {
+      display: none;
+      background: rgba(168, 85, 247, 0.12);
+      border: 1px solid rgba(192, 132, 252, 0.45);
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 0.8rem;
+      color: #F3E8FF;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-fix-banner.show {
+      display: flex;
+    }
+
+    .field-fix-banner ul {
+      margin: 2px 0 0 16px;
+      display: grid;
+      gap: 3px;
+      font-size: 0.77rem;
+      color: #E9D5FF;
+    }
+
+    .p-val-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .delta-pill {
+      font-size: 0.66rem;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .delta-pill.up {
+      background: rgba(16, 185, 129, 0.18);
+      color: #6EE7B7;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+
+    .delta-pill.down {
+      background: rgba(245, 158, 11, 0.18);
+      color: #FDE68A;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+
+    .log-note-cell {
+      max-width: 260px;
+      font-size: 0.75rem;
+      color: #CBD5E1;
+      line-height: 1.4;
+    }
+
+    .log-tag-mini {
+      display: inline-block;
+      padding: 1px 6px;
+      margin: 1px 3px 1px 0;
+      border-radius: 999px;
+      background: rgba(168, 85, 247, 0.18);
+      border: 1px solid rgba(192, 132, 252, 0.35);
+      color: #E9D5FF;
+      font-size: 0.66rem;
+      font-weight: 700;
+    }
+
+    /* v17 Closed-Loop Feedback, Brain Audit & Actual Brain Spec */
+    .actual-brain-box {
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 8px 11px;
+      font-size: 0.76rem;
+    }
+
+    .actual-brain-box summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: #CBD5E1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      list-style: none;
+    }
+
+    .actual-brain-box summary::-webkit-details-marker { display: none; }
+
+    .actual-brain-grid {
+      margin-top: 9px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+
+    .actual-brain-grid label {
+      font-size: 0.69rem;
+      margin-bottom: 3px;
+    }
+
+    .actual-brain-grid input,
+    .actual-brain-grid select {
+      padding: 6px 8px;
+      font-size: 0.8rem;
+      border-radius: 8px;
+    }
+
+    .sense-toggle-row {
+      margin-top: 8px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+
+    .sense-toggle-btn {
+      padding: 5px 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(30, 41, 59, 0.7);
+      color: var(--muted);
+      font-size: 0.69rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .sense-toggle-btn.on {
+      border-color: rgba(16, 185, 129, 0.55);
+      background: rgba(16, 185, 129, 0.16);
+      color: #6EE7B7;
+    }
+
+    .audit-card {
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-left: 3px solid var(--green);
+      border-radius: 12px;
+      padding: 9px 13px;
+      font-size: 0.78rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .audit-card.warn {
+      border-left-color: var(--amber);
+      background: rgba(245, 158, 11, 0.08);
+    }
+
+    .audit-card.crit {
+      border-left-color: var(--red);
+      background: rgba(239, 68, 68, 0.10);
+    }
+
+    .audit-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .audit-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .audit-list {
+      margin: 2px 0 0 16px;
+      display: grid;
+      gap: 3px;
+      font-size: 0.77rem;
+      color: #E2E8F0;
+    }
+
+    .lv2-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(239, 68, 68, 0.22);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      color: #FECACA;
+      font-size: 0.65rem;
+      font-weight: 800;
+      vertical-align: middle;
+      margin-right: 4px;
+    }
+
+    .backoff-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.2);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #BAE6FD;
+      font-size: 0.65rem;
+      font-weight: 800;
+      vertical-align: middle;
+      margin-right: 4px;
+    }
+
     .io-tab.active {
       background: var(--accent);
       color: #0B1220;
@@ -1009,8 +1340,8 @@
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v15</h1>
-        <p>กริด 16×16 • แยกข้อมูลอิสระต่อผู้ใช้ 100% • เมมสนาม + กรอกเวลาเหรียญ • Auto-Sync ขึ้น GitHub Secret Gist ส่วนตัว</p>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v17</h1>
+        <p>กริด 16×16 • Closed-Loop Feedback (เช็กสุขภาพสมอง + Escalation Lv.2 + Momentum Gate) • คำนวณ Stagnant อัตโนมัติ</p>
       </div>
       <div class="header-actions">
         <button type="button" id="syncPillBtn" class="sync-pill" onclick="toggleSyncPanel()" title="ตั้งค่าซิงก์ข้อมูลส่วนตัวขึ้น GitHub Secret Gist">
@@ -1314,13 +1645,85 @@
               <input id="timeInput" type="text" value="0" placeholder="0 หรือ 0:06.55" oninput="onConsoleInputChanged()" onkeydown="handleQuickLogKey(event)" />
             </div>
             <div>
-              <label for="stagInput">Stagnant Gens</label>
-              <input id="stagInput" type="number" min="0" step="1" value="0" oninput="onConsoleInputChanged()" />
+              <div class="stag-label-row">
+                <label for="stagInput">Stagnant Gens</label>
+                <button type="button" id="autoStagBtn" class="auto-stag-pill on" onclick="toggleAutoStag()" title="คำนวณจำนวน Gen ที่เวลาค้างอัตโนมัติจาก Run Log">⚡ Auto</button>
+              </div>
+              <input id="stagInput" type="number" min="0" step="1" value="0" oninput="onStagManualInput()" />
+              <div id="stagHint" class="stag-hint"></div>
             </div>
             <div>
               <label for="targetInput">⚡ เร็วสุดที่คาดว่าจะทำได้</label>
               <input id="targetInput" type="text" value="" placeholder="0:00.00 (ซิงก์กับกริด)" oninput="syncMedalInputs('console')" />
             </div>
+          </div>
+
+          <!-- Collapsible Actual Brain Spec Used In-Game -->
+          <details id="actualBrainDetails" class="actual-brain-box">
+            <summary>
+              <span id="actualBrainSummary">🧠 สมองที่ใช้จริงในเกม: ตามที่แนะนำ</span>
+              <span id="actualBrainTag" class="badge neutral" style="padding:2px 7px;font-size:0.64rem;">Auto</span>
+            </summary>
+            <div class="actual-brain-grid">
+              <div>
+                <label for="abRays">Distance Rays</label>
+                <input id="abRays" type="number" min="1" max="21" step="1" value="7" oninput="onActualBrainEdit()" />
+              </div>
+              <div>
+                <label for="abFov">FOV (°)</label>
+                <input id="abFov" type="number" min="30" max="360" step="5" value="105" oninput="onActualBrainEdit()" />
+              </div>
+              <div>
+                <label for="abRange">Ray Range</label>
+                <input id="abRange" type="number" min="50" max="500" step="10" value="280" oninput="onActualBrainEdit()" />
+              </div>
+              <div>
+                <label for="abCurve">Curve Preview</label>
+                <select id="abCurve" onchange="onActualBrainEdit()">
+                  <option value="0">0 (ปิด)</option>
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                </select>
+              </div>
+              <div style="grid-column:1 / -1;">
+                <label for="abHidden">Hidden Layers</label>
+                <select id="abHidden" onchange="onActualBrainEdit()">
+                  <option value="direct">None (Direct)</option>
+                  <option value="3">1 layer (3)</option>
+                  <option value="4">1 layer (4)</option>
+                  <option value="6">1 layer (6)</option>
+                  <option value="8">1 layer (8)</option>
+                  <option value="12">1 layer (12)</option>
+                  <option value="12,8">2 layers (12 → 8)</option>
+                  <option value="16,10">2 layers (16 → 10)</option>
+                </select>
+              </div>
+            </div>
+            <div class="sense-toggle-row">
+              <button type="button" id="abSpeedBtn" class="sense-toggle-btn" onclick="toggleActualSense('speed')">Speed</button>
+              <button type="button" id="abSteerBtn" class="sense-toggle-btn" onclick="toggleActualSense('steering')">Steering</button>
+              <button type="button" id="abSlipBtn" class="sense-toggle-btn" onclick="toggleActualSense('slip')">Slip</button>
+              <button type="button" id="abPosBtn" class="sense-toggle-btn" onclick="toggleActualSense('trackPos')">Track pos</button>
+            </div>
+            <div class="btn-row" style="margin-top:8px;justify-content:space-between;">
+              <span id="abCalcWeights" style="font-size:0.71rem;color:var(--accent);font-weight:700;">≈ 0 weights</span>
+              <div class="btn-row">
+                <button type="button" class="secondary" style="padding:4px 8px;font-size:0.69rem;" onclick="applyActualWeightsToInput()">ใส่เลข Weights</button>
+                <button type="button" class="secondary" style="padding:4px 8px;font-size:0.69rem;" onclick="resetActualBrainToRec()">🔄 รีเซ็ตตามแนะนำ</button>
+              </div>
+            </div>
+          </details>
+
+          <!-- Live On-Site Observation Tags & Comment -->
+          <div class="obs-box">
+            <div class="obs-header">
+              <span>🔧 อาการหน้างาน / คอมเม้นรอบนี้ (ปรับสูตรจูนสด)</span>
+              <button type="button" id="clearObsBtn" class="secondary" style="padding:3px 8px;font-size:0.68rem;display:none;" onclick="clearObservations()">ล้างอาการ</button>
+            </div>
+            <div id="obsChipGrid" class="obs-chip-grid"></div>
+            <input id="obsCommentInput" class="obs-comment-input" type="text" value="" placeholder="คอมเม้นเพิ่ม เช่น &quot;ยังไม่จมคันเร่งตรงทางตรง, โค้ง 2 บานนอก&quot; (Enter เพื่อ Log)" oninput="onObsCommentInput()" onkeydown="handleQuickLogKey(event)" />
+            <div id="obsDetectedStrip" class="obs-detected-strip"></div>
           </div>
 
           <div class="quick-bar">
@@ -1365,6 +1768,8 @@
           </div>
 
           <div id="statusAlert" class="alert-box"></div>
+          <div id="brainAuditCard" class="audit-card"></div>
+          <div id="fieldFixBanner" class="field-fix-banner"></div>
           <div id="nextStepBox" class="next-step-box"></div>
 
           <div class="param-columns">
@@ -1405,8 +1810,10 @@
                 <th>โมเดล</th>
                 <th>Weights</th>
                 <th>เวลา (วิ)</th>
-                <th>Stagnant</th>
+                <th>ค้าง (Gen)</th>
+                <th>หมายเหตุ / อาการหน้างาน</th>
                 <th>เฟส / ค่าที่แนะนำ</th>
+                <th style="width:34px;"></th>
               </tr>
             </thead>
             <tbody id="logTableBody"></tbody>
@@ -2735,6 +3142,10 @@
         gen: gEl ? String(gEl.value ?? "0") : "0",
         time: tEl ? String(tEl.value ?? "0") : "0",
         stag: sEl ? String(sEl.value ?? "0") : "0",
+        autoStag: autoStagEnabled !== false,
+        obsTags: [...selectedObsTags],
+        obsComment: String(obsCommentText || ""),
+        actualBrain: actualBrainCustom ? { ...actualBrainCustom } : null,
         phaseOverride: ["auto", "p1", "p2", "p3", "shock"].includes(phaseOverride) ? phaseOverride : "auto"
       };
     }
@@ -2758,6 +3169,18 @@
       setVal("timeInput", s.time, "0");
       setVal("stagInput", s.stag, "0");
 
+      autoStagEnabled = s.autoStag !== false;
+      const aBtn = document.getElementById("autoStagBtn");
+      if (aBtn) aBtn.classList.toggle("on", autoStagEnabled);
+
+      selectedObsTags = Array.isArray(s.obsTags) ? s.obsTags.filter(id => OBSERVATIONS.some(o => o.id === id)) : [];
+      obsCommentText = typeof s.obsComment === "string" ? s.obsComment : "";
+      const cEl = document.getElementById("obsCommentInput");
+      if (cEl) cEl.value = obsCommentText;
+      actualBrainCustom = (s.actualBrain && typeof s.actualBrain === "object") ? { ...s.actualBrain } : null;
+      lastLoggedFix = null;
+      renderObsUi();
+
       const po = ["auto", "p1", "p2", "p3", "shock"].includes(s.phaseOverride) ? s.phaseOverride : "auto";
       phaseOverride = po;
       ["auto", "p1", "p2", "p3", "shock"].forEach(id => {
@@ -2777,6 +3200,9 @@
         gen: String(last.gen || 0),
         time: last.time > 0 ? fmtTime(last.time) : "0",
         stag: String(last.stag || 0),
+        autoStag: true,
+        obsTags: Array.isArray(last.tags) ? last.tags : [],
+        obsComment: typeof last.comment === "string" ? last.comment : "",
         phaseOverride: "auto"
       };
     }
@@ -3160,7 +3586,7 @@
           if (l.length > 0) logsMap[t.id] = l;
         });
         const bundle = {
-          version: 15,
+          version: 17,
           exportedAt: new Date().toISOString(),
           tracks,
           logs: logsMap
@@ -3169,7 +3595,7 @@
       } else {
         lbl.textContent = "โค้ด JSON เฉพาะสนามปัจจุบัน (รวมชิ้นส่วน 16×16 + เวลาเหรียญ + เป้าเร็วสุด)";
         const data = {
-          version: 15,
+          version: 17,
           name: customTrackName,
           cols: GRID_COLS,
           rows: GRID_ROWS,
@@ -3455,7 +3881,7 @@
       const draftLogs = loadLogsForId("draft");
       if (draftLogs.length > 0) logsMap["draft"] = draftLogs;
       return {
-        version: 15,
+        version: 17,
         exportedAt: new Date().toISOString(),
         tracks,
         logs: logsMap
@@ -3863,8 +4289,582 @@
 
     let currentModel = "Virgil";
     let phaseOverride = "auto";
+    let autoStagEnabled = true;
+    let selectedObsTags = [];
+    let obsCommentText = "";
+    let actualBrainCustom = null; // null = auto-follow recommended brain (Virgil grid or Dante 512w)
+    let lastLoggedFix = null;     // remembers just-logged Gen's fix while curGen stays on that Gen after auto-clear
     let lastRec = null;
     const memStore = {};
+
+    const OBSERVATIONS = [
+      {
+        id: "not_full_gas",
+        label: "⛽ ยังไม่จมคันเร่ง",
+        short: "ไม่จมคันเร่ง",
+        keywords: ["ไม่จม", "ไม่เต็มคันเร่ง", "ยกคันเร่ง", "ไม่เหยียบสุด", "ไม่กดสุด", "ไม่มิด", "แก๊สไม่เต็ม", "gas ไม่เต็ม", "คันเร่งไม่สุด", "not full gas", "half throttle"]
+      },
+      {
+        id: "bad_line",
+        label: "🎯 ไลน์โค้งยังไม่สวย / บานนอก",
+        short: "ไลน์ยังไม่สวย",
+        keywords: ["ไลน์", "บานนอก", "บาน", "apex", "เอเปกซ์", "ไม่ชิดใน", "วิ่งกว้าง", "วิ่งกลาง", "ตัดโค้งไม่ดี", "bad line", "wide"]
+      },
+      {
+        id: "hitting_wall",
+        label: "💥 ชนกำแพง / ตกขอบบ่อย",
+        short: "ชนกำแพง/ตกขอบ",
+        keywords: ["ชนกำแพง", "ชนขอบ", "แหกโค้ง", "ตกขอบ", "ตกเหว", "ไถกำแพง", "เบียดกำแพง", "hit wall", "crash"]
+      },
+      {
+        id: "wobbly",
+        label: "〰️ พวงมาลัยส่าย / แกว่ง",
+        short: "พวงมาลัยส่าย",
+        keywords: ["ส่าย", "แกว่ง", "สั่น", "สะบัด", "ซิกแซก", "wobbl", "oscillat", "jitter"]
+      },
+      {
+        id: "late_brake",
+        label: "🛑 เบรกช้า / เข้าโค้งเร็วเกิน",
+        short: "เบรกช้า/เข้าเร็วเกิน",
+        keywords: ["เบรกช้า", "ไม่ยอมเบรก", "ไม่เบรก", "เข้าเร็วเกิน", "เข้าโค้งเร็ว", "พุ่งเกิน", "เลยโค้ง", "overcook", "late brake"]
+      },
+      {
+        id: "too_slow_corner",
+        label: "🐢 เบรกเกิน / ชะลอโค้งมากไป",
+        short: "เบรกเกิน/โค้งช้า",
+        keywords: ["เบรกเกิน", "เบรกเยอะ", "เบรกเร็วไป", "ชะลอมากไป", "โค้งช้า", "กลัวโค้ง", "ช้าในโค้ง", "overbrake", "too slow"]
+      },
+      {
+        id: "spin_slide",
+        label: "❄️ ท้ายปัด / ดริฟต์หลุด",
+        short: "ท้ายปัด/หลุด",
+        keywords: ["ท้ายปัด", "ปัด", "ดริฟต์หลุด", "สไลด์หลุด", "หมุน", "เสียอาการ", "ลื่นหลุด", "spin", "oversteer"]
+      },
+      {
+        id: "stuck_cant_finish",
+        label: "🚧 ยังไม่เข้าเส้นชัย / ติดโค้ง",
+        short: "ยังไม่จบ/ติดโค้ง",
+        keywords: ["ไม่เข้าเส้น", "ไม่จบ", "ติดโค้ง", "ไปไม่ถึง", "ไม่ผ่านโค้ง", "ค้างโค้ง", "stuck", "dnf", "can't finish"]
+      },
+      {
+        id: "almost_perfect",
+        label: "✨ วิ่งสวยแล้ว เหลือรีดเสี้ยววิ",
+        short: "วิ่งสวย/รีดเสี้ยววิ",
+        keywords: ["วิ่งสวย", "ไลน์สวย", "สวยแล้ว", "สวยมาก", "เกือบสุด", "รีดเสี้ยว", "polish", "clean line"]
+      }
+    ];
+
+    function detectObsTagsFromText(text) {
+      const raw = String(text || "").trim().toLowerCase();
+      if (!raw) return [];
+      const found = [];
+      for (const obs of OBSERVATIONS) {
+        if (obs.id === "almost_perfect" && (raw.includes("ไม่สวย") || raw.includes("ยังไม่สวย"))) {
+          continue;
+        }
+        if (obs.id === "bad_line" && (raw.includes("ไลน์สวย") || raw.includes("ไลน์ดี"))) {
+          continue;
+        }
+        if (obs.keywords.some(kw => raw.includes(kw))) {
+          found.push(obs.id);
+        }
+      }
+      return found;
+    }
+
+    function getEffectiveObsInfo() {
+      const autoFromText = detectObsTagsFromText(obsCommentText);
+      const merged = Array.from(new Set([...selectedObsTags, ...autoFromText]));
+      const onlyAuto = autoFromText.filter(id => !selectedObsTags.includes(id));
+      return { manual: [...selectedObsTags], autoFromText, onlyAuto, all: merged };
+    }
+
+    function renderObsUi() {
+      const grid = document.getElementById("obsChipGrid");
+      const clearBtn = document.getElementById("clearObsBtn");
+      const detStrip = document.getElementById("obsDetectedStrip");
+      if (!grid) return;
+      const info = getEffectiveObsInfo();
+
+      grid.innerHTML = OBSERVATIONS.map(obs => {
+        const isManual = selectedObsTags.includes(obs.id);
+        const isAutoHit = !isManual && info.onlyAuto.includes(obs.id);
+        const cls = isManual ? "obs-chip active" : (isAutoHit ? "obs-chip auto-hit" : "obs-chip");
+        return `<button type="button" class="${cls}" onclick="toggleObsTag('${obs.id}')">${obs.label}</button>`;
+      }).join("");
+
+      if (clearBtn) {
+        clearBtn.style.display = (selectedObsTags.length > 0 || obsCommentText.trim().length > 0) ? "inline-block" : "none";
+      }
+      if (detStrip) {
+        if (info.onlyAuto.length > 0) {
+          const names = info.onlyAuto.map(id => {
+            const o = OBSERVATIONS.find(x => x.id === id);
+            return o ? o.short : id;
+          }).join(", ");
+          detStrip.textContent = `🤖 จับอาการอัตโนมัติจากคอมเม้น: ${names}`;
+          detStrip.classList.add("show");
+        } else {
+          detStrip.textContent = "";
+          detStrip.classList.remove("show");
+        }
+      }
+    }
+
+    function toggleObsTag(id) {
+      lastLoggedFix = null;
+      if (selectedObsTags.includes(id)) {
+        selectedObsTags = selectedObsTags.filter(x => x !== id);
+      } else {
+        if (id === "almost_perfect") selectedObsTags = ["almost_perfect"];
+        else {
+          selectedObsTags = selectedObsTags.filter(x => x !== "almost_perfect");
+          if (id === "late_brake") selectedObsTags = selectedObsTags.filter(x => x !== "too_slow_corner");
+          if (id === "too_slow_corner") selectedObsTags = selectedObsTags.filter(x => x !== "late_brake");
+          selectedObsTags.push(id);
+        }
+      }
+      renderObsUi();
+      updateConsole();
+      saveDraftState();
+    }
+
+    function onObsCommentInput() {
+      lastLoggedFix = null;
+      const el = document.getElementById("obsCommentInput");
+      obsCommentText = el ? el.value : "";
+      renderObsUi();
+      updateConsole();
+      saveDraftState();
+    }
+
+    function clearObservations() {
+      lastLoggedFix = null;
+      selectedObsTags = [];
+      obsCommentText = "";
+      const el = document.getElementById("obsCommentInput");
+      if (el) el.value = "";
+      renderObsUi();
+      updateConsole();
+      saveDraftState();
+      showToast("ล้างอาการหน้างานแล้ว (กลับสู่สูตรฐานของสนาม)");
+    }
+
+    function computeAutoStagnantInfo(trackId, model, curGen, curTimeSec) {
+      const allLogs = loadLogsForId(trackId);
+      const modelLogs = allLogs
+        .filter(l => (l.model || "Virgil") === model && l.time > 0)
+        .sort((a, b) => a.gen - b.gen);
+
+      const priorLogs = modelLogs.filter(l => l.gen < curGen);
+      if (priorLogs.length === 0) {
+        if (modelLogs.length === 0) {
+          return { hasRef: false, autoStag: 0, bestTime: null, bestGen: null, status: "no_log", hint: "บันทึก Log แรกเพื่อให้ระบบคำนวณ Gen ค้างอัตโนมัติ" };
+        }
+        return { hasRef: false, autoStag: 0, bestTime: modelLogs[0].time, bestGen: modelLogs[0].gen, status: "first", hint: `จุดอ้างอิงแรก (${fmtTime(modelLogs[0].time)} @ Gen ${modelLogs[0].gen})` };
+      }
+
+      // Walk chronologically to find the earliest Gen that achieved the best time prior to curGen
+      let bestTime = Infinity;
+      let bestGen = 0;
+      for (const l of priorLogs) {
+        if (l.time < bestTime - 0.005) {
+          bestTime = l.time;
+          bestGen = l.gen;
+        }
+      }
+
+      if (!curTimeSec || curTimeSec <= 0) {
+        return { hasRef: true, autoStag: 0, bestTime, bestGen, status: "wait_time", hint: `สถิติเดิม ${fmtTime(bestTime)} @ Gen ${bestGen}` };
+      }
+
+      if (curTimeSec < bestTime - 0.005) {
+        const diff = (bestTime - curTimeSec).toFixed(2);
+        return {
+          hasRef: true,
+          autoStag: 0,
+          bestTime,
+          bestGen,
+          status: "pb",
+          hint: `🔥 เร็วกว่าเดิม -${diff}s (เทียบ ${fmtTime(bestTime)} @ Gen ${bestGen}) → ค้าง 0 Gen`
+        };
+      }
+
+      const stagCalc = Math.max(0, curGen - bestGen);
+      const status = stagCalc >= 20 ? "shock" : (stagCalc >= 10 ? "warn" : "normal");
+      return {
+        hasRef: true,
+        autoStag: stagCalc,
+        bestTime,
+        bestGen,
+        status,
+        hint: `เทียบสถิติ ${fmtTime(bestTime)} @ Gen ${bestGen} → ค้างมาแล้ว ${stagCalc} Gen`
+      };
+    }
+
+    function toggleAutoStag() {
+      autoStagEnabled = !autoStagEnabled;
+      const btn = document.getElementById("autoStagBtn");
+      if (btn) btn.classList.toggle("on", autoStagEnabled);
+      updateConsole();
+      saveDraftState();
+      showToast(autoStagEnabled ? "เปิดคำนวณ Stagnant Gens อัตโนมัติแล้ว" : "สลับเป็นกรอก Stagnant Gens เอง");
+    }
+
+    function onStagManualInput() {
+      if (autoStagEnabled) {
+        autoStagEnabled = false;
+        const btn = document.getElementById("autoStagBtn");
+        if (btn) btn.classList.remove("on");
+      }
+      updateConsole();
+      saveDraftState();
+    }
+
+    // =========================================================================
+    // ACTUAL BRAIN IN-GAME CONFIG (AUTO-FILLED FROM GRID / DANTE, OVERRIDABLE)
+    // =========================================================================
+    function hiddenLayersToKey(layers) {
+      if (!Array.isArray(layers) || layers.length === 0) return "direct";
+      return layers.join(",");
+    }
+
+    function keyToHiddenLayers(key) {
+      if (!key || key === "direct") return [];
+      return String(key).split(",").map(Number).filter(n => !isNaN(n) && n > 0);
+    }
+
+    function calcWeightsForBrain(b) {
+      const hidden = keyToHiddenLayers(b.hiddenKey);
+      const numIn = (Number(b.rays) || 0)
+        + (b.speed ? 1 : 0)
+        + (b.steering ? 1 : 0)
+        + (b.slip ? 1 : 0)
+        + (b.trackPos ? 1 : 0)
+        + (Number(b.curvePreview) || 0);
+      let w = 0;
+      let prev = numIn;
+      for (const h of hidden) {
+        w += (prev + 1) * h;
+        prev = h;
+      }
+      w += (prev + 1) * 2;
+      return w;
+    }
+
+    function getRecommendedBrainObj(track, model) {
+      if (model === "Dante") {
+        return {
+          rays: 11, fov: 135, range: 300, curvePreview: 3,
+          speed: true, steering: true, slip: true, trackPos: true,
+          hiddenKey: "16,10", hiddenLayers: [16, 10], weights: 512, isCustom: false
+        };
+      }
+      const a = lastGridAnalysis || analyzeGridTrack();
+      if (a && a.valid && a.brain) {
+        const b = a.brain;
+        const hk = hiddenLayersToKey(b.hiddenLayers);
+        return {
+          rays: b.rays, fov: b.fov, range: b.range, curvePreview: b.curvePreview,
+          speed: !!b.needSpeed, steering: !!b.needSteering, slip: !!b.needSlip, trackPos: !!b.needTrackPos,
+          hiddenKey: hk, hiddenLayers: [...b.hiddenLayers], weights: b.estWeights, isCustom: false
+        };
+      }
+      return {
+        rays: 7, fov: 105, range: 280, curvePreview: 1,
+        speed: false, steering: false, slip: false, trackPos: false,
+        hiddenKey: "direct", hiddenLayers: [], weights: 18, isCustom: false
+      };
+    }
+
+    function getEffectiveActualBrain(track, model) {
+      const rec = getRecommendedBrainObj(track, model);
+      if (!actualBrainCustom) return rec;
+      const b = {
+        rays: Math.max(1, Math.min(21, parseInt(actualBrainCustom.rays, 10) || rec.rays)),
+        fov: Math.max(30, Math.min(360, parseInt(actualBrainCustom.fov, 10) || rec.fov)),
+        range: Math.max(50, Math.min(500, parseInt(actualBrainCustom.range, 10) || rec.range)),
+        curvePreview: Math.max(0, Math.min(3, parseInt(actualBrainCustom.curvePreview, 10) || 0)),
+        speed: !!actualBrainCustom.speed,
+        steering: !!actualBrainCustom.steering,
+        slip: !!actualBrainCustom.slip,
+        trackPos: !!actualBrainCustom.trackPos,
+        hiddenKey: actualBrainCustom.hiddenKey || "direct",
+        isCustom: true
+      };
+      b.hiddenLayers = keyToHiddenLayers(b.hiddenKey);
+      b.weights = calcWeightsForBrain(b);
+      return b;
+    }
+
+    function renderActualBrainUi(track, model) {
+      const ab = getEffectiveActualBrain(track, model);
+      const setV = (id, v) => {
+        const el = document.getElementById(id);
+        if (el && document.activeElement !== el) el.value = String(v);
+      };
+      setV("abRays", ab.rays);
+      setV("abFov", ab.fov);
+      setV("abRange", ab.range);
+      setV("abCurve", ab.curvePreview);
+      setV("abHidden", ab.hiddenKey);
+
+      const tBtn = (id, on) => { const el = document.getElementById(id); if (el) el.classList.toggle("on", !!on); };
+      tBtn("abSpeedBtn", ab.speed);
+      tBtn("abSteerBtn", ab.steering);
+      tBtn("abSlipBtn", ab.slip);
+      tBtn("abPosBtn", ab.trackPos);
+
+      const calcEl = document.getElementById("abCalcWeights");
+      if (calcEl) calcEl.textContent = `≈ ${ab.weights} weights`;
+
+      const sumEl = document.getElementById("actualBrainSummary");
+      const tagEl = document.getElementById("actualBrainTag");
+      const activeSenses = [ab.speed ? "Spd" : null, ab.steering ? "Str" : null, ab.slip ? "Slp" : null, ab.trackPos ? "Pos" : null].filter(Boolean);
+      const senseStr = activeSenses.length ? activeSenses.join("+") : "0 sense";
+      if (sumEl) {
+        sumEl.textContent = `🧠 สมองที่ใช้จริง: ${ab.rays}R / ${ab.fov}° / Rng ${ab.range} / Crv ${ab.curvePreview} (${senseStr} • ${ab.weights}w)`;
+      }
+      if (tagEl) {
+        tagEl.textContent = ab.isCustom ? "ปรับเอง" : "ตามแนะนำ";
+        tagEl.className = ab.isCustom ? "badge amber" : "badge neutral";
+      }
+    }
+
+    function readActualBrainFromDom() {
+      const track = getActiveTrackFromGrid();
+      const base = getEffectiveActualBrain(track, currentModel);
+      return {
+        rays: parseInt(document.getElementById("abRays").value, 10) || base.rays,
+        fov: parseInt(document.getElementById("abFov").value, 10) || base.fov,
+        range: parseInt(document.getElementById("abRange").value, 10) || base.range,
+        curvePreview: parseInt(document.getElementById("abCurve").value, 10) || 0,
+        hiddenKey: document.getElementById("abHidden").value || "direct",
+        speed: base.speed,
+        steering: base.steering,
+        slip: base.slip,
+        trackPos: base.trackPos
+      };
+    }
+
+    function onActualBrainEdit() {
+      actualBrainCustom = readActualBrainFromDom();
+      updateConsole();
+      saveDraftState();
+    }
+
+    function toggleActualSense(key) {
+      const cur = readActualBrainFromDom();
+      cur[key] = !cur[key];
+      actualBrainCustom = cur;
+      updateConsole();
+      saveDraftState();
+    }
+
+    function applyActualWeightsToInput() {
+      const track = getActiveTrackFromGrid();
+      const ab = getEffectiveActualBrain(track, currentModel);
+      document.getElementById("weightsInput").value = ab.weights;
+      updateConsole();
+      saveDraftState();
+      showToast(`ใส่ค่า Weights = ${ab.weights}w จากสมองที่ใช้จริงแล้ว`);
+    }
+
+    function resetActualBrainToRec() {
+      actualBrainCustom = null;
+      updateConsole();
+      saveDraftState();
+      showToast("ซิงก์สมองที่ใช้จริงกลับตามสเปกที่แนะนำแล้ว");
+    }
+
+    function clearLoggedFixCarryover() {
+      lastLoggedFix = null;
+      updateConsole();
+    }
+
+    // =========================================================================
+    // CLOSED-LOOP FEEDBACK ENGINE (VELOCITY GATE, ESCALATION LV.2, OVER-CORRECTION,
+    // SMART SHOCK COUNTER & BRAIN AUDIT)
+    // =========================================================================
+    const OPPOSITE_OBS_PAIRS = [
+      ["hitting_wall", "too_slow_corner"],
+      ["late_brake", "too_slow_corner"],
+      ["hitting_wall", "not_full_gas"],
+      ["late_brake", "not_full_gas"],
+      ["spin_slide", "too_slow_corner"]
+    ];
+
+    function evaluateClosedLoopFeedback(params) {
+      const { track, model, gen, timeSec, stag, stagInfo, effectiveW, effectivePop, gapGoldPct, activeObs, actualBrain } = params;
+      const allLogs = loadLogsForId(track.id);
+      const modelLogs = allLogs
+        .filter(l => (l.model || "Virgil") === model && l.time > 0)
+        .sort((a, b) => a.gen - b.gen);
+      const priorLogs = modelLogs.filter(l => l.gen < gen);
+
+      // 1. Velocity / Learning Rate from recent Run Log points
+      const series = priorLogs.map(l => ({ gen: l.gen, time: l.time }));
+      if (timeSec > 0 && (series.length === 0 || gen > series[series.length - 1].gen)) {
+        series.push({ gen, time: timeSec });
+      }
+      let dropPer10Gen = 0;
+      let lastStepDrop = 0;
+      let lastStepGens = 0;
+      if (series.length >= 2) {
+        const recent = series.slice(-3);
+        const first = recent[0];
+        const last = recent[recent.length - 1];
+        const dg = Math.max(1, last.gen - first.gen);
+        dropPer10Gen = ((first.time - last.time) / dg) * 10;
+
+        const prev = series[series.length - 2];
+        lastStepDrop = prev.time - last.time;
+        lastStepGens = Math.max(1, last.gen - prev.gen);
+      }
+      const holdPhase1ForMomentum = (dropPer10Gen >= 0.25 && lastStepDrop >= 0.05) || (lastStepDrop >= 0.12 && lastStepGens <= 5);
+
+      // 2. Smart Shock Counter since latest PB
+      const bestGen = (stagInfo && stagInfo.bestGen !== null) ? stagInfo.bestGen : 0;
+      const logsSinceBest = priorLogs.filter(l => l.gen > bestGen);
+      let shockCyclesSincePB = 0;
+      let lastShockGen = -999;
+      for (const l of logsSinceBest) {
+        const isShockRow = l.phaseKey === "shock" || (typeof l.summary === "string" && l.summary.startsWith("Mini Shock"));
+        if (isShockRow && l.gen - lastShockGen >= 5) {
+          shockCyclesSincePB++;
+          lastShockGen = l.gen;
+        }
+      }
+      const shockLevel = (shockCyclesSincePB >= 1 || stag >= 35) ? 2 : 1;
+
+      // 3. Observation Escalation (Lv.2) & Over-correction Back-off
+      const recent2Logs = priorLogs.slice(-2);
+      const lastPriorLog = priorLogs.length > 0 ? priorLogs[priorLogs.length - 1] : null;
+      const escalatedTags = [];
+      const backoffs = [];
+
+      for (const tagId of activeObs) {
+        // Check if exact same symptom appeared in last 2 prior logs without big improvement
+        const repeatedRecently = recent2Logs.some(l => Array.isArray(l.tags) && l.tags.includes(tagId));
+        const bigImprovement = (lastStepDrop >= 0.35);
+        if (repeatedRecently && !bigImprovement && tagId !== "almost_perfect") {
+          escalatedTags.push(tagId);
+        }
+
+        // Check if previous log had an opposite symptom -> Over-correction!
+        if (lastPriorLog && Array.isArray(lastPriorLog.tags)) {
+          for (const [a, b] of OPPOSITE_OBS_PAIRS) {
+            if (tagId === b && lastPriorLog.tags.includes(a)) {
+              backoffs.push({ prev: a, curr: b });
+            } else if (tagId === a && lastPriorLog.tags.includes(b)) {
+              backoffs.push({ prev: b, curr: a });
+            }
+          }
+        }
+      }
+
+      // 4. Brain Audit Loop (Underfitting / Over-parameterized / Sensor Blindness)
+      const auditIssues = []; // { sev: 'crit'|'warn'|'info', title, detail }
+      const tagFreq = {};
+      priorLogs.slice(-3).forEach(l => {
+        if (Array.isArray(l.tags)) {
+          l.tags.forEach(t => { tagFreq[t] = (tagFreq[t] || 0) + 1; });
+        }
+      });
+      activeObs.forEach(t => { tagFreq[t] = (tagFreq[t] || 0) + 1; });
+
+      const isDirect = actualBrain.hiddenLayers.length === 0 && effectiveW <= 28;
+      const is1Layer = actualBrain.hiddenLayers.length === 1;
+      const trackComp = (lastGridAnalysis && lastGridAnalysis.valid) ? lastGridAnalysis.brain.complexity : 0;
+
+      // 4a. Underfitting / Brain Ceiling
+      if (isDirect && !(track.tuneMods && track.tuneMods.isPureStraight)) {
+        if (shockCyclesSincePB >= 2 || (stag >= 35 && gapGoldPct !== null && gapGoldPct > 0.015) || (gen >= 120 && stag >= 20 && gapGoldPct !== null && gapGoldPct > 0.008)) {
+          auditIssues.push({
+            sev: "crit",
+            text: `สมอง Direct (${effectiveW}w) น่าจะชนเพดานสมการเส้นตรงแล้ว (Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen ยังห่าง Gold) → หยุดเขย่าแล้วอัปเกรดเป็น 1 Layer (4 โหนด)`
+          });
+        }
+      } else if (is1Layer && shockCyclesSincePB >= 2 && gapGoldPct !== null && gapGoldPct > 0.03 && trackComp >= 6) {
+        const curH = actualBrain.hiddenLayers[0] || 4;
+        auditIssues.push({
+          sev: "warn",
+          text: `สมอง 1 Layer (${curH} โหนด, ${effectiveW}w) ยังไม่หลุดหลัง Shock ${shockCyclesSincePB} รอบ → ลองขยายเป็น ${Math.min(12, curH + 2)}–${Math.min(12, curH + 4)} โหนด หรือเช็กเซ็นเซอร์ที่อาจขาด`
+        });
+      }
+
+      // 4b. Over-parameterized / Slow early convergence
+      if (model === "Virgil" && track.hasGrid && effectiveW > Math.max(40, track.defaultW * 1.9)) {
+        if (gen >= 15 && priorLogs.length >= 2 && dropPer10Gen < 0.12 && gapGoldPct !== null && gapGoldPct > 0.05) {
+          auditIssues.push({
+            sev: "warn",
+            text: `สมองใหญ่เกินความซับซ้อนสนาม (${effectiveW}w เทียบที่แนะนำ ~${track.defaultW}w) ทำให้พัฒนาการอืด (${dropPer10Gen.toFixed(2)}s/10 Gen) → ลองลดโหนด/ปิดเซ็นเซอร์ส่วนเกิน หรือเพิ่ม Pop เป็น ${Math.max(60, effectivePop + 20)}`
+          });
+        }
+      }
+      if (effectiveW >= 80 && effectivePop > 0 && effectivePop < 40) {
+        auditIssues.push({
+          sev: "info",
+          text: `สมองขนาด ${effectiveW}w ใช้ฝูงแค่ ${effectivePop} คัน/Gen ค่อนข้างน้อย → เพิ่ม Cars/Gen เป็น 50–60 คันจะช่วยให้หาไลน์เร็วขึ้นมาก`
+        });
+      }
+
+      // 4c. Sensor Blindness (only warns if symptom repeated >= 2x AND sensor is genuinely OFF/low in Actual Brain)
+      const brakeCrashCount = (tagFreq["late_brake"] || 0) + (tagFreq["hitting_wall"] || 0);
+      if (brakeCrashCount >= 2) {
+        if (!actualBrain.speed) {
+          auditIssues.push({ sev: "crit", text: `ตาบอดความเร็ว: อาการเบรกช้า/ชนกำแพงซ้ำ ${brakeCrashCount} รอบ แต่ Speed Sense ยังปิด (OFF) → เปิด Speed = ON ในสมอง` });
+        } else if (actualBrain.curvePreview < 2 && !(track.tuneMods && track.tuneMods.isPureStraight)) {
+          auditIssues.push({ sev: "warn", text: `เห็นโค้งช้าไป: ชน/เบรกช้าซ้ำ ${brakeCrashCount} รอบทั้งที่เปิด Speed แล้ว → เพิ่ม Curve Preview จาก ${actualBrain.curvePreview} → ${actualBrain.curvePreview + 1}` });
+        } else if (actualBrain.range < 260) {
+          auditIssues.push({ sev: "warn", text: `ระยะส่องสั้นไป: ชน/เบรกช้าซ้ำ ${brakeCrashCount} รอบ (Range ${actualBrain.range}) → ขยาย Ray Range เป็น 280–300` });
+        }
+      }
+
+      if ((tagFreq["spin_slide"] || 0) >= 2) {
+        if (!actualBrain.slip) {
+          auditIssues.push({ sev: "crit", text: `ตาบอดอาการลื่น: ท้ายปัดซ้ำ ${tagFreq["spin_slide"]} รอบ แต่ Slip Sense ยังปิด (OFF) → เปิด Slip = ON` });
+        } else if (actualBrain.fov < 120) {
+          auditIssues.push({ sev: "warn", text: `มุมมองแคบตอนสไลด์: ท้ายปัดซ้ำ ${tagFreq["spin_slide"]} รอบ (FOV ${actualBrain.fov}°) → ถ่าง FOV เป็น 125°–135°` });
+        }
+      }
+
+      if ((tagFreq["wobbly"] || 0) >= 2 && !actualBrain.steering) {
+        auditIssues.push({ sev: "warn", text: `พวงมาลัยส่ายซ้ำ ${tagFreq["wobbly"]} รอบแม้ปรับ Smooth แล้ว → ลองเปิด Steering Sense = ON เพื่อให้รถรับรู้มุมล้อตัวเอง` });
+      }
+
+      if ((tagFreq["bad_line"] || 0) >= 2 && !(track.tuneMods && track.tuneMods.isPureStraight)) {
+        if (actualBrain.rays < 7) {
+          auditIssues.push({ sev: "warn", text: `ไลน์โค้งบานซ้ำ ${tagFreq["bad_line"]} รอบ (ใช้แค่ ${actualBrain.rays} Rays) → ลองเพิ่ม Distance Rays เป็น ${actualBrain.rays + 2} เส้น` });
+        } else if (actualBrain.curvePreview < 2) {
+          auditIssues.push({ sev: "warn", text: `ตัด Apex ช้าซ้ำ ${tagFreq["bad_line"]} รอบ → ลองเพิ่ม Curve Preview เป็น ${actualBrain.curvePreview + 1} เพื่อวางไลน์ล่วงหน้า` });
+        }
+      }
+
+      if ((tagFreq["stuck_cant_finish"] || 0) >= 2) {
+        if (actualBrain.fov < 115) {
+          auditIssues.push({ sev: "crit", text: `ติดโค้งไม่จบซ้ำ ${tagFreq["stuck_cant_finish"]} รอบ (FOV ${actualBrain.fov}°) → ขยาย FOV เป็น 125°+ และเพิ่ม Rays` });
+        } else if (isDirect) {
+          auditIssues.push({ sev: "crit", text: `ติดโค้งไม่จบซ้ำ ${tagFreq["stuck_cant_finish"]} รอบด้วยสมอง Direct → ลองเพิ่ม 1 Hidden Layer (4 โหนด)` });
+        }
+      }
+
+      const worstSev = auditIssues.some(x => x.sev === "crit") ? "crit"
+        : (auditIssues.some(x => x.sev === "warn") ? "warn" : "ok");
+
+      return {
+        priorCount: priorLogs.length,
+        dropPer10Gen: Number(dropPer10Gen.toFixed(2)),
+        lastStepDrop: Number(lastStepDrop.toFixed(2)),
+        holdPhase1ForMomentum,
+        shockCyclesSincePB,
+        shockLevel,
+        escalatedTags,
+        backoffs,
+        auditIssues,
+        worstSev
+      };
+    }
 
     function safeGetStorage(key) { try { return window.localStorage.getItem(key); } catch { return memStore[key] || null; } }
     function safeSetStorage(key, val) { memStore[key] = val; try { window.localStorage.setItem(key, val); } catch {} }
@@ -3976,6 +4976,7 @@
 
     function setModel(m) {
       currentModel = m;
+      lastLoggedFix = null;
       document.getElementById("btnVirgil").classList.toggle("active", m === "Virgil");
       document.getElementById("btnDante").classList.toggle("active", m === "Dante");
       updateConsole();
@@ -3997,24 +4998,26 @@
       const timeEl = document.getElementById("timeInput");
       timeEl.focus();
       timeEl.select();
-      showToast("รีเซ็ต Stagnant = 0 แล้ว • พิมพ์เวลาใหม่ได้เลย");
+      showToast("พร้อมพิมพ์เวลา NEW BEST แล้ว (ระบบจะล้าง Stagnant เป็น 0 อัตโนมัติ)");
     }
 
     function bumpGen(delta) {
       const genEl = document.getElementById("genInput");
       const stagEl = document.getElementById("stagInput");
       genEl.value = Math.max(0, Math.floor(parseFloat(genEl.value) || 0)) + delta;
-      stagEl.value = Math.max(0, Math.floor(parseFloat(stagEl.value) || 0)) + delta;
+      if (!autoStagEnabled) {
+        stagEl.value = Math.max(0, Math.floor(parseFloat(stagEl.value) || 0)) + delta;
+      }
       updateConsole();
       saveDraftState();
-      showToast(`บวก Gen +${delta} และ Stagnant +${delta} แล้ว`);
+      showToast(`บวก Gen +${delta} แล้ว (อัปเดต Stagnant ตามจริงอัตโนมัติ)`);
     }
 
     function finishShockToPhase3() {
       const genEl = document.getElementById("genInput");
       const curGen = Math.max(0, Math.floor(parseFloat(genEl.value) || 0));
       if (curGen > 0) genEl.value = curGen + 15;
-      document.getElementById("stagInput").value = 0;
+      if (!autoStagEnabled) document.getElementById("stagInput").value = 0;
       setPhaseOverride("p3");
       showToast("จบ Shock แล้ว • สลับแสดงค่า Phase 3 เพื่อขัดเวลาต่อ");
     }
@@ -4025,8 +5028,16 @@
       document.getElementById("genInput").value = 0;
       document.getElementById("timeInput").value = "0";
       document.getElementById("stagInput").value = 0;
+      autoStagEnabled = true;
+      const aBtn = document.getElementById("autoStagBtn");
+      if (aBtn) aBtn.classList.add("on");
+      selectedObsTags = [];
+      obsCommentText = "";
+      const cEl = document.getElementById("obsCommentInput");
+      if (cEl) cEl.value = "";
+      renderObsUi();
       setPhaseOverride("auto");
-      showToast("รีเซ็ตค่าเทรนเป็น 0 แล้ว (คงเวลาเหรียญและเป้าสนามเดิมไว้)");
+      showToast("รีเซ็ตค่าเทรนและอาการหน้างานแล้ว (คงเวลาเหรียญและเป้าสนามเดิมไว้)");
     }
 
     function calcForPhase(ctx, phaseKey) {
@@ -4063,12 +5074,13 @@
           ? `รับผลวิเคราะห์จาก "${track.name}" (${track.archetype.label} • ${track.mode} • ${track.dist} • ~${effectiveW}w) — ค่าด้านล่างปรับเป็นสูตร Phase 1 ของสนามนี้แล้ว กรอก Gen / Best Lap Time หรือกดแถบ Phase ด้านบนได้เลย`
           : `ยังไม่ได้วาดสนามบนกริด 16×16 — กลับไปแท็บ "16×16 Grid วาดสนาม" เพื่อวิเคราะห์สนาม หรือกรอกตัวเลขในช่องซ้ายเพื่อคำนวณค่าจูนได้เลย`;
       } else if (phaseKey === "shock") {
-        phase = "Mini Shock — เขย่าทะลุหลุม";
+        const isShockLv2 = !!(ctx.feedback && ctx.feedback.shockLevel >= 2);
+        phase = isShockLv2 ? "Mini Shock Lv.2 — เขย่าแรงขึ้น" : "Mini Shock — เขย่าทะลุหลุม";
         badgeClass = "badge red";
         alertClass = "alert-box danger";
-        kScale = currentModel === "Dante" ? 0.65 : 0.75;
-        rawStrength = (currentModel === "Dante" ? 0.13 : 0.10) + (stag >= 30 ? 0.02 : 0);
-        rawCrossover = tier.id === "direct" ? 10 : 15;
+        kScale = (currentModel === "Dante" ? 0.65 : 0.75) + (isShockLv2 ? 0.10 : 0);
+        rawStrength = (currentModel === "Dante" ? 0.13 : 0.10) + (isShockLv2 ? 0.03 : (stag >= 30 ? 0.02 : 0));
+        rawCrossover = (tier.id === "direct" ? 10 : 15) + (isShockLv2 ? 5 : 0);
         elites = 1;
         progressReward = (mods && mods.isPureStraight) ? 0.0 : 0.5;
         finishReward = 2.0;
@@ -4078,10 +5090,9 @@
         smoothPenalty = mods ? mods.smoothP2 : 0.0;
         centerPenalty = 0.0;
         roadPenalty = mods ? mods.roadP3 : 0.0;
-        note = `โหมดเขย่าหลุม (ล็อก Elites = 1 กันแชมป์เดิมหาย) — ตั้งค่าตามตารางด้านล่างแล้วปล่อยรันแค่ 10–15 Gen เพื่อโยนลูกหลานอีก ${Math.max(1, effectivePop - 1)} คันออกไปหาไลน์ใหม่`;
-        if (currentModel === "Virgil" && tier.id === "direct" && !(mods && mods.isPureStraight) && gen >= 140) {
-          note += " • ข้อควรระวัง: สมอง Direct (<=24w) ลากเลย Gen 140 แล้ว ถ้าเขย่าแล้วยังไม่หลุดแปลว่าชนเพดานสมการเส้นตรง ให้ขยับไปใช้ 1 Layer (3–4 โหนด)";
-        }
+        note = isShockLv2
+          ? `โหมดเขย่าหลุม Lv.2 (เขย่ารอบแรกยังไม่หลุด จึงเพิ่มแรง Rate/Strength/Crossover อัตโนมัติ แต่ยังล็อก Elites = 1) — ปล่อยรัน 10–15 Gen ถ้ารอบนี้ยังไม่หลุดให้เช็กคำแนะนำอัปเกรดสมองในกรอบ Brain Audit`
+          : `โหมดเขย่าหลุมรอบที่ 1 (ล็อก Elites = 1 กันแชมป์เดิมหาย) — ตั้งค่าตามตารางด้านล่างแล้วปล่อยรันแค่ 10–15 Gen เพื่อโยนลูกหลานอีก ${Math.max(1, effectivePop - 1)} คันออกไปหาไลน์ใหม่`;
       } else if (phaseKey === "p3") {
         phase = "Phase 3 — WR Polish (รีดเสี้ยววิ)";
         badgeClass = "badge green";
@@ -4158,26 +5169,235 @@
       const strength = snap(rawStrength, 0.01, 0.03, 0.30);
       const crossover = snap(rawCrossover, 5, 0, 30);
 
+      // Baseline snapped values (before live on-site observation overrides)
+      const base = {
+        progress: snap(progressReward, 0.5, 0, 10),
+        finish:   snap(finishReward, 0.5, 0, 10),
+        lap:      snap(lapReward, 0.5, 0, 10),
+        speed:    snap(speedReward, 0.5, 0, 10),
+        survival: snap(survivalReward, 0.5, 0, 10),
+        smooth:   snap(smoothPenalty, 0.5, 0, 10),
+        center:   snap(centerPenalty, 0.5, 0, 10),
+        wall:     snap(wallPenalty, 0.5, 0, 10),
+        road:     snap(roadPenalty, 0.5, 0, 10),
+        elites:   elitesSnapped,
+        rate,
+        strength,
+        crossover
+      };
+
+      // Apply Live On-Site Observation Adjustments (skip when calculating clean P3 preview)
+      const activeObs = (!ctx.ignoreObs && Array.isArray(ctx.obsTags)) ? ctx.obsTags : [];
+      let adj = { ...base };
+      const fieldNotes = [];
+      const brainHints = [];
+
+      const fb = ctx.feedback || { escalatedTags: [], backoffs: [] };
+      const escalatedSet = new Set(fb.escalatedTags || []);
+      const backoffCurrSet = new Set((fb.backoffs || []).map(x => x.curr));
+
+      if (activeObs.length > 0) {
+        const has = id => activeObs.includes(id);
+        const isLv2 = id => escalatedSet.has(id) && !backoffCurrSet.has(id);
+        const isBackoff = id => backoffCurrSet.has(id);
+        const hasLoop = !!(mods && mods.hasLoop);
+        const hasPlat = !!(mods && mods.hasPlatform);
+        const hasIce = !!(mods && mods.hasIce);
+        const isUnsafe = has("hitting_wall") || has("late_brake") || has("spin_slide");
+        const ab = ctx.actualBrain || null;
+
+        // Report any Over-correction back-offs first
+        for (const bo of (fb.backoffs || [])) {
+          const prevName = (OBSERVATIONS.find(o => o.id === bo.prev) || {}).short || bo.prev;
+          const currName = (OBSERVATIONS.find(o => o.id === bo.curr) || {}).short || bo.curr;
+          fieldNotes.push({
+            type: "backoff",
+            text: `ตรวจพบ Over-correction (รอบก่อนแก้ "${prevName}" แรงไปจนเกิด "${currName}") → ถอยค่าสไลเดอร์กลับมาจุดกึ่งกลางอัตโนมัติ`
+          });
+        }
+
+        if (has("not_full_gas")) {
+          const lv2 = isLv2("not_full_gas");
+          const bo = isBackoff("not_full_gas");
+          const spdAdd = bo ? 0.5 : (lv2 ? 1.5 : (adj.speed < 1.0 ? 1.0 : 0.5));
+          adj.speed = Math.min(lv2 ? 3.0 : 2.5, adj.speed + spdAdd);
+          adj.survival = 0.0;
+          if (!isUnsafe && !bo) adj.wall = Math.max(0.5, adj.wall - 0.5);
+          adj.strength = adj.strength + (bo ? 0.01 : (lv2 ? 0.04 : 0.02));
+          if (lv2) adj.rate = adj.rate + 2;
+          fieldNotes.push({
+            type: lv2 ? "lv2" : "normal",
+            text: `⛽ ยังไม่จมคันเร่ง${lv2 ? " (ซ้ำรอบ 2 → เร่งแก้แรงขึ้น)" : ""} → ดัน Speed +${fmtHalf(spdAdd)}${!isUnsafe && !bo ? " + คลาย Wall" : ""} + Strength ${bo ? "+0.01" : (lv2 ? "+0.04 / Rate +2%" : "+0.02")}`
+          });
+        }
+
+        if (has("bad_line")) {
+          const lv2 = isLv2("bad_line");
+          adj.center = 0.0;
+          adj.progress = lv2 ? 0.0 : Math.max(0.0, adj.progress - 0.5);
+          if (!isUnsafe) adj.wall = Math.min(adj.wall, hasIce ? 1.0 : 0.5);
+          adj.rate = adj.rate + (lv2 ? 4 : 2);
+          adj.strength = adj.strength + (lv2 ? 0.04 : 0.02);
+          if (lv2) adj.crossover = Math.min(20, adj.crossover + 5);
+          adj.elites = 1;
+          fieldNotes.push({
+            type: lv2 ? "lv2" : "normal",
+            text: `🎯 ไลน์โค้งยังไม่สวย/บานนอก${lv2 ? " (ซ้ำรอบ 2 → เขย่าหาไลน์ใหม่แรงขึ้น)" : ""} → ปิด Stay centered = 0, ลด Progress/Wall และเพิ่ม Rate +${lv2 ? 4 : 2}% / Strength +${lv2 ? "0.04" : "0.02"}`
+          });
+        }
+
+        if (has("hitting_wall")) {
+          const lv2 = isLv2("hitting_wall");
+          const bo = isBackoff("hitting_wall");
+          const wallAdd = bo ? 0.5 : (lv2 ? 1.5 : (adj.wall <= 0.5 ? 1.0 : 0.5));
+          adj.wall = Math.min(lv2 ? 3.0 : 2.5, adj.wall + wallAdd);
+          if (hasPlat) adj.road = Math.min(3.5, Math.max(1.0, adj.road + (lv2 ? 1.0 : 0.5)));
+          if (!has("not_full_gas")) adj.speed = lv2 ? (hasLoop ? 0.5 : 0.0) : Math.max(hasLoop ? 0.5 : 0.0, adj.speed - 0.5);
+          if (lv2) {
+            adj.smooth = Math.min(1.5, Math.max(0.5, adj.smooth + 0.5));
+            adj.strength = Math.max(0.03, adj.strength - 0.02);
+          }
+          if (phaseKey === "p1" || phaseKey === "p2" || phaseKey === "idle") adj.progress = Math.min(2.0, adj.progress + 0.5);
+          fieldNotes.push({
+            type: lv2 ? "lv2" : "normal",
+            text: `💥 ชนกำแพง/ตกขอบบ่อย${lv2 ? " (ซ้ำรอบ 2 → ดัน Wall เต็มที่ + ลด Speed/Strength)" : ""} → Wall เป็น ${fmtHalf(adj.wall)}${hasPlat ? ` + Stay on road ${fmtHalf(adj.road)}` : ""} และลด Speed`
+          });
+          if (ab && (!ab.speed || ab.curvePreview < 2)) {
+            brainHints.push(`เช็กสมองจริง: ตอนนี้ ${!ab.speed ? "Speed = OFF" : ""}${!ab.speed && ab.curvePreview < 2 ? ", " : ""}${ab.curvePreview < 2 ? `Curve Preview = ${ab.curvePreview}` : ""} — ถ้าชนก่อนเข้าโค้งทุก Gen แนะนำเปิดเพิ่ม`);
+          }
+        }
+
+        if (has("wobbly")) {
+          const lv2 = isLv2("wobbly");
+          adj.smooth = Math.min(2.0, Math.max(0.5, adj.smooth + (lv2 ? 1.0 : 0.5)));
+          adj.strength = Math.max(0.03, adj.strength - (lv2 ? 0.02 : 0.01));
+          if (lv2) adj.crossover = Math.max(0, adj.crossover - 5);
+          fieldNotes.push({
+            type: lv2 ? "lv2" : "normal",
+            text: `〰️ พวงมาลัยส่าย/แกว่ง${lv2 ? " (ซ้ำรอบ 2 → เพิ่ม Smooth แรงขึ้น + ลด Crossover)" : ""} → Smooth steering เป็น ${fmtHalf(adj.smooth)} และลด Strength -${lv2 ? "0.02" : "0.01"}`
+          });
+        }
+
+        if (has("late_brake")) {
+          const lv2 = isLv2("late_brake");
+          const bo = isBackoff("late_brake");
+          adj.speed = hasLoop ? 0.5 : (bo ? Math.max(0.0, adj.speed - 0.5) : 0.0);
+          adj.wall = Math.min(lv2 ? 3.0 : 2.5, adj.wall + (bo ? 0.5 : (lv2 ? 1.0 : 0.5)));
+          if (lv2) adj.progress = Math.min(2.0, adj.progress + 0.5);
+          if (isSlipTrack || lv2) adj.smooth = Math.max(0.5, adj.smooth);
+          fieldNotes.push({
+            type: lv2 ? "lv2" : "normal",
+            text: `🛑 เบรกช้า/เข้าโค้งเร็วเกิน${lv2 ? " (ซ้ำรอบ 2 → กด Wall สูง + ตัด Speed = 0)" : ""} → ตัด Speed ให้ Lap time คุมเบรกเอง + เพิ่ม Wall เป็น ${fmtHalf(adj.wall)}`
+          });
+          if (ab && (!ab.speed || ab.range < 260)) {
+            brainHints.push(`เช็กสมองจริง: ตอนนี้ ${!ab.speed ? "Speed = OFF" : ""}${!ab.speed && ab.range < 260 ? ", " : ""}${ab.range < 260 ? `Range = ${ab.range}` : ""} — เบรกช้ามักต้องเปิด Speed และส่อง Range ≥ 280`);
+          }
+        }
+
+        if (has("too_slow_corner")) {
+          const lv2 = isLv2("too_slow_corner");
+          const bo = isBackoff("too_slow_corner");
+          adj.wall = bo ? Math.max(0.5, adj.wall - 0.5) : Math.min(adj.wall, hasIce ? 1.0 : 0.5);
+          if (!has("wobbly") && !has("spin_slide") && !bo) adj.smooth = 0.0;
+          adj.center = 0.0;
+          adj.speed = Math.min(2.0, adj.speed + (bo ? 0.5 : (lv2 ? 1.0 : 0.5)));
+          adj.strength = adj.strength + (bo ? 0.01 : (lv2 ? 0.04 : 0.02));
+          if (lv2) adj.rate = adj.rate + 2;
+          fieldNotes.push({
+            type: lv2 ? "lv2" : "normal",
+            text: `🐢 เบรกเกิน/ชะลอโค้งมากไป${lv2 ? " (ซ้ำรอบ 2 → คลาย Wall สุด + ดัน Speed/Rate)" : ""} → ลด Wall เหลือ ${fmtHalf(adj.wall)} + เพิ่ม Speed & Strength ให้กล้าแบกความเร็วเข้าโค้ง`
+          });
+        }
+
+        if (has("spin_slide")) {
+          const lv2 = isLv2("spin_slide");
+          adj.smooth = Math.min(2.0, Math.max(0.5, adj.smooth + (lv2 ? 1.0 : 0.5)));
+          adj.wall = Math.min(lv2 ? 3.0 : 2.5, adj.wall + (lv2 ? 1.0 : 0.5));
+          if (!has("not_full_gas")) adj.speed = lv2 ? 0.0 : Math.max(0.0, adj.speed - 0.5);
+          adj.crossover = lv2 ? 0 : Math.max(0, adj.crossover - 5);
+          if (lv2) adj.strength = Math.max(0.03, adj.strength - 0.01);
+          fieldNotes.push({
+            type: lv2 ? "lv2" : "normal",
+            text: `❄️ ท้ายปัด/ดริฟต์หลุด${lv2 ? " (ซ้ำรอบ 2 → ปิด Crossover = 0 + Smooth สูง)" : ""} → Smooth (${fmtHalf(adj.smooth)}) + Wall (${fmtHalf(adj.wall)}) + ลด Crossover`
+          });
+          if (ab && (!ab.slip || ab.fov < 120)) {
+            brainHints.push(`เช็กสมองจริง: ตอนนี้ ${!ab.slip ? "Slip = OFF" : ""}${!ab.slip && ab.fov < 120 ? ", " : ""}${ab.fov < 120 ? `FOV = ${ab.fov}°` : ""} — ควรเปิด Slip และขยาย FOV เป็น 125°–135°`);
+          }
+        }
+
+        if (has("stuck_cant_finish")) {
+          const lv2 = isLv2("stuck_cant_finish");
+          adj.progress = Math.min(3.5, Math.max(lv2 ? 2.0 : 1.5, adj.progress + (lv2 ? 1.5 : 1.0)));
+          adj.finish = Math.min(6.0, Math.max(lv2 ? 4.0 : 3.0, adj.finish + (lv2 ? 2.0 : 1.0)));
+          adj.speed = lv2 ? (hasLoop ? 1.0 : 0.0) : Math.min(adj.speed, hasLoop ? 1.5 : 0.5);
+          adj.rate = adj.rate + (lv2 ? 5 : 3);
+          adj.strength = adj.strength + (lv2 ? 0.06 : 0.04);
+          adj.crossover = adj.crossover + (lv2 ? 10 : 5);
+          adj.elites = 1;
+          fieldNotes.push({
+            type: lv2 ? "lv2" : "normal",
+            text: `🚧 ยังไม่เข้าเส้นชัย/ติดโค้ง${lv2 ? " (ซ้ำรอบ 2 → อัด Progress/Finish + เขย่า Rate +5%)" : ""} → ดัน Progress & Finish สูง + เร่ง Mutation หาทางทะลุโค้งก่อน`
+          });
+        }
+
+        if (has("almost_perfect")) {
+          adj.progress = 0.0;
+          adj.speed = 0.0;
+          adj.center = 0.0;
+          adj.strength = 0.03;
+          adj.rate = adj.rate - 2;
+          adj.crossover = currentModel === "Dante" ? 5 : 0;
+          fieldNotes.push({
+            type: "normal",
+            text: "✨ วิ่งสวยแล้ว เหลือรีดเสี้ยววิ → ปิด Progress/Speed/Centered = 0, กด Strength เหลือ 0.03 และลด Rate/Crossover เพื่อขัดละเอียดสุด"
+          });
+        }
+
+        // Re-snap all adjusted sliders to exact game steps and safe bounds
+        adj.progress  = snap(adj.progress, 0.5, 0, 10);
+        adj.finish    = snap(adj.finish, 0.5, 0, 10);
+        adj.lap       = snap(adj.lap, 0.5, 0, 10);
+        adj.speed     = snap(adj.speed, 0.5, 0, 10);
+        adj.survival  = snap(adj.survival, 0.5, 0, 10);
+        adj.smooth    = snap(adj.smooth, 0.5, 0, 10);
+        adj.center    = snap(adj.center, 0.5, 0, 10);
+        adj.wall      = snap(adj.wall, 0.5, 0, 10);
+        adj.road      = snap(adj.road, 0.5, 0, 10);
+        adj.elites    = snap(adj.elites, 1, 1, Math.max(1, Math.floor(effectivePop / 5)));
+        adj.rate      = snap(adj.rate, 1, tier.minRate, Math.min(40, tier.maxRate + 5));
+        adj.strength  = snap(adj.strength, 0.01, 0.03, 0.30);
+        adj.crossover = snap(adj.crossover, 5, 0, 30);
+      }
+
+      const dOf = (a, b) => Number((a - b).toFixed(4));
+
       const rewards = [
-        { name: "Progress", val: snap(progressReward, 0.5, 0, 10) },
-        { name: "Finish bonus", val: snap(finishReward, 0.5, 0, 10) },
-        { name: "Lap time", val: snap(lapReward, 0.5, 0, 10) },
-        { name: "Speed", val: snap(speedReward, 0.5, 0, 10) },
-        { name: "Survival", val: snap(survivalReward, 0.5, 0, 10) }
+        { name: "Progress",     val: adj.progress, delta: dOf(adj.progress, base.progress) },
+        { name: "Finish bonus", val: adj.finish,   delta: dOf(adj.finish, base.finish) },
+        { name: "Lap time",     val: adj.lap,      delta: dOf(adj.lap, base.lap) },
+        { name: "Speed",        val: adj.speed,    delta: dOf(adj.speed, base.speed) },
+        { name: "Survival",     val: adj.survival, delta: dOf(adj.survival, base.survival) }
       ];
 
       const penalties = [
-        { name: "Smooth steering", val: snap(smoothPenalty, 0.5, 0, 10) },
-        { name: "Stay centered", val: snap(centerPenalty, 0.5, 0, 10) },
-        { name: "Wall penalty", val: snap(wallPenalty, 0.5, 0, 10) },
-        { name: "Stay on the road", val: snap(roadPenalty, 0.5, 0, 10) }
+        { name: "Smooth steering",  val: adj.smooth, delta: dOf(adj.smooth, base.smooth) },
+        { name: "Stay centered",    val: adj.center, delta: dOf(adj.center, base.center) },
+        { name: "Wall penalty",     val: adj.wall,   delta: dOf(adj.wall, base.wall) },
+        { name: "Stay on the road", val: adj.road,   delta: dOf(adj.road, base.road) }
       ];
 
       return {
         phaseKey, phase, badgeClass, alertClass, note,
         kScale, targetFlips, rawRate, rawStrength,
-        elites: elitesSnapped, rate, strength, crossover,
-        rewards, penalties
+        elites: adj.elites, rate: adj.rate, strength: adj.strength, crossover: adj.crossover,
+        evoDeltas: {
+          elites: dOf(adj.elites, base.elites),
+          rate: dOf(adj.rate, base.rate),
+          strength: dOf(adj.strength, base.strength),
+          crossover: dOf(adj.crossover, base.crossover)
+        },
+        rewards, penalties,
+        activeObs, fieldNotes, brainHints
       };
     }
 
@@ -4187,8 +5407,30 @@
       const popRaw = Math.max(0, parseFloat(document.getElementById("popInput").value) || 0);
       const gen = Math.max(0, Math.floor(parseFloat(document.getElementById("genInput").value) || 0));
       const timeSec = parseTime(document.getElementById("timeInput").value);
-      const stag = Math.max(0, Math.floor(parseFloat(document.getElementById("stagInput").value) || 0));
       const fastestCustom = parseTime(document.getElementById("targetInput").value);
+
+      // Auto-calculate Stagnant Gens from Run Log history when Auto is enabled
+      const stagInfo = computeAutoStagnantInfo(track.id, currentModel, gen, timeSec);
+      const stagEl = document.getElementById("stagInput");
+      let stag = Math.max(0, Math.floor(parseFloat(stagEl ? stagEl.value : "0") || 0));
+      if (autoStagEnabled) {
+        stag = stagInfo.autoStag;
+        if (stagEl && document.activeElement !== stagEl) {
+          stagEl.value = String(stag);
+        }
+      }
+
+      const obsInfo = getEffectiveObsInfo();
+      const usingLoggedCarryover = !!(
+        obsInfo.all.length === 0 &&
+        !obsCommentText.trim() &&
+        lastLoggedFix &&
+        lastLoggedFix.trackId === track.id &&
+        lastLoggedFix.model === currentModel &&
+        lastLoggedFix.gen === gen &&
+        lastLoggedFix.tags.length > 0
+      );
+      const effectiveObsTags = usingLoggedCarryover ? lastLoggedFix.tags : obsInfo.all;
 
       // Priority: Gold from user input -> else if fastest target set, ~3% above fastest -> else physics estGold
       const refGold = track.isUserGold
@@ -4196,36 +5438,61 @@
         : (fastestCustom > 0 ? Number((fastestCustom * 1.03).toFixed(2)) : track.gold);
       const targetSec = fastestCustom > 0 ? fastestCustom : track.wr;
 
-      const defaultW = currentModel === "Dante" ? 512 : track.defaultW;
+      const actualBrain = getEffectiveActualBrain(track, currentModel);
+      const defaultW = actualBrain.weights || (currentModel === "Dante" ? 512 : track.defaultW);
       const effectiveW = wRaw > 0 ? wRaw : defaultW;
       const effectivePop = popRaw > 0 ? popRaw : 40;
       const sqrtW = Math.sqrt(effectiveW);
       const popFactor = Math.max(0.85, Math.min(1.25, Math.sqrt(40 / effectivePop)));
       const tier = getBrainTier(effectiveW, currentModel);
       const isSlipTrack = track.isSlip;
-      const allZero = wRaw === 0 && popRaw === 0 && gen === 0 && timeSec === 0 && stag === 0;
+      const allZero = wRaw === 0 && popRaw === 0 && gen === 0 && timeSec === 0 && stag === 0 && effectiveObsTags.length === 0;
 
       const gapGoldPct = timeSec > 0 ? (timeSec - refGold) / refGold : null;
       const gapTargetPct = timeSec > 0 ? Math.max(0, (timeSec - targetSec) / targetSec) : null;
       const medalStatus = getMedalStatus(track, timeSec);
       const p1EndGen = track.tuneMods ? track.tuneMods.p1EndGen : 25;
 
+      // Closed-Loop Feedback Engine (Velocity, Smart Shock Counter, Lv.2 Escalation, Back-off & Brain Audit)
+      const feedback = evaluateClosedLoopFeedback({
+        track, model: currentModel, gen, timeSec, stag, stagInfo,
+        effectiveW, effectivePop, gapGoldPct,
+        activeObs: effectiveObsTags, actualBrain
+      });
+
       let autoPhaseKey = "p1";
+      let momentumHeldP1 = false;
       if (allZero) autoPhaseKey = "idle";
+      else if (effectiveObsTags.includes("stuck_cant_finish")) autoPhaseKey = "p1";
+      else if (effectiveObsTags.includes("almost_perfect") && timeSec > 0) autoPhaseKey = "p3";
       else if (stag >= 20 && timeSec > 0) autoPhaseKey = "shock";
       else if (gapGoldPct !== null && gapGoldPct <= 0.005) autoPhaseKey = "p3";
-      else if (gen >= p1EndGen || (gapGoldPct !== null && gapGoldPct <= 0.06)) autoPhaseKey = "p2";
-      else autoPhaseKey = "p1";
+      else if (gapGoldPct !== null && gapGoldPct <= 0.06) autoPhaseKey = "p2";
+      else if (gen >= p1EndGen) {
+        if (feedback.holdPhase1ForMomentum) {
+          autoPhaseKey = "p1";
+          momentumHeldP1 = true;
+        } else {
+          autoPhaseKey = "p2";
+        }
+      } else {
+        autoPhaseKey = "p1";
+      }
 
       const activePhaseKey = phaseOverride === "auto" ? autoPhaseKey : phaseOverride;
       const ctx = {
-        track, wRaw, effectiveW, popRaw, effectivePop, gen, timeSec, stag,
+        track, wRaw, effectiveW, popRaw, effectivePop, gen, timeSec, stag, stagInfo,
         fastestCustom, targetSec, refGold, sqrtW, popFactor, tier, isSlipTrack,
-        gapGoldPct, gapTargetPct, medalStatus
+        gapGoldPct, gapTargetPct, medalStatus,
+        obsTags: effectiveObsTags, obsInfo, usingLoggedCarryover,
+        actualBrain, feedback, momentumHeldP1
       };
 
       const res = calcForPhase(ctx, activePhaseKey);
-      const p3Preview = calcForPhase(ctx, "p3");
+      if (momentumHeldP1 && activePhaseKey === "p1") {
+        res.note = `🚀 โมเมนตัมเวลายังไหลลงแรง (-${feedback.dropPer10Gen.toFixed(2)}s / 10 Gen) → ชะลอการสับเข้า Phase 2 ไว้ก่อนเพื่อไม่ให้เบรกฝูง (ปล่อยรัน Phase 1 ต่อได้เลยจนกว่าความเร็วลดเวลาจะเริ่มชะลอ)`;
+      }
+      const p3Preview = calcForPhase({ ...ctx, ignoreObs: true }, "p3");
 
       const expFlips = ((res.rate / 100) * effectiveW).toFixed(2);
       const gapGoldStr = gapGoldPct !== null ? `${gapGoldPct >= 0 ? "+" : ""}${(gapGoldPct * 100).toFixed(2)}%` : "-";
@@ -4233,14 +5500,20 @@
       const physLine = track.phys
         ? `Physics 1D: Top ${track.phys.maxV} m/s | Min Corner ${track.phys.minCornerV} m/s | Brake Zones ${track.phys.brakeZones} (Max Brake ${track.phys.maxBrakeDist}m)\n`
         : "";
+      const fbLine = `Feedback Loop: Velocity ${feedback.dropPer10Gen >= 0 ? "-" : "+"}${Math.abs(feedback.dropPer10Gen).toFixed(2)}s/10Gen | Shock Cycles ${feedback.shockCyclesSincePB} | Escalated Lv.2: ${feedback.escalatedTags.length} | Back-offs: ${feedback.backoffs.length}\n`;
+      const obsLine = effectiveObsTags.length > 0
+        ? `On-Site Fix: ${effectiveObsTags.map(id => (OBSERVATIONS.find(o => o.id === id) || {}).short || id).join(", ")}${obsCommentText.trim() ? ` ("${obsCommentText.trim()}")` : ""}\n`
+        : "";
       const goldSourceLbl = track.isUserGold ? "Gold จริง" : (fastestCustom > 0 ? "คำนวณจากเป้าเร็วสุด" : "est. จากกริด");
       const targetSourceLbl = fastestCustom > 0 ? "เป้าที่กรอก" : "est. 96% Gold";
       const mathText =
         `Track: ${track.name} [${track.archetype.label}] (${track.mode} • ${track.dist} [จริง ${track.exactDist.toFixed(1)}m])\n` +
         physLine +
-        `Model: ${currentModel} | Tier: ${tier.label} | Mode: ${phaseOverride === "auto" ? "Auto" : "Manual (" + phaseOverride.toUpperCase() + ")"} | W: ${effectiveW} (√W=${sqrtW.toFixed(2)}) | Pop: ${effectivePop}\n` +
-        `Phase k = ${res.kScale.toFixed(2)} → Target flips = ${res.targetFlips.toFixed(2)} เส้น/คัน → Raw Rate = ${res.rawRate.toFixed(2)}% → Snap(1%, ${tier.minRate}%–${tier.maxRate}%): ${res.rate}% (~${expFlips}w/คัน)\n` +
-        `Strength = ${res.rawStrength.toFixed(3)} → Snap(0.01): ${res.strength.toFixed(2)} | Crossover: ${res.crossover}% | Elites: ${res.elites}\n` +
+        fbLine +
+        obsLine +
+        `Model: ${currentModel} | Tier: ${tier.label} | Mode: ${phaseOverride === "auto" ? "Auto" : "Manual (" + phaseOverride.toUpperCase() + ")"} | W: ${effectiveW} (√W=${sqrtW.toFixed(2)}) | Pop: ${effectivePop} | Stagnant: ${stag}${autoStagEnabled ? " (Auto)" : " (Manual)"}\n` +
+        `Phase k = ${res.kScale.toFixed(2)} → Target flips = ${res.targetFlips.toFixed(2)} เส้น/คัน → Raw Rate = ${res.rawRate.toFixed(2)}% → Final Rate: ${res.rate}% (~${expFlips}w/คัน)\n` +
+        `Strength: ${res.strength.toFixed(2)} | Crossover: ${res.crossover}% | Elites: ${res.elites}\n` +
         `Gold: ${fmtTime(refGold)} (${goldSourceLbl}, Gap ${gapGoldStr}) | ⚡ เป้าเร็วสุด: ${fmtTime(targetSec)} (${targetSourceLbl}, ส่วนต่าง ${gapTargetSecStr})`;
 
       return { ...ctx, ...res, p3Preview, autoPhaseKey, mathText };
@@ -4325,6 +5598,86 @@
       alertEl.textContent = r.note;
       alertEl.className = r.alertClass;
 
+      // Render Auto-Stagnant status hint under Stagnant Gens input
+      const stagHintEl = document.getElementById("stagHint");
+      const aBtn = document.getElementById("autoStagBtn");
+      if (aBtn) aBtn.classList.toggle("on", autoStagEnabled);
+      if (stagHintEl) {
+        if (autoStagEnabled) {
+          stagHintEl.textContent = r.stagInfo.hint;
+          stagHintEl.className = `stag-hint ${r.stagInfo.status === "pb" ? "pb" : (r.stagInfo.status === "shock" ? "shock" : (r.stagInfo.status === "warn" ? "warn" : ""))}`;
+        } else {
+          stagHintEl.textContent = `โหมดกรอกเอง (กดปุ่ม ⚡ Auto ด้านบนเพื่อคำนวณจาก Log)`;
+          stagHintEl.className = "stag-hint";
+        }
+      }
+
+      // Render Actual Brain Collapsible Panel
+      renderActualBrainUi(r.track, currentModel);
+
+      // Render Closed-Loop Brain Audit Card
+      const auditEl = document.getElementById("brainAuditCard");
+      if (auditEl) {
+        const fb = r.feedback;
+        const sevCls = fb.worstSev === "crit" ? "audit-card crit" : (fb.worstSev === "warn" ? "audit-card warn" : "audit-card");
+        auditEl.className = sevCls;
+        const headLbl = fb.worstSev === "crit"
+          ? "🔴 Brain Audit: สมองอาจไม่เหมาะ/ชนเพดาน"
+          : (fb.worstSev === "warn" ? "🟡 Brain Audit: พบจุดที่ควรเช็กในสมอง" : "🟢 Brain Audit: โครงสร้างสมองเหมาะสมดี");
+        const velStr = fb.priorCount > 0
+          ? `${fb.dropPer10Gen >= 0 ? "-" : "+"}${Math.abs(fb.dropPer10Gen).toFixed(2)}s / 10 Gen`
+          : "รอ Log ≥ 2 จุด";
+        const shockStr = fb.shockCyclesSincePB > 0 ? `Shock ${fb.shockCyclesSincePB} รอบ` : "Shock 0 รอบ";
+        const issuesHtml = fb.auditIssues.length > 0
+          ? `<ul class="audit-list">${fb.auditIssues.map(it => `<li>${escapeHtml(it.text)}</li>`).join("")}</ul>`
+          : "";
+        auditEl.innerHTML = `
+          <div class="audit-head">
+            <strong style="color:var(--text);">${headLbl}</strong>
+            <div class="audit-metrics">
+              <span>⚡ อัตราลง: <strong style="color:var(--accent);">${velStr}</strong></span>
+              <span>• ${shockStr}</span>
+              <span>• สมองจริง: ${r.actualBrain.weights}w${r.actualBrain.isCustom ? " (ปรับเอง)" : ""}</span>
+            </div>
+          </div>
+          ${issuesHtml}
+        `;
+      }
+
+      // Render Live On-Site Adjustment Banner (supports Lv.2, Back-off & Post-Log Carryover)
+      const fixBanner = document.getElementById("fieldFixBanner");
+      if (fixBanner) {
+        if (r.fieldNotes && r.fieldNotes.length > 0) {
+          const hintHtml = (r.brainHints && r.brainHints.length > 0)
+            ? `<div style="margin-top:4px;padding-top:5px;border-top:1px dashed rgba(192,132,252,0.35);color:#BAE6FD;font-size:0.75rem;">💡 ${r.brainHints.map(h => escapeHtml(h)).join(" • ")}</div>`
+            : "";
+          const titleTxt = r.usingLoggedCarryover
+            ? `🔧 ค่าปรับแก้จาก Log Gen ${r.gen} (ล้างช่องอาการรอ Gen ถัดไปแล้ว • พิมพ์ Gen ใหม่เพื่อเริ่มรอบหน้า)`
+            : `🔧 ปรับแก้หน้างานสด (${r.activeObs.length} อาการ — สไลเดอร์ด้านล่างปรับให้แล้ว)`;
+          const clearBtnHtml = r.usingLoggedCarryover
+            ? `<button type="button" class="secondary" style="padding:3px 9px;font-size:0.7rem;" onclick="clearLoggedFixCarryover()">ล้างทันที</button>`
+            : `<button type="button" class="secondary" style="padding:3px 9px;font-size:0.7rem;" onclick="clearObservations()">ล้างอาการ</button>`;
+          const listHtml = r.fieldNotes.map(item => {
+            const obj = typeof item === "string" ? { type: "normal", text: item } : item;
+            const prefix = obj.type === "lv2" ? `<span class="lv2-badge">Lv.2 AUTO</span>`
+              : (obj.type === "backoff" ? `<span class="backoff-badge">⚖️ BACK-OFF</span>` : "");
+            return `<li>${prefix}${escapeHtml(obj.text)}</li>`;
+          }).join("");
+          fixBanner.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong>${titleTxt}</strong>
+              ${clearBtnHtml}
+            </div>
+            <ul>${listHtml}</ul>
+            ${hintHtml}
+          `;
+          fixBanner.classList.add("show");
+        } else {
+          fixBanner.innerHTML = "";
+          fixBanner.classList.remove("show");
+        }
+      }
+
       document.getElementById("nextStepBox").innerHTML = buildNextStepHtml(r);
 
       const gapDisplay = r.gapGoldPct !== null ? `${r.gapGoldPct >= 0 ? "+" : ""}${(r.gapGoldPct * 100).toFixed(1)}%` : "-";
@@ -4361,37 +5714,62 @@
       document.getElementById("brainSpecBox").innerHTML =
         `<strong>สเปกสมองที่แนะนำ (${currentModel}):</strong>` + (currentModel === "Virgil" ? virgilSpecHtml : DANTE_SPEC_HTML);
 
+      const deltaTag = (d, fmtFn, suffix = "") => {
+        if (!d || Math.abs(d) < 0.0001) return "";
+        const sign = d > 0 ? "+" : "";
+        return `<span class="delta-pill ${d > 0 ? "up" : "down"}">${sign}${fmtFn(d)}${suffix}</span>`;
+      };
+
       document.getElementById("rewardsList").innerHTML = r.rewards.map(item => `
         <div class="param-row">
           <div class="p-name">${item.name}</div>
-          <div class="p-val ${item.val === 0 ? "zero" : (item.val >= 10 ? "hi" : "")}">${fmtHalf(item.val)}</div>
+          <div class="p-val-wrap">
+            ${deltaTag(item.delta, fmtHalf)}
+            <div class="p-val ${item.val === 0 ? "zero" : (item.val >= 10 ? "hi" : "")}">${fmtHalf(item.val)}</div>
+          </div>
         </div>
       `).join("");
 
       document.getElementById("penaltiesList").innerHTML = r.penalties.map(item => `
         <div class="param-row">
           <div class="p-name">${item.name}</div>
-          <div class="p-val ${item.val === 0 ? "zero" : ""}">${fmtHalf(item.val)}</div>
+          <div class="p-val-wrap">
+            ${deltaTag(item.delta, fmtHalf)}
+            <div class="p-val ${item.val === 0 ? "zero" : ""}">${fmtHalf(item.val)}</div>
+          </div>
         </div>
       `).join("");
 
+      const ed = r.evoDeltas || {};
       document.getElementById("evolutionList").innerHTML = `
         <div class="param-row">
           <div class="p-name">Elites<span class="p-sub">step: 1 (กันแชมป์หาย)</span></div>
-          <div class="p-val hi">${r.elites}</div>
+          <div class="p-val-wrap">
+            ${deltaTag(ed.elites, x => String(Math.round(x)))}
+            <div class="p-val hi">${r.elites}</div>
+          </div>
         </div>
         <div class="param-subhead">CHILDREN</div>
         <div class="param-row">
           <div class="p-name">Mutation rate<span class="p-sub">step: 1%</span></div>
-          <div class="p-val hi">${r.rate}%</div>
+          <div class="p-val-wrap">
+            ${deltaTag(ed.rate, x => String(Math.round(x)), "%")}
+            <div class="p-val hi">${r.rate}%</div>
+          </div>
         </div>
         <div class="param-row">
           <div class="p-name">Mutation strength<span class="p-sub">step: 0.01</span></div>
-          <div class="p-val hi">${r.strength.toFixed(2)}</div>
+          <div class="p-val-wrap">
+            ${deltaTag(ed.strength, x => x.toFixed(2))}
+            <div class="p-val hi">${r.strength.toFixed(2)}</div>
+          </div>
         </div>
         <div class="param-row">
           <div class="p-name">Crossover<span class="p-sub">step: 5%</span></div>
-          <div class="p-val ${r.crossover === 0 ? "zero" : ""}">${r.crossover}%</div>
+          <div class="p-val-wrap">
+            ${deltaTag(ed.crossover, x => String(Math.round(x)), "%")}
+            <div class="p-val ${r.crossover === 0 ? "zero" : ""}">${r.crossover}%</div>
+          </div>
         </div>
       `;
 
@@ -4420,31 +5798,71 @@
       const tid = r.track.id;
       const logs = loadLogsForId(tid);
 
-      // If new lap time beats previous best log, automatically reset Stagnant Gens to 0!
-      const prevBest = logs.length > 0 ? Math.min(...logs.map(l => l.time)) : Infinity;
-      const isNewPB = r.timeSec < prevBest - 0.001;
+      const isNewPB = r.stagInfo && r.stagInfo.status === "pb";
       if (isNewPB && r.stag > 0) {
         document.getElementById("stagInput").value = 0;
         r = computeRecommendation();
       }
 
-      logs.push({
-        gen: r.gen, model: currentModel, weights: r.wRaw || r.effectiveW,
-        time: Number(r.timeSec.toFixed(2)), stag: r.stag,
+      const loggedComment = String(obsCommentText || "").trim();
+      const loggedTags = [...r.activeObs];
+      const escalatedTags = r.feedback ? [...r.feedback.escalatedTags] : [];
+      const entry = {
+        gen: r.gen,
+        model: currentModel,
+        weights: r.wRaw || r.effectiveW,
+        time: Number(r.timeSec.toFixed(2)),
+        stag: r.stag,
+        phaseKey: r.phaseKey,
+        tags: loggedTags,
+        escalatedTags,
+        comment: loggedComment,
         summary: `${r.phase.split("—")[0].trim()} | E:${r.elites} R:${r.rate}% S:${r.strength.toFixed(2)} C:${r.crossover}%`
-      });
+      };
+
+      // If same Gen & Model already exists, update that row cleanly instead of duplicating
+      const dupIdx = logs.findIndex(l => l.gen === entry.gen && (l.model || "Virgil") === entry.model);
+      if (dupIdx !== -1) logs[dupIdx] = entry;
+      else logs.push(entry);
+
       logs.sort((a, b) => a.gen - b.gen);
       saveLogsForId(tid, logs);
+
+      // Auto-clear observation chips & comment immediately so UI is clean for the next Gen (#3)
+      // while keeping a temporary carryover for the exact Gen just logged until Gen changes!
+      if (loggedTags.length > 0) {
+        lastLoggedFix = { trackId: tid, model: currentModel, gen: entry.gen, tags: loggedTags, comment: loggedComment };
+      } else {
+        lastLoggedFix = null;
+      }
+      selectedObsTags = [];
+      obsCommentText = "";
+      const cEl = document.getElementById("obsCommentInput");
+      if (cEl) cEl.value = "";
+      renderObsUi();
+
       saveDraftState();
       updateConsole();
-      showToast(isNewPB && prevBest < Infinity ? "🔥 NEW BEST! ล้าง Stagnant และบันทึก Log แล้ว" : "บันทึก Run Log ประจำสนามนี้แล้ว");
+      showToast(isNewPB ? "🔥 NEW BEST! บันทึก Log & ล้างอาการรอ Gen ถัดไปแล้ว" : `บันทึก Log Gen ${entry.gen} (ค้าง ${entry.stag} Gen) & ล้างอาการรอของใหม่แล้ว`);
+      scheduleGistAutoSync();
+    }
+
+    function deleteLogRow(idx) {
+      const r = lastRec || computeRecommendation();
+      const tid = r.track.id;
+      const logs = loadLogsForId(tid);
+      if (idx < 0 || idx >= logs.length) return;
+      const removed = logs.splice(idx, 1)[0];
+      saveLogsForId(tid, logs);
+      updateConsole();
+      showToast(`ลบ Log Gen ${removed.gen} แล้ว`);
       scheduleGistAutoSync();
     }
 
     function clearLogs() {
       const r = lastRec || computeRecommendation();
       safeRemoveStorage(getLogKeyForId(r.track.id));
-      renderLogs(r);
+      updateConsole();
       showToast("ล้าง Log ของสนามนี้แล้ว");
       scheduleGistAutoSync();
     }
@@ -4453,14 +5871,32 @@
       const logs = loadLogsForId(r.track.id);
       const tbody = document.getElementById("logTableBody");
       if (logs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);text-align:center;">ยังไม่มี Run Log ของ "${escapeHtml(r.track.name)}"</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" style="color:var(--muted);text-align:center;">ยังไม่มี Run Log ของ "${escapeHtml(r.track.name)}"</td></tr>`;
       } else {
-        tbody.innerHTML = logs.map(l => `
-          <tr>
-            <td>${l.gen}</td><td>${l.model}</td><td>${l.weights}</td>
-            <td><strong>${fmtTime(l.time)}</strong></td><td>${l.stag}</td><td>${l.summary}</td>
-          </tr>
-        `).join("");
+        tbody.innerHTML = logs.map((l, idx) => {
+          const escList = Array.isArray(l.escalatedTags) ? l.escalatedTags : [];
+          const tagHtml = Array.isArray(l.tags) && l.tags.length > 0
+            ? l.tags.map(id => {
+                const o = OBSERVATIONS.find(x => x.id === id);
+                const isEsc = escList.includes(id);
+                return `<span class="log-tag-mini">${escapeHtml(o ? o.short : id)}${isEsc ? " (Lv.2)" : ""}</span>`;
+              }).join("")
+            : "";
+          const cmtHtml = l.comment ? `<div style="margin-top:2px;color:#E2E8F0;">${escapeHtml(l.comment)}</div>` : "";
+          const noteCell = (tagHtml || cmtHtml) ? `${tagHtml}${cmtHtml}` : `<span style="color:#475569;">-</span>`;
+          return `
+            <tr>
+              <td>${l.gen}</td>
+              <td>${escapeHtml(l.model)}</td>
+              <td>${l.weights}</td>
+              <td><strong>${fmtTime(l.time)}</strong></td>
+              <td style="color:${l.stag >= 20 ? "#FCA5A5" : (l.stag >= 10 ? "#FDE68A" : "inherit")};font-weight:${l.stag >= 10 ? 700 : 400};">${l.stag}</td>
+              <td class="log-note-cell">${noteCell}</td>
+              <td>${escapeHtml(l.summary)}</td>
+              <td><button type="button" class="del-mini" title="ลบแถวนี้" onclick="deleteLogRow(${idx})">✕</button></td>
+            </tr>
+          `;
+        }).join("");
       }
       renderChart(r, logs);
     }
@@ -4532,14 +5968,18 @@
       const rewardsStr = r.rewards.map(x => `${x.name} ${fmtHalf(x.val)}`).join(" | ");
       const penaltiesStr = r.penalties.map(x => `${x.name} ${fmtHalf(x.val)}`).join(" | ");
       const medalsStr = `Bronze ${fmtTime(r.track.bronze)} | Silver ${fmtTime(r.track.silver)} | Gold ${fmtTime(r.refGold)} | Fastest Target ${fmtTime(r.targetSec)}`;
+      const obsSummary = r.activeObs && r.activeObs.length > 0
+        ? `On-Site Fix: ${r.activeObs.map(id => (OBSERVATIONS.find(o => o.id === id) || {}).short || id).join(", ")}${obsCommentText.trim() ? " | Note: " + obsCommentText.trim() : ""}`
+        : (obsCommentText.trim() ? `Note: ${obsCommentText.trim()}` : null);
       const text = [
         `[${currentModel}] ${r.track.name} (${r.phase} • ${r.tier.label})`,
         `Medals: ${medalsStr}`,
         `Weights: ${r.wRaw || r.effectiveW} | Pop: ${r.popRaw || r.effectivePop} | Gen: ${r.gen} | Time: ${fmtTime(r.timeSec)} | Stagnant: ${r.stag}`,
+        obsSummary,
         `REWARDS: ${rewardsStr}`,
         `PENALTIES: ${penaltiesStr}`,
         `EVOLUTION: Elites ${r.elites} | Mutation rate ${r.rate}% | Mutation strength ${r.strength.toFixed(2)} | Crossover ${r.crossover}%`
-      ].join("\n");
+      ].filter(Boolean).join("\n");
       copyText(text, "คัดลอกค่าตั้งทั้งหมดแล้ว");
     }
 
@@ -4554,6 +5994,7 @@
     // Boot: migrate legacy v12 keys -> permanent keys, restore local data, & check personal Secret Gist if connected
     migrateLegacyStorage();
     renderBuilderUi();
+    renderObsUi();
     setupGridEvents();
     loadDraftState();
     renderSavedTracks();
