@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v26.4</title>
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 1.0</title>
   <style>
     :root {
       --bg: #0F172A;
@@ -212,8 +212,56 @@
 
     .tool-bar {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 6px;
+    }
+
+    .sel-action-bar {
+      display: none;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: rgba(56, 189, 248, 0.10);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      border-radius: 11px;
+      padding: 7px 11px;
+      font-size: 0.74rem;
+      color: #BAE6FD;
+    }
+
+    .sel-action-bar.show {
+      display: flex;
+    }
+
+    .nudge-pad {
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .nudge-btn {
+      padding: 4px 8px;
+      border-radius: 7px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: var(--surface-dark);
+      color: #E0F2FE;
+      font-size: 0.74rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .nudge-btn:hover {
+      background: rgba(56, 189, 248, 0.22);
+    }
+
+    #trackSvg.move-mode {
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #trackSvg.move-mode.dragging {
+      cursor: grabbing;
     }
 
     .tool-btn {
@@ -2316,8 +2364,8 @@
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v26.4</h1>
-        <p>กริด 16×16 • ฟิสิกส์ 1D ใหม่ (Drift/Scrub &amp; Multi-Speed) • คู่มือความหมายทุกค่า • เมมสมอง &amp; แชร์บิลด์</p>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 1.0</h1>
+        <p>กริด 16×16 (ย้าย/ตีกรอบกลุ่ม) • 1–24 Neurons ทั้ง 2 ชั้น • ฝูงรถตามเลเวลเกม • Apex Engine Release 1.0</p>
       </div>
       <div class="header-actions">
         <button type="button" id="syncPillBtn" class="sync-pill" onclick="toggleSyncPanel()" title="ตั้งค่าซิงก์ข้อมูลส่วนตัวขึ้น GitHub Secret Gist">
@@ -2422,9 +2470,11 @@
 
           <div class="tool-bar">
             <button type="button" id="toolPlace" class="tool-btn active" onclick="setTool('place')">🧱 วางชิ้น</button>
+            <button type="button" id="toolMove" class="tool-btn" onclick="setTool('move')" title="ลากชิ้นเพื่อย้าย หรือลากบนพื้นว่างเพื่อตีกรอบเลือกหลายชิ้น (Shift+คลิก เพิ่ม/ลด)">✋ ย้าย/กรอบ</button>
             <button type="button" id="toolRotate" class="tool-btn" onclick="setTool('rotate')">🔄 หมุนชิ้น</button>
             <button type="button" id="toolPaint" class="tool-btn" onclick="setTool('paint')">🎨 ทาสีผิว</button>
             <button type="button" id="toolErase" class="tool-btn" onclick="setTool('erase')">🧹 ลบชิ้น</button>
+            <button type="button" id="toolSelectAll" class="tool-btn" onclick="selectAllPieces()" title="เลือกชิ้นส่วนทั้งหมดบนกริด (Ctrl+A) เพื่อย้ายทั้งสนามพร้อมกัน">☑️ เลือกทั้งหมด</button>
           </div>
 
           <div>
@@ -2484,6 +2534,8 @@
             </div>
           </div>
 
+          <div id="selectionActionBar" class="sel-action-bar"></div>
+
           <div class="grid-stage">
             <svg id="trackSvg" xmlns="http://www.w3.org/2000/svg"></svg>
           </div>
@@ -2515,7 +2567,7 @@
           </div>
 
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:0.74rem;color:var(--muted);">
-            <span>💡 คลิกซ้าย = วาง/หมุน/ทาสี • <strong>คลิกขวา</strong> = ลบทันที • กด <strong>R</strong> = หมุน 90° • วนชน Start = Circuit / ชน Finish = Sprint</span>
+            <span>💡 <strong>✋ ย้าย/กรอบ</strong>: ลากชิ้นเพื่อย้าย หรือลากพื้นว่างตีกรอบเลือกหลายชิ้น • <strong>Shift+คลิก</strong> เลือกเพิ่ม • <strong>ลูกศร</strong> ขยับกลุ่ม • <strong>R</strong> หมุน 90° • <strong>คลิกขวา</strong> ลบ</span>
             <button type="button" class="primary" style="font-size:0.84rem;padding:9px 16px;" onclick="sendGridToConsole()">🚀 ส่งผลวิเคราะห์ไปจูนใน Console →</button>
           </div>
         </section>
@@ -2671,8 +2723,8 @@
                 <label for="weightsInput">Weights (สมอง)</label>
                 <input id="weightsInput" type="number" min="0" step="1" value="0" oninput="onSetupInputChanged()" />
               </div>
-              <div>
-                <label for="popInput">Cars / Gen (Pop)</label>
+              <div title="เกมบังคับใช้จำนวนรถสูงสุดตามเลเวลปัจจุบัน (อัปเดตเฉพาะตอนเลเวลอัป • ระบบจำค่านี้ให้ทุกสนาม)">
+                <label for="popInput">Max Cars/Gen (ตามเลเวล)</label>
                 <input id="popInput" type="number" min="0" step="1" value="0" oninput="onSetupInputChanged()" />
               </div>
               <div>
@@ -2713,18 +2765,21 @@
                   <option value="3">3</option>
                 </select>
               </div>
-              <div style="grid-column:1 / -1;" title="Hidden Layers (More layers can learn trickier driving, but learn more slowly): DIRECT = Senses steer directly | STANDARD (1 layer) = One layer of neurons in between | DEEP (2 layers) = Trickier moves, slower to learn. More neurons can hold more ideas about driving.">
-                <label for="abHidden">Hidden Layers &amp; Neurons</label>
-                <select id="abHidden" onchange="onActualBrainEdit()">
-                  <option value="direct">DIRECT — None</option>
-                  <option value="3">STANDARD — 1 layer (3 neurons)</option>
-                  <option value="4">STANDARD — 1 layer (4 neurons)</option>
-                  <option value="6">STANDARD — 1 layer (6 neurons)</option>
-                  <option value="8">STANDARD — 1 layer (8 neurons)</option>
-                  <option value="12">STANDARD — 1 layer (12 neurons)</option>
-                  <option value="12,8">DEEP — 2 layers (12 → 8 neurons)</option>
-                  <option value="16,10">DEEP — 2 layers (16 → 10 neurons)</option>
+              <div style="grid-column:1 / -1;" title="Hidden Layers (More layers can learn trickier driving, but learn more slowly): DIRECT = Senses steer directly | STANDARD (1 layer) = One layer of neurons in between | DEEP (2 layers) = Trickier moves, slower to learn. ปรับนิวรอนได้ 1–24 ทั้ง 2 เลเยอร์!">
+                <label for="abLayerMode">Hidden Layers (ปรับนิวรอน 1–24 ได้ทั้ง 2 ชั้น)</label>
+                <select id="abLayerMode" onchange="onActualBrainLayerModeChange()">
+                  <option value="0">DIRECT — None (0 layers)</option>
+                  <option value="1">STANDARD — 1 layer</option>
+                  <option value="2">DEEP — 2 layers</option>
                 </select>
+              </div>
+              <div id="abL1Wrap" style="display:none;" title="Layer 1 neurons (1–24): More neurons can hold more ideas about driving.">
+                <label for="abL1">Layer 1 neurons (1–24)</label>
+                <input id="abL1" type="number" min="1" max="24" step="1" value="6" oninput="onActualBrainEdit()" />
+              </div>
+              <div id="abL2Wrap" style="display:none;" title="Layer 2 neurons (1–24): Second hidden layer neurons for deep driving patterns.">
+                <label for="abL2">Layer 2 neurons (1–24)</label>
+                <input id="abL2" type="number" min="1" max="24" step="1" value="8" oninput="onActualBrainEdit()" />
               </div>
             </div>
             <div class="sense-toggle-row">
@@ -2742,7 +2797,7 @@
             <div class="btn-row" style="margin-top:8px;justify-content:space-between;">
               <span id="abCalcWeights" style="font-size:0.71rem;color:var(--accent);font-weight:700;">≈ 0 weights</span>
               <div class="btn-row" style="gap:5px;">
-                <button type="button" class="secondary" style="padding:4px 8px;font-size:0.69rem;" onclick="applyActualWeightsToInput()">ใส่เลข Weights</button>
+                <button type="button" class="secondary" style="padding:4px 8px;font-size:0.69rem;" onclick="applyActualWeightsToInput()" title="ใส่ค่า Weights จากสเปกสมองนี้ลงช่องตั้งค่า (คง Max Pop ตามเลเวลเดิมไว้)">⚡ ใส่เลข Weights</button>
                 <button type="button" class="secondary" style="padding:4px 8px;font-size:0.69rem;" onclick="resetActualBrainToRec()">🔄 รีเซ็ต</button>
               </div>
             </div>
@@ -2974,7 +3029,7 @@
     // =========================================================================
     // 1. CONSTANTS: 6 SURFACES & 21 TRACK PIECES (EXACT ARC LENGTHS + FINISH)
     // =========================================================================
-    const APP_VERSION = "v26.4";
+    const APP_VERSION = "Release 1.0";
     const GRID_COLS = 16;
     const GRID_ROWS = 16;
     const CELL = 40;
@@ -2982,6 +3037,42 @@
     const STUD_TO_M = 0.28; // มาตรฐาน Roblox: 1 stud = 0.28 m (1 ช่องกริด 40m ≈ 143 studs)
     function studsToM(studs) { return Math.round((Number(studs) || 0) * STUD_TO_M); }
     function fmtRangeStuds(studs) { const s = Math.round(Number(studs) || 0); return `${s} studs (~${studsToM(s)}m)`; }
+    const USER_LEVEL_POP_KEY = "dv_console_user_level_pop";
+    function getUserLevelPop() {
+      const v = parseInt(safeGetStorage(USER_LEVEL_POP_KEY) || "0", 10);
+      return (v && v > 0) ? v : 40;
+    }
+    function saveUserLevelPop(popVal) {
+      const v = Math.floor(Number(popVal) || 0);
+      if (v > 0) safeSetStorage(USER_LEVEL_POP_KEY, String(v));
+    }
+    function minComfortablePopForWeights(weights, model) {
+      const w = Math.max(1, Number(weights) || 16);
+      let pop = 25;
+      if (w <= 20) pop = 20;
+      else if (w <= 55) pop = 30;
+      else if (w <= 110) pop = 40;
+      else if (w <= 180) pop = 50;
+      else if (w <= 280) pop = 60;
+      else pop = 75;
+      if (model === "Dante") pop = Math.max(40, pop);
+      return pop;
+    }
+    function parseHiddenKey(key) {
+      if (!key || key === "direct") return { mode: 0, l1: 6, l2: 8 };
+      const parts = String(key).split(",").map(n => parseInt(n, 10)).filter(n => !isNaN(n) && n >= 1);
+      if (parts.length === 0) return { mode: 0, l1: 6, l2: 8 };
+      const clamp24 = n => Math.min(24, Math.max(1, n));
+      if (parts.length === 1) return { mode: 1, l1: clamp24(parts[0]), l2: 8 };
+      return { mode: 2, l1: clamp24(parts[0]), l2: clamp24(parts[1]) };
+    }
+    function buildHiddenKey(mode, l1, l2) {
+      const m = parseInt(mode, 10) || 0;
+      const clamp24 = (n, def) => Math.min(24, Math.max(1, parseInt(n, 10) || def));
+      if (m <= 0) return "direct";
+      if (m === 1) return String(clamp24(l1, 6));
+      return `${clamp24(l1, 12)},${clamp24(l2, 8)}`;
+    }
 
     const DIRS = [
       { dx: 0, dy: -1 }, // 0 = N
@@ -3055,11 +3146,20 @@
     // =========================================================================
     let placedPieces = [];
     let nextPieceUid = 1;
-    let currentTool = "place"; // 'place' | 'rotate' | 'paint' | 'erase'
+    let currentTool = "place"; // 'place' | 'move' | 'rotate' | 'paint' | 'erase'
     let selectedPieceType = "start";
     let selectedSurface = "asphalt";
     let currentRot = 0;
     let hoverCell = null;
+    let selectedPieceIds = new Set();
+    let dragMode = null; // null | 'move' | 'marquee'
+    let dragStartSvg = null;
+    let dragCurrSvg = null;
+    let dragAnchorCell = null;
+    let dragDelta = { dx: 0, dy: 0 };
+    let dragMovedEnough = false;
+    let dragShiftHeld = false;
+    let suppressNextGridClick = false;
     let lastGridAnalysis = null;
     let customTrackName = "";
     let activeSavedTrackId = null;
@@ -3096,7 +3196,7 @@
       { name: "Steering (1 input)", desc: "“The car feels its current steering angle.” — รับรู้มุมพวงมาลัยที่หักอยู่ ช่วยลดอาการโยกแก้โค้ง (Scrub) และสลับโค้งซ้าย-ขวาได้นิ่งขึ้น" },
       { name: "Slip (1 input)", desc: "“The car feels how far it is sliding sideways. Helps it learn to drift.” — รับรู้ระยะสไลด์ออกด้านข้าง ช่วยให้เรียนรู้การดริฟต์บนโค้งความเร็วสูง, Ice และ Dirt" },
       { name: "Track position (2 inputs)", desc: "“Distance to the center line and angle to the road.” — รับรู้ระยะห่างจากเส้นกลางถนน + มุมเอียงรถเทียบแนวถนน (เป็นค่ากลางที่ไม่ยึดติดสนาม! ช่วยมากกับ Dante ข้ามสนาม, แพลตฟอร์มไร้กำแพง, ดริฟต์, เนินกระโดด และหักศอก)" },
-      { name: "Hidden Layers & Neurons", desc: "“More layers can learn trickier driving, but learn more slowly. More neurons can hold more ideas about driving.” — DIRECT (None): เซ็นเซอร์คุมพวงมาลัยตรง ไวสุด • STANDARD (1 layer): มีชั้นกลาง 1 ชั้น ทำไลน์ Non-linear ได้ • DEEP (2 layers): ท่ายากและจำหลายสนามได้แต่เทรนช้ากว่า" }
+      { name: "Hidden Layers & Neurons (1–24)", desc: "“More layers can learn trickier driving, but learn more slowly. More neurons can hold more ideas about driving.” — ปรับได้ 1–24 นิวรอนทั้ง 2 เลเยอร์: DIRECT (None) ไวสุด • STANDARD (1 layer) ทำไลน์ Non-linear ได้ดี • DEEP (2 layers) ท่ายาก/จำหลายสนาม (ยิ่ง Weights เยอะยิ่งควรรอให้ Max Pop ตามเลเวลสูงพอเพื่อให้เทรนไม่อืด)" }
     ];
     let ioMode = "single"; // 'single' | 'library'
     // Permanent patch-proof keys (never change across future updates!)
@@ -3917,14 +4017,19 @@
         if (hasJumpIntoCorner) complexity += 2;
         if (surfaceTransitions >= 3) complexity += 1;
 
+        // v27 Virgil Single-Track Sweet-Spot: 1-Layer (4/6/8/10/12) converges ~2x faster & cleaner on single tracks than bloated 2-Layer!
         if (complexity <= 1 && !needSpeed && !needSlip && !needSteering) {
           hiddenLayers = []; hiddenLabel = "None (Direct)";
         } else if (complexity <= 4) {
           hiddenLayers = [4]; hiddenLabel = "1 layer (4)";
         } else if (complexity <= 7) {
           hiddenLayers = [6]; hiddenLabel = "1 layer (6)";
-        } else if (complexity <= 13) {
+        } else if (complexity <= 11) {
           hiddenLayers = [8]; hiddenLabel = "1 layer (8)";
+        } else if (complexity <= 15) {
+          hiddenLayers = [10]; hiddenLabel = "1 layer (10)";
+        } else if (complexity <= 19) {
+          hiddenLayers = [12]; hiddenLabel = "1 layer (12)";
         } else {
           hiddenLayers = [12, 8]; hiddenLabel = "2 layers (12 → 8)";
         }
@@ -3979,6 +4084,7 @@
       }
       estWeights += (prevNodes + 1) * 2;
 
+      const minPopComfort = minComfortablePopForWeights(estWeights, "Virgil");
       const estGold = phys.estTime;
       const estWr = calcDefaultWrTarget(estGold);
 
@@ -4003,13 +4109,16 @@
         isHeavyBraking,
         p1EndGen: isPureStraight ? 10 : (estWeights <= 24 ? 20 : (estWeights <= 150 ? 25 : 30)),
 
-        // Rewards per phase
+        // Rewards per phase (v27: Finish bonus 3.0–4.0 in P1 prevents Wall penalty from shrinking finish reward below DNF!)
         progressP1: (isHeavyBraking || hasIceCorner || platformCount > 0) ? 1.5 : 1.0,
         progressP2: isPureStraight ? 0.0 : 0.5,
+        finishP1: (isHeavyBraking || hasIceCorner || platformCount > 0) ? 4.0 : 3.0,
+        finishP2: 2.5,
+        finishP3: 2.0,
         speedP1: (loopCount > 0 || (isPureStraight && !hasIce)) ? 2.0 : ((isHeavyBraking || hasIceCorner) ? 1.0 : 1.5),
         speedP2: loopCount > 0 ? 0.5 : ((isPureStraight || isHeavyBraking || hasIceCorner) ? 0.0 : 0.5),
 
-        // Penalties per phase
+        // Penalties per phase (v27: Stay on the road = strip lap-time penalty; light 0.5 in P1 on corner tracks, 0.0 in P3 walled WR!)
         wallP1: (hasIceCorner || isHeavyBraking) ? 1.5 : 1.0,
         wallP2: (hasIceCorner || hasDirtCorner || isHeavyBraking) ? 1.0 : 0.5,
         wallP3: (hasIceCorner || hasDirtCorner) ? 1.0 : 0.5,
@@ -4017,8 +4126,8 @@
         smoothP2: needSmoothP12 ? 0.5 : 0.0,
         smoothP3: needSmoothP3 ? 0.5 : 0.0,
         centerP1: (isPureStraight && !platformCount) ? 0.5 : 0.0,
-        roadP1: platformCount > 0 ? 2.0 : 0.0,
-        roadP2: platformCount > 0 ? 1.0 : 0.0,
+        roadP1: platformCount > 0 ? 2.0 : (!isPureStraight ? 0.5 : 0.0),
+        roadP2: platformCount > 0 ? 1.0 : ((hasIceCorner || hasDirtCorner || isHeavyBraking) ? 0.5 : 0.0),
         roadP3: platformCount > 0 ? 0.5 : 0.0
       };
 
@@ -4052,7 +4161,7 @@
           rays, fov, range,
           needSpeed, needSteering, needSlip, needTrackPos,
           curvePreview, hiddenLayers, hiddenLabel,
-          numInputs, estWeights, complexity, sensesText
+          numInputs, estWeights, minPopComfort, complexity, sensesText
         },
         estGold,
         estWr,
@@ -4103,9 +4212,11 @@
       [0, 1, 2, 3].forEach(r => {
         document.getElementById("rot" + r).classList.toggle("active", currentRot === r);
       });
-      ["Place", "Rotate", "Paint", "Erase"].forEach(t => {
-        document.getElementById("tool" + t).classList.toggle("active", currentTool === t.toLowerCase());
+      ["Place", "Move", "Rotate", "Paint", "Erase"].forEach(t => {
+        const el = document.getElementById("tool" + t);
+        if (el) el.classList.toggle("active", currentTool === t.toLowerCase());
       });
+      renderSelectionActionBar();
     }
 
     function renderGrid() {
@@ -4138,11 +4249,25 @@
         analysis.steps.forEach((st, idx) => connectedStepMap.set(st.piece.id, idx + 1));
       }
 
+      svg.classList.toggle("move-mode", currentTool === "move");
+      svg.classList.toggle("dragging", dragMode === "move" || dragMode === "marquee");
+
+      const isMovingSelection = (dragMode === "move" && (dragDelta.dx !== 0 || dragDelta.dy !== 0));
+      const marqueePreviewIds = (dragMode === "marquee" && dragMovedEnough && dragStartSvg && dragCurrSvg)
+        ? getPieceIdsInMarquee(dragStartSvg, dragCurrSvg)
+        : new Set();
+
       for (const it of placedPieces) {
         const tf = transformPiece(it.t, it.x, it.y, it.r);
         const svgTf = getSvgTransform(it.t, it.x, it.y, it.r);
         const isConn = connectedStepMap.has(it.id);
-        out += `<g transform="${svgTf}">${buildPieceSvgInner(it.t, it.s, false)}</g>`;
+        const isSel = selectedPieceIds.has(it.id);
+        const isMarqHit = marqueePreviewIds.has(it.id);
+        const dimForDrag = isMovingSelection && isSel;
+        out += `<g transform="${svgTf}" opacity="${dimForDrag ? "0.26" : "1"}">${buildPieceSvgInner(it.t, it.s, false)}</g>`;
+        if ((isSel || isMarqHit) && !dimForDrag) {
+          out += `<rect x="${it.x*CELL + 1.5}" y="${it.y*CELL + 1.5}" width="${tf.w*CELL - 3}" height="${tf.h*CELL - 3}" fill="rgba(56,189,248,0.16)" stroke="#38BDF8" stroke-width="2.4" rx="4" pointer-events="none"/>`;
+        }
 
         if (isConn) {
           const stepNum = connectedStepMap.get(it.id);
@@ -4217,10 +4342,40 @@
             const tf = transformPiece(target.t, target.x, target.y, target.r);
             out += `<rect x="${target.x*CELL+1}" y="${target.y*CELL+1}" width="${tf.w*CELL-2}" height="${tf.h*CELL-2}" fill="rgba(239,68,68,0.3)" stroke="#EF4444" stroke-width="2" pointer-events="none"/>`;
           }
+        } else if (currentTool === "move" && !dragMode) {
+          const target = getPieceAt(x, y);
+          if (target && !selectedPieceIds.has(target.id)) {
+            const tf = transformPiece(target.t, target.x, target.y, target.r);
+            out += `<rect x="${target.x*CELL+1}" y="${target.y*CELL+1}" width="${tf.w*CELL-2}" height="${tf.h*CELL-2}" fill="rgba(56,189,248,0.12)" stroke="#7DD3FC" stroke-width="1.8" stroke-dasharray="4,3" pointer-events="none"/>`;
+          }
         }
       }
 
+      // Live ghost preview when dragging 1 or more selected pieces
+      if (isMovingSelection) {
+        const moveOk = canMoveSelection(selectedPieceIds, dragDelta.dx, dragDelta.dy);
+        for (const it of placedPieces) {
+          if (!selectedPieceIds.has(it.id)) continue;
+          const nx = it.x + dragDelta.dx;
+          const ny = it.y + dragDelta.dy;
+          const tf = transformPiece(it.t, nx, ny, it.r);
+          const svgTf = getSvgTransform(it.t, nx, ny, it.r);
+          out += `<g transform="${svgTf}" pointer-events="none">${buildPieceSvgInner(it.t, it.s, true)}</g>`;
+          out += `<rect x="${nx*CELL+1}" y="${ny*CELL+1}" width="${tf.w*CELL-2}" height="${tf.h*CELL-2}" fill="${moveOk ? "rgba(56,189,248,0.18)" : "rgba(239,68,68,0.32)"}" stroke="${moveOk ? "#38BDF8" : "#EF4444"}" stroke-width="2.2" pointer-events="none"/>`;
+        }
+      }
+
+      // Live marquee selection rectangle
+      if (dragMode === "marquee" && dragMovedEnough && dragStartSvg && dragCurrSvg) {
+        const rx = Math.min(dragStartSvg.sx, dragCurrSvg.sx);
+        const ry = Math.min(dragStartSvg.sy, dragCurrSvg.sy);
+        const rw = Math.abs(dragCurrSvg.sx - dragStartSvg.sx);
+        const rh = Math.abs(dragCurrSvg.sy - dragStartSvg.sy);
+        out += `<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="rgba(56,189,248,0.14)" stroke="#38BDF8" stroke-width="1.8" stroke-dasharray="5,4" pointer-events="none"/>`;
+      }
+
       svg.innerHTML = out;
+      renderSelectionActionBar();
       renderGridAnalysis(analysis);
     }
 
@@ -4335,7 +4490,7 @@
         <div class="brain-kv" title="The car feels its current steering angle. (1 input)"><div class="brain-kv-label"><span>Steering Sense</span><span class="brain-kv-sub">รู้มุมพวงมาลัยปัจจุบัน (1 in)</span></div><strong class="${b.needSteering ? "on" : "off"}">${b.needSteering ? "ON" : "OFF"}</strong></div>
         <div class="brain-kv" title="The car feels how far it is sliding sideways. Helps it learn to drift. (1 input)"><div class="brain-kv-label"><span>Slip Sense</span><span class="brain-kv-sub">รู้ระยะสไลด์ข้าง/ช่วยดริฟต์ (1 in)</span></div><strong class="${b.needSlip ? "on" : "off"}">${b.needSlip ? "ON" : "OFF"}</strong></div>
         <div class="brain-kv" title="Distance to the center line and angle to the road. (2 inputs)"><div class="brain-kv-label"><span>Track Position</span><span class="brain-kv-sub">ระยะห่างเส้นกลาง + มุมเทียบถนน (2 in)</span></div><strong class="${b.needTrackPos ? "on" : "off"}">${b.needTrackPos ? "ON" : "OFF"}</strong></div>
-        <div class="brain-kv" style="grid-column:1 / -1;"><span>Hidden Layers (Complexity ${b.complexity})</span><strong class="hi">${b.hiddenLabel} ≈ ${b.estWeights} weights</strong></div>
+        <div class="brain-kv" style="grid-column:1 / -1;"><div class="brain-kv-label"><span>Hidden Layers (Complexity ${b.complexity} • 1–24 neurons/ชั้น)</span><span class="brain-kv-sub">ใช้ฝูงสูงสุดตามเลเวลเกม (ตอนนี้ ${getUserLevelPop()} คัน/Gen${getUserLevelPop() >= b.minPopComfort ? " — เพียงพอสบาย" : ` — สมองนี้เริ่มลื่นที่ ≥${b.minPopComfort} คัน`})</span></div><strong class="hi">${b.hiddenLabel} ≈ ${b.estWeights}w</strong></div>
       `;
 
       brainNotes.innerHTML =
@@ -4344,12 +4499,12 @@
 
       const m = a.tuneMods;
       tuneModBox.textContent =
-        `ประเภทสนาม: ${m.archetypeLabel} | ช่วงสลับ Phase 1→2: Gen ${m.p1EndGen}\n` +
-        `Rewards (P1→P2→P3): Progress ${fmtHalf(m.progressP1)}→${fmtHalf(m.progressP2)}→0 | Speed ${fmtHalf(m.speedP1)}→${fmtHalf(m.speedP2)}→0 | Lap 10\n` +
+        `ประเภทสนาม: ${m.archetypeLabel} | Max Pop เลเวลนี้: ${getUserLevelPop()} คัน/Gen | สลับ Phase 1→2: Gen ${m.p1EndGen}\n` +
+        `Rewards (P1→P2→P3): Progress ${fmtHalf(m.progressP1)}→${fmtHalf(m.progressP2)}→0 | Finish ${fmtHalf(m.finishP1)}→${fmtHalf(m.finishP2)}→${fmtHalf(m.finishP3)} | Speed ${fmtHalf(m.speedP1)}→${fmtHalf(m.speedP2)}→0 | Lap 10\n` +
         `Penalties (P1→P2→P3): Wall ${fmtHalf(m.wallP1)}→${fmtHalf(m.wallP2)}→${fmtHalf(m.wallP3)} | Smooth ${fmtHalf(m.smoothP1)}→${fmtHalf(m.smoothP2)}→${fmtHalf(m.smoothP3)} | Center ${fmtHalf(m.centerP1)}→0→0 | Road ${fmtHalf(m.roadP1)}→${fmtHalf(m.roadP2)}→${fmtHalf(m.roadP3)}`;
     }
 
-    function setTool(t) { currentTool = t; renderBuilderUi(); renderGrid(); }
+    function setTool(t) { currentTool = t; if (t !== "move") selectedPieceIds.clear(); renderBuilderUi(); renderGrid(); }
     function selectSurface(s) { selectedSurface = s; renderBuilderUi(); renderGrid(); }
     function selectPiece(id) { selectedPieceType = id; currentTool = "place"; renderBuilderUi(); renderGrid(); }
     function setRot(r) { currentRot = ((r % 4) + 4) % 4; renderBuilderUi(); renderGrid(); }
@@ -4475,7 +4630,7 @@
         if (el) el.value = (val !== undefined && val !== null && String(val) !== "") ? String(val) : def;
       };
       setVal("weightsInput", s.weights, "0");
-      setVal("popInput", s.pop, "0");
+      const pUse = (parseInt(s.pop, 10) > 0) ? String(s.pop) : String(getUserLevelPop()); setVal("popInput", pUse, String(getUserLevelPop()));
       setVal("genInput", s.gen, "10");
       const rawT = (s.time !== undefined && s.time !== null && String(s.time) !== "0" && String(s.time).toLowerCase() !== "dnf") ? String(s.time) : "";
       setVal("timeInput", rawT, "");
@@ -4727,6 +4882,7 @@
     }
 
     function loadSavedTrackById(id, silent) {
+      selectedPieceIds.clear();
       const list = loadSavedTracks();
       const found = list.find(t => t.id === id);
       if (!found) return;
@@ -4800,6 +4956,7 @@
 
     function newBlankTrack() {
       activeSavedTrackId = null;
+      selectedPieceIds.clear();
       customTrackName = "";
       trackSavedBrains = {};
       document.getElementById("trackNameInput").value = "";
@@ -4937,6 +5094,7 @@
 
     function clearGrid() {
       placedPieces = [];
+      selectedPieceIds.clear();
       if (!activeSavedTrackId) {
         customTrackName = "";
         document.getElementById("trackNameInput").value = "";
@@ -4967,7 +5125,7 @@
           if (l.length > 0) logsMap[t.id] = l;
         });
         const bundle = {
-          version: "26.4",
+          version: "1.0",
           exportedAt: new Date().toISOString(),
           tracks,
           logs: logsMap
@@ -4976,7 +5134,7 @@
       } else {
         lbl.textContent = "โค้ด JSON เฉพาะสนามปัจจุบัน (รวมชิ้นส่วน 16×16 + เวลาเหรียญ + เป้าเร็วสุด)";
         const data = {
-          version: "26.4",
+          version: "1.0",
           name: customTrackName,
           cols: GRID_COLS,
           rows: GRID_ROWS,
@@ -5269,8 +5427,9 @@
       const draftLogs = loadLogsForId("draft");
       if (draftLogs.length > 0) logsMap["draft"] = draftLogs;
       return {
-        version: "26.4",
+        version: "1.0",
         exportedAt: new Date().toISOString(),
+        userLevelPop: getUserLevelPop(),
         tracks,
         logs: logsMap
       };
@@ -5415,6 +5574,7 @@
 
         const parsed = JSON.parse(fileObj.content);
         if (!parsed || !Array.isArray(parsed.tracks)) throw new Error("รูปแบบไฟล์ใน Gist ไม่ถูกต้อง");
+        if (parsed.userLevelPop && parsed.userLevelPop > getUserLevelPop()) saveUserLevelPop(parsed.userLevelPop);
 
         // On silent boot pull, only apply if remote is newer than our last sync OR local is empty
         if (silent && cfg.lastSyncAt && parsed.exportedAt && parsed.exportedAt <= cfg.lastSyncAt && loadSavedTracks().length > 0) {
@@ -5545,15 +5705,247 @@
       showToast("ล้างข้อมูลในเครื่องทั้งหมดแล้ว (ข้อมูลบน Secret Gist ยังอยู่ครบ 100%)");
     }
 
-    function svgCoordsToCell(evt) {
+    function svgCoordsToFloat(evt) {
       const svg = document.getElementById("trackSvg");
       const rect = svg.getBoundingClientRect();
-      const scaleX = (GRID_COLS * CELL) / rect.width;
-      const scaleY = (GRID_ROWS * CELL) / rect.height;
-      const x = Math.floor(((evt.clientX - rect.left) * scaleX) / CELL);
-      const y = Math.floor(((evt.clientY - rect.top) * scaleY) / CELL);
-      if (x < 0 || y < 0 || x >= GRID_COLS || y >= GRID_ROWS) return null;
-      return { x, y };
+      const scaleX = (GRID_COLS * CELL) / Math.max(1, rect.width);
+      const scaleY = (GRID_ROWS * CELL) / Math.max(1, rect.height);
+      const rawSx = (evt.clientX - rect.left) * scaleX;
+      const rawSy = (evt.clientY - rect.top) * scaleY;
+      const sx = Math.max(0, Math.min(GRID_COLS * CELL, rawSx));
+      const sy = Math.max(0, Math.min(GRID_ROWS * CELL, rawSy));
+      const cx = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(sx / CELL)));
+      const cy = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(sy / CELL)));
+      const inBounds = rawSx >= 0 && rawSy >= 0 && rawSx < GRID_COLS * CELL && rawSy < GRID_ROWS * CELL;
+      return { sx, sy, cx, cy, inBounds };
+    }
+
+    function svgCoordsToCell(evt) {
+      const c = svgCoordsToFloat(evt);
+      if (!c.inBounds) return null;
+      return { x: c.cx, y: c.cy };
+    }
+
+    function getPieceIdsInMarquee(p1, p2) {
+      const x0 = Math.min(p1.sx, p2.sx);
+      const y0 = Math.min(p1.sy, p2.sy);
+      const x1 = Math.max(p1.sx, p2.sx);
+      const y1 = Math.max(p1.sy, p2.sy);
+      const hitIds = new Set();
+      for (const it of placedPieces) {
+        const { w, h } = transformPiece(it.t, it.x, it.y, it.r);
+        const px0 = it.x * CELL;
+        const py0 = it.y * CELL;
+        const px1 = (it.x + w) * CELL;
+        const py1 = (it.y + h) * CELL;
+        if (px0 < x1 && px1 > x0 && py0 < y1 && py1 > y0) {
+          hitIds.add(it.id);
+        }
+      }
+      return hitIds;
+    }
+
+    function canMoveSelection(idsSet, dx, dy) {
+      if (!idsSet || idsSet.size === 0) return false;
+      const staticOccupied = new Set();
+      for (const it of placedPieces) {
+        if (idsSet.has(it.id)) continue;
+        const { w, h } = transformPiece(it.t, it.x, it.y, it.r);
+        for (let ix = 0; ix < w; ix++) {
+          for (let iy = 0; iy < h; iy++) {
+            staticOccupied.add(`${it.x + ix},${it.y + iy}`);
+          }
+        }
+      }
+      for (const it of placedPieces) {
+        if (!idsSet.has(it.id)) continue;
+        const nx = it.x + dx;
+        const ny = it.y + dy;
+        const { w, h } = transformPiece(it.t, nx, ny, it.r);
+        if (nx < 0 || ny < 0 || nx + w > GRID_COLS || ny + h > GRID_ROWS) return false;
+        for (let ix = 0; ix < w; ix++) {
+          for (let iy = 0; iy < h; iy++) {
+            if (staticOccupied.has(`${nx + ix},${ny + iy}`)) return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    function moveSelectedPieces(dx, dy, silent) {
+      pruneSelection();
+      if (selectedPieceIds.size === 0 || (dx === 0 && dy === 0)) return false;
+      if (!canMoveSelection(selectedPieceIds, dx, dy)) {
+        if (!silent) showToast("ติดขอบ 16×16 หรือชนชิ้นส่วนอื่น ย้ายไปตำแหน่งนี้ไม่ได้");
+        return false;
+      }
+      for (const it of placedPieces) {
+        if (selectedPieceIds.has(it.id)) {
+          it.x += dx;
+          it.y += dy;
+        }
+      }
+      saveDraftState();
+      renderGrid();
+      if (!silent) showToast(`ย้าย ${selectedPieceIds.size} ชิ้นเรียบร้อย`);
+      return true;
+    }
+
+    function rotateSelectedGroup() {
+      pruneSelection();
+      if (selectedPieceIds.size === 0) return;
+      if (selectedPieceIds.size === 1) {
+        const onlyId = Array.from(selectedPieceIds)[0];
+        const hit = placedPieces.find(p => p.id === onlyId);
+        if (hit) rotatePlacedInPlace(hit);
+        return;
+      }
+
+      const selPieces = placedPieces.filter(p => selectedPieceIds.has(p.id));
+      let minX = GRID_COLS, minY = GRID_ROWS, maxX = -1, maxY = -1;
+      for (const p of selPieces) {
+        const { w, h } = transformPiece(p.t, p.x, p.y, p.r);
+        minX = Math.min(minX, p.x);
+        minY = Math.min(minY, p.y);
+        maxX = Math.max(maxX, p.x + w - 1);
+        maxY = Math.max(maxY, p.y + h - 1);
+      }
+      const boxW = maxX - minX + 1;
+      const boxH = maxY - minY + 1;
+      const origCx = minX + boxW / 2;
+      const origCy = minY + boxH / 2;
+      const newMinX = Math.max(0, Math.min(GRID_COLS - boxH, Math.round(origCx - boxH / 2)));
+      const newMinY = Math.max(0, Math.min(GRID_ROWS - boxW, Math.round(origCy - boxW / 2)));
+
+      const staticOccupied = new Set();
+      for (const it of placedPieces) {
+        if (selectedPieceIds.has(it.id)) continue;
+        const { w, h } = transformPiece(it.t, it.x, it.y, it.r);
+        for (let ix = 0; ix < w; ix++) {
+          for (let iy = 0; iy < h; iy++) {
+            staticOccupied.add(`${it.x + ix},${it.y + iy}`);
+          }
+        }
+      }
+
+      const proposals = [];
+      for (const p of selPieces) {
+        const { w, h } = transformPiece(p.t, p.x, p.y, p.r);
+        const newLx = boxH - ((p.y - minY) + h);
+        const newLy = p.x - minX;
+        const nx = newMinX + newLx;
+        const ny = newMinY + newLy;
+        const nr = (p.r + 1) % 4;
+        const ntf = transformPiece(p.t, nx, ny, nr);
+        if (nx < 0 || ny < 0 || nx + ntf.w > GRID_COLS || ny + ntf.h > GRID_ROWS) {
+          showToast("พื้นที่รอบกลุ่มไม่พอหมุนทั้งกลุ่ม 90° (ลองเลื่อนเข้ากลางกริดก่อน)");
+          return;
+        }
+        for (let ix = 0; ix < ntf.w; ix++) {
+          for (let iy = 0; iy < ntf.h; iy++) {
+            if (staticOccupied.has(`${nx + ix},${ny + iy}`)) {
+              showToast("ติดชิ้นส่วนอื่น ไม่สามารถหมุนกลุ่ม 90° ได้");
+              return;
+            }
+          }
+        }
+        proposals.push({ p, nx, ny, nr });
+      }
+
+      for (const prop of proposals) {
+        prop.p.x = prop.nx;
+        prop.p.y = prop.ny;
+        prop.p.r = prop.nr;
+      }
+      saveDraftState();
+      renderGrid();
+      showToast(`หมุนกลุ่มที่เลือก (${selPieces.length} ชิ้น) 90° เรียบร้อย`);
+    }
+
+    function paintSelectedPieces() {
+      pruneSelection();
+      if (selectedPieceIds.size === 0) return;
+      for (const p of placedPieces) {
+        if (selectedPieceIds.has(p.id)) p.s = selectedSurface;
+      }
+      saveDraftState();
+      renderGrid();
+      showToast(`ทาสีพื้นผิว ${SURFACES[selectedSurface].name} ให้ ${selectedPieceIds.size} ชิ้นแล้ว`);
+    }
+
+    function deleteSelectedPieces() {
+      pruneSelection();
+      const cnt = selectedPieceIds.size;
+      if (cnt === 0) return;
+      placedPieces = placedPieces.filter(p => !selectedPieceIds.has(p.id));
+      selectedPieceIds.clear();
+      saveDraftState();
+      renderGrid();
+      showToast(`ลบ ${cnt} ชิ้นที่เลือกแล้ว`);
+    }
+
+    function selectAllPieces() {
+      if (placedPieces.length === 0) {
+        showToast("ยังไม่มีชิ้นส่วนบนกริด 16×16");
+        return;
+      }
+      currentTool = "move";
+      selectedPieceIds = new Set(placedPieces.map(p => p.id));
+      renderBuilderUi();
+      renderGrid();
+      showToast(`เลือกทั้งหมด ${selectedPieceIds.size} ชิ้นแล้ว — ลากหรือกดปุ่มลูกศรเพื่อย้ายทั้งสนามได้เลย`);
+    }
+
+    function clearSelection() {
+      selectedPieceIds.clear();
+      dragMode = null;
+      dragDelta = { dx: 0, dy: 0 };
+      renderGrid();
+    }
+
+    function pruneSelection() {
+      const validIds = new Set(placedPieces.map(p => p.id));
+      for (const id of Array.from(selectedPieceIds)) {
+        if (!validIds.has(id)) selectedPieceIds.delete(id);
+      }
+    }
+
+    function renderSelectionActionBar() {
+      const bar = document.getElementById("selectionActionBar");
+      if (!bar) return;
+      pruneSelection();
+      const cnt = selectedPieceIds.size;
+      if (cnt === 0 && currentTool !== "move") {
+        bar.classList.remove("show");
+        bar.innerHTML = "";
+        return;
+      }
+      bar.classList.add("show");
+      if (cnt === 0) {
+        bar.innerHTML = `
+          <span>✋ <strong>โหมดย้าย / ตีกรอบ:</strong> ลากชิ้นส่วนเพื่อย้าย • ลากบนพื้นว่างเพื่อตีกรอบเลือกหลายชิ้น • <code>Shift+คลิก</code> เพิ่ม/ลด</span>
+          <button type="button" class="nudge-btn" onclick="selectAllPieces()">☑️ เลือกทั้งสนาม</button>
+        `;
+      } else {
+        const surfName = (SURFACES[selectedSurface] && SURFACES[selectedSurface].name) || "Asphalt";
+        bar.innerHTML = `
+          <div class="btn-row" style="gap:6px;">
+            <strong>✅ เลือกอยู่ ${cnt} ชิ้น</strong>
+            <div class="nudge-pad" title="ขยับกลุ่มทีละ 1 ช่อง (หรือใช้ปุ่มลูกศรคีย์บอร์ด)">
+              <button type="button" class="nudge-btn" onclick="moveSelectedPieces(-1, 0)">⬅️</button>
+              <button type="button" class="nudge-btn" onclick="moveSelectedPieces(0, -1)">⬆️</button>
+              <button type="button" class="nudge-btn" onclick="moveSelectedPieces(0, 1)">⬇️</button>
+              <button type="button" class="nudge-btn" onclick="moveSelectedPieces(1, 0)">➡️</button>
+            </div>
+          </div>
+          <div class="btn-row" style="gap:5px;">
+            <button type="button" class="nudge-btn" onclick="rotateSelectedGroup()" title="หมุนกลุ่มที่เลือก 90° ตามเข็ม (กด R)">🔄 หมุน 90°</button>
+            <button type="button" class="nudge-btn" onclick="paintSelectedPieces()" title="ทาสีพื้นผิวที่เลือกอยู่ให้ทุกชิ้นในกลุ่ม">🎨 ทา ${escapeHtml(surfName)}</button>
+            <button type="button" class="nudge-btn" style="border-color:rgba(239,68,68,0.55);color:#FCA5A5;" onclick="deleteSelectedPieces()" title="ลบทุกชิ้นที่เลือก (กด Del)">🗑️ ลบ</button>
+            <button type="button" class="nudge-btn" onclick="clearSelection()" title="ยกเลิกการเลือก (Esc)">✖️</button>
+          </div>
+        `;
+      }
     }
 
     function rotatePlacedInPlace(hit) {
@@ -5572,7 +5964,103 @@
 
     function setupGridEvents() {
       const svg = document.getElementById("trackSvg");
+
+      svg.addEventListener("pointerdown", e => {
+        if (currentTool !== "move" || e.button === 2) return;
+        const c = svgCoordsToFloat(e);
+        if (!c.inBounds) return;
+        e.preventDefault();
+        const hit = getPieceAt(c.cx, c.cy);
+        if (hit) {
+          if (e.shiftKey) {
+            if (selectedPieceIds.has(hit.id)) selectedPieceIds.delete(hit.id);
+            else selectedPieceIds.add(hit.id);
+            suppressNextGridClick = true;
+            renderGrid();
+            return;
+          }
+          if (!selectedPieceIds.has(hit.id)) {
+            selectedPieceIds = new Set([hit.id]);
+          }
+          dragMode = "move";
+          dragAnchorCell = { x: c.cx, y: c.cy };
+          dragDelta = { dx: 0, dy: 0 };
+          dragMovedEnough = false;
+          renderGrid();
+        } else {
+          dragMode = "marquee";
+          dragStartSvg = { sx: c.sx, sy: c.sy };
+          dragCurrSvg = { sx: c.sx, sy: c.sy };
+          dragShiftHeld = !!e.shiftKey;
+          dragMovedEnough = false;
+          renderGrid();
+        }
+      });
+
+      window.addEventListener("pointermove", e => {
+        if (dragMode === "move") {
+          const c = svgCoordsToFloat(e);
+          const dx = c.cx - dragAnchorCell.x;
+          const dy = c.cy - dragAnchorCell.y;
+          if (dx !== 0 || dy !== 0) dragMovedEnough = true;
+          if (dx !== dragDelta.dx || dy !== dragDelta.dy) {
+            dragDelta = { dx, dy };
+            renderGrid();
+          }
+          return;
+        }
+        if (dragMode === "marquee") {
+          const c = svgCoordsToFloat(e);
+          dragCurrSvg = { sx: c.sx, sy: c.sy };
+          if (Math.hypot(c.sx - dragStartSvg.sx, c.sy - dragStartSvg.sy) > 5) {
+            dragMovedEnough = true;
+          }
+          renderGrid();
+          return;
+        }
+      });
+
+      window.addEventListener("pointerup", () => {
+        if (!dragMode) return;
+        if (dragMode === "move") {
+          const moved = dragMovedEnough && (dragDelta.dx !== 0 || dragDelta.dy !== 0);
+          const dx = dragDelta.dx;
+          const dy = dragDelta.dy;
+          dragMode = null;
+          dragAnchorCell = null;
+          dragDelta = { dx: 0, dy: 0 };
+          if (moved) {
+            suppressNextGridClick = true;
+            moveSelectedPieces(dx, dy, false);
+          } else {
+            renderGrid();
+          }
+        } else if (dragMode === "marquee") {
+          const wasDrag = dragMovedEnough && dragStartSvg && dragCurrSvg;
+          const p1 = dragStartSvg;
+          const p2 = dragCurrSvg;
+          const addMode = dragShiftHeld;
+          dragMode = null;
+          dragStartSvg = null;
+          dragCurrSvg = null;
+          if (wasDrag) {
+            suppressNextGridClick = true;
+            const hits = getPieceIdsInMarquee(p1, p2);
+            if (addMode) {
+              hits.forEach(id => selectedPieceIds.add(id));
+            } else {
+              selectedPieceIds = hits;
+            }
+            if (hits.size > 0) showToast(`ตีกรอบเลือก ${selectedPieceIds.size} ชิ้นแล้ว — ลากเพื่อย้ายได้เลย`);
+          } else if (!addMode) {
+            selectedPieceIds.clear();
+          }
+          renderGrid();
+        }
+      });
+
       svg.addEventListener("mousemove", e => {
+        if (dragMode) return;
         const cell = svgCoordsToCell(e);
         if (!hoverCell || !cell || hoverCell.x !== cell.x || hoverCell.y !== cell.y) {
           hoverCell = cell;
@@ -5580,6 +6068,7 @@
         }
       });
       svg.addEventListener("mouseleave", () => {
+        if (dragMode) return;
         hoverCell = null;
         renderGrid();
       });
@@ -5590,11 +6079,17 @@
         const hit = getPieceAt(cell.x, cell.y);
         if (hit) {
           placedPieces = placedPieces.filter(p => p.id !== hit.id);
+          selectedPieceIds.delete(hit.id);
           saveDraftState();
           renderGrid();
         }
       });
       svg.addEventListener("click", e => {
+        if (suppressNextGridClick) {
+          suppressNextGridClick = false;
+          return;
+        }
+        if (currentTool === "move") return;
         const cell = svgCoordsToCell(e);
         if (!cell) return;
         if (currentTool === "place") {
@@ -5636,6 +6131,7 @@
           const hit = getPieceAt(cell.x, cell.y);
           if (hit) {
             placedPieces = placedPieces.filter(p => p.id !== hit.id);
+            selectedPieceIds.delete(hit.id);
             saveDraftState();
             renderGrid();
           }
@@ -5644,7 +6140,30 @@
 
       window.addEventListener("keydown", e => {
         if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") return;
-        if (e.key === "r" || e.key === "R") rotatePiece();
+        const builderActive = document.getElementById("viewBuilder") && document.getElementById("viewBuilder").classList.contains("active");
+        if (!builderActive) return;
+
+        if ((e.ctrlKey || e.metaKey) && (e.key === "a" || e.key === "A")) {
+          e.preventDefault();
+          selectAllPieces();
+          return;
+        }
+        if (e.key === "Escape" && selectedPieceIds.size > 0) {
+          clearSelection();
+          return;
+        }
+        if (e.key === "r" || e.key === "R") {
+          if (currentTool === "move" && selectedPieceIds.size > 0) rotateSelectedGroup();
+          else rotatePiece();
+          return;
+        }
+        if (selectedPieceIds.size > 0) {
+          if (e.key === "ArrowLeft")  { e.preventDefault(); moveSelectedPieces(-1, 0, true); }
+          else if (e.key === "ArrowRight") { e.preventDefault(); moveSelectedPieces(1, 0, true); }
+          else if (e.key === "ArrowUp")    { e.preventDefault(); moveSelectedPieces(0, -1, true); }
+          else if (e.key === "ArrowDown")  { e.preventDefault(); moveSelectedPieces(0, 1, true); }
+          else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); deleteSelectedPieces(); }
+        }
       });
     }
 
@@ -5847,7 +6366,7 @@
           rays: 11, fov: 135, range: 300, curvePreview: 3,
           speed: true, steering: true, slip: true, trackPos: true,
           hiddenKey: "16,10", hiddenLayers: [16, 10], hiddenLabel: "2 layers (16 → 10)",
-          weights: 0, recPop: 80, isCustom: false, isFallbackDefault: true
+          weights: 0, minPopComfort: 60, isCustom: false, isFallbackDefault: true
         };
         danteBrain.weights = calcWeightsForBrain(danteBrain);
         danteReasons.push("ยังไม่มีสนามในคลัง — แสดงสเปก Dante อเนกประสงค์เริ่มต้น (วาดและเมมสนามในคลังเพื่อให้ระบบคำนวณสเปก Dante ที่พอดีกับคลังสนามของคุณที่สุด)");
@@ -5906,6 +6425,7 @@
 
         // Hidden layer capacity scaled to portfolio diversity & max complexity
         const diversityScore = maxComp + (archetypes.size * 1.5) + (Math.max(0, surfaces.size - 1) * 1.6) + Math.min(4, validItems.length * 0.6);
+        const curLevelPop = getUserLevelPop();
         let hiddenKey = "8", hiddenLabel = "1 layer (8)";
         if (diversityScore <= 5.5) {
           hiddenKey = "6"; hiddenLabel = "1 layer (6)";
@@ -5915,24 +6435,26 @@
           hiddenKey = "12"; hiddenLabel = "1 layer (12)";
         } else if (diversityScore <= 16.5) {
           hiddenKey = "12,8"; hiddenLabel = "2 layers (12 → 8)";
-        } else {
+        } else if (diversityScore <= 21.0 || curLevelPop < 65) {
           hiddenKey = "16,10"; hiddenLabel = "2 layers (16 → 10)";
+        } else {
+          hiddenKey = "20,12"; hiddenLabel = "2 layers (20 → 12)";
         }
 
         danteBrain = {
           rays, fov, range, curvePreview,
           speed: anySpeed, steering: anySteer, slip: anySlip, trackPos,
           hiddenKey, hiddenLayers: keyToHiddenLayers(hiddenKey), hiddenLabel,
-          weights: 0, recPop: 60, isCustom: false, isFallbackDefault: false,
+          weights: 0, isCustom: false, isFallbackDefault: false,
           diversityScore: Number(diversityScore.toFixed(1)),
           archetypeCount: archetypes.size,
           surfaceCount: surfaces.size
         };
         danteBrain.weights = calcWeightsForBrain(danteBrain);
-        danteBrain.recPop = danteBrain.weights <= 120 ? 50 : (danteBrain.weights <= 280 ? 60 : 80);
+        danteBrain.minPopComfort = minComfortablePopForWeights(danteBrain.weights, "Dante");
 
         const sampleList = arr => arr.slice(0, 2).map(s => `"${s}"`).join(", ") + (arr.length > 2 ? ` +${arr.length - 2}` : "");
-        danteReasons.push(`สแกนครบ ${validItems.length} สนาม (${archetypes.size} สไตล์, ${surfaces.size} พื้นผิว, ความซับซ้อนสูงสุด ${maxComp}) → แนะนำ ${hiddenLabel} (≈ ${danteBrain.weights}w) + ฝูง Pop ${danteBrain.recPop}`);
+        danteReasons.push(`สแกนครบ ${validItems.length} สนาม (${archetypes.size} สไตล์, ${surfaces.size} พื้นผิว, ความซับซ้อนสูงสุด ${maxComp}) → แนะนำ ${hiddenLabel} (≈ ${danteBrain.weights}w • ใช้ Max Pop ตามเลเวลปัจจุบัน ${curLevelPop} คัน/Gen)`);
         danteReasons.push(`ระยะมอง ${rays} Rays / FOV ${fov}° / Range ${fmtRangeStuds(range)} / Curve ${curvePreview}${curveTriggers.length ? ` (รองรับจุดเบรกไกลสุดของ ${sampleList(curveTriggers)})` : ""}`);
         if (anySpeed) danteReasons.push(`Speed = ON (จำเป็นสำหรับ ${sampleList(speedTriggers)})`);
         else danteReasons.push(`Speed = OFF (ทุกสนามในคลังกดคันเร่งมิดได้หมด ปิดไว้ช่วยให้ Dante เทรนไวขึ้น)`);
@@ -6062,7 +6584,7 @@
         `[Dante Master Brain — คำนวณจาก ${p.entries.length} สนาม • Console ${APP_VERSION}]`,
         `Distance Rays: ${b.rays} | FOV: ${b.fov}° | Range: ${fmtRangeStuds(b.range)} | Curve Preview: ${b.curvePreview}`,
         `Extra Senses: ${senses}`,
-        `Hidden Layers: ${b.hiddenLabel} (≈ ${b.weights} weights) | แนะนำ Pop: ${b.recPop} คัน/Gen`
+        `Hidden Layers: ${b.hiddenLabel} (≈ ${b.weights} weights) | Max Pop ปัจจุบัน: ${getUserLevelPop()} คัน/Gen`
       ].join("\n");
       copyText(txt, "คัดลอกสเปกสมอง Dante แล้ว");
     }
@@ -6072,7 +6594,7 @@
       const b = p.danteBrain;
 
       const wBadge = document.getElementById("hubDanteWeightBadge");
-      if (wBadge) wBadge.textContent = `${b.hiddenLabel} ≈ ${b.weights}w • Pop ${b.recPop}`;
+      if (wBadge) wBadge.textContent = `${b.hiddenLabel} ≈ ${b.weights}w`;
 
       const brainTbl = document.getElementById("hubDanteBrainTable");
       if (brainTbl) {
@@ -6085,7 +6607,7 @@
           <div class="brain-kv" title="The car feels its current steering angle. (1 input)"><div class="brain-kv-label"><span>Steering Sense</span><span class="brain-kv-sub">รู้มุมพวงมาลัยปัจจุบัน (1 in)</span></div><strong class="${b.steering ? "on" : "off"}">${b.steering ? "ON" : "OFF"}</strong></div>
           <div class="brain-kv" title="The car feels how far it is sliding sideways. Helps it learn to drift. (1 input)"><div class="brain-kv-label"><span>Slip Sense</span><span class="brain-kv-sub">รู้ระยะสไลด์ข้าง/ช่วยดริฟต์ (1 in)</span></div><strong class="${b.slip ? "on" : "off"}">${b.slip ? "ON" : "OFF"}</strong></div>
           <div class="brain-kv" title="Distance to the center line and angle to the road. (2 inputs)"><div class="brain-kv-label"><span>Track Position</span><span class="brain-kv-sub">ระยะห่างเส้นกลาง + มุมเทียบถนน (2 in)</span></div><strong class="${b.trackPos ? "on" : "off"}">${b.trackPos ? "ON" : "OFF"}</strong></div>
-          <div class="brain-kv" style="grid-column:1 / -1;"><span>Hidden Layers &amp; ฝูงที่แนะนำ</span><strong class="hi">${b.hiddenLabel} (≈ ${b.weights}w) • Pop ${b.recPop}</strong></div>
+          <div class="brain-kv" style="grid-column:1 / -1;"><div class="brain-kv-label"><span>Hidden Layers (1–24 neurons/ชั้น)</span><span class="brain-kv-sub">ใช้ Max Pop ตามเลเวลปัจจุบัน (${getUserLevelPop()} คัน/Gen)</span></div><strong class="hi">${b.hiddenLabel} (≈ ${b.weights}w)</strong></div>
         `;
       }
 
@@ -6546,6 +7068,8 @@
     }
 
     function onSetupInputChanged() {
+      const pRaw = parseInt(document.getElementById("popInput").value, 10) || 0;
+      if (pRaw > 0) saveUserLevelPop(pRaw);
       // If pre-start, recompute first target Gen cleanly based on new Weights
       if (!trainingStarted) {
         updateConsole();
@@ -6741,7 +7265,7 @@
           rays: db.rays, fov: db.fov, range: db.range, curvePreview: db.curvePreview,
           speed: !!db.speed, steering: !!db.steering, slip: !!db.slip, trackPos: !!db.trackPos,
           hiddenKey: db.hiddenKey, hiddenLayers: [...db.hiddenLayers], weights: db.weights,
-          recPop: db.recPop, hiddenLabel: db.hiddenLabel, isCustom: false
+          hiddenLabel: db.hiddenLabel, isCustom: false
         };
       }
       const a = lastGridAnalysis || analyzeGridTrack();
@@ -6791,7 +7315,14 @@
       setV("abFov", ab.fov);
       setV("abRange", ab.range);
       setV("abCurve", ab.curvePreview);
-      setV("abHidden", ab.hiddenKey);
+      const parsedH = parseHiddenKey(ab.hiddenKey);
+      setV("abLayerMode", parsedH.mode);
+      setV("abL1", parsedH.l1);
+      setV("abL2", parsedH.l2);
+      const l1W = document.getElementById("abL1Wrap");
+      const l2W = document.getElementById("abL2Wrap");
+      if (l1W) l1W.style.display = parsedH.mode >= 1 ? "block" : "none";
+      if (l2W) l2W.style.display = parsedH.mode >= 2 ? "block" : "none";
 
       const tBtn = (id, on) => { const el = document.getElementById(id); if (el) el.classList.toggle("on", !!on); };
       tBtn("abSpeedBtn", ab.speed);
@@ -6844,17 +7375,32 @@
     function readActualBrainFromDom() {
       const track = getActiveTrackFromGrid();
       const base = getEffectiveActualBrain(track, currentModel);
+      const modeVal = parseInt(document.getElementById("abLayerMode").value, 10) || 0;
+      const l1Val = Math.min(24, Math.max(1, parseInt(document.getElementById("abL1").value, 10) || 6));
+      const l2Val = Math.min(24, Math.max(1, parseInt(document.getElementById("abL2").value, 10) || 8));
       return {
         rays: parseInt(document.getElementById("abRays").value, 10) || base.rays,
         fov: parseInt(document.getElementById("abFov").value, 10) || base.fov,
         range: parseInt(document.getElementById("abRange").value, 10) || base.range,
         curvePreview: parseInt(document.getElementById("abCurve").value, 10) || 0,
-        hiddenKey: document.getElementById("abHidden").value || "direct",
+        hiddenKey: buildHiddenKey(modeVal, l1Val, l2Val),
         speed: base.speed,
         steering: base.steering,
         slip: base.slip,
         trackPos: base.trackPos
       };
+    }
+
+    function onActualBrainLayerModeChange() {
+      const modeVal = parseInt(document.getElementById("abLayerMode").value, 10) || 0;
+      const l1El = document.getElementById("abL1");
+      const l2El = document.getElementById("abL2");
+      if (modeVal === 1 && l1El && !(parseInt(l1El.value, 10) >= 1)) l1El.value = "6";
+      if (modeVal === 2) {
+        if (l1El && !(parseInt(l1El.value, 10) >= 1)) l1El.value = "12";
+        if (l2El && !(parseInt(l2El.value, 10) >= 1)) l2El.value = "8";
+      }
+      onActualBrainEdit();
     }
 
     function onActualBrainEdit() {
@@ -6877,7 +7423,7 @@
       document.getElementById("weightsInput").value = ab.weights;
       updateConsole();
       saveDraftState();
-      showToast(`ใส่ค่า Weights = ${ab.weights}w จากสมองที่ใช้จริงแล้ว`);
+      showToast(`ใส่ค่า Weights = ${ab.weights}w จากสมองที่ใช้จริงแล้ว (คง Max Pop ตามเลเวลเดิม)`);
     }
 
     function hiddenKeyToLabel(key) {
@@ -7051,7 +7597,7 @@
           if (mdl === "Dante") {
             const p = analyzeTrackPortfolio();
             brainObj = p.danteBrain;
-            popVal = p.danteBrain.recPop || 60;
+            popVal = getUserLevelPop();
           } else if (a.valid) {
             const b = a.brain;
             brainObj = {
@@ -7297,15 +7843,18 @@
         }
       } else if (is1Layer && ceilingStuck) {
         const curH = actualBrain.hiddenLayers[0] || 4;
+        const nextHint = curH >= 20
+          ? `อัปเกรดเป็น 2 Layers (เช่น 16 → 10 โหนด)`
+          : `ขยายเป็น ${Math.min(24, curH + 2)}–${Math.min(24, curH + 4)} โหนด (ปรับได้ถึง 24)`;
         if (stillSlowerThanGold) {
           auditIssues.push({
             sev: "crit",
-            text: `สมอง 1 Layer (${curH} โหนด, ${effectiveW}w) ยังไม่ผ่าน Gold หลัง Shock ${shockCyclesSincePB} รอบ / ${stuckDesc} → หยุดเขย่าแล้วขยายเป็น ${Math.min(12, curH + 2)}–${Math.min(12, curH + 4)} โหนด หรือเช็กเซ็นเซอร์ที่ขาด`
+            text: `สมอง 1 Layer (${curH} โหนด, ${effectiveW}w) ยังไม่ผ่าน Gold หลัง Shock ${shockCyclesSincePB} รอบ / ${stuckDesc} → หยุดเขย่าแล้ว${nextHint} หรือเช็กเซ็นเซอร์ที่ขาด`
           });
         } else if (stillNotAtTarget) {
           auditIssues.push({
             sev: "warn",
-            text: `ผ่าน Gold แล้ว แต่สมอง 1 Layer (${curH} โหนด, ${effectiveW}w) อิ่มตัวหลัง Shock ${shockCyclesSincePB} รอบ / ${stuckDesc} → ปิดจ๊อบเวลานี้ หรือขยายเป็น ${Math.min(12, curH + 2)} โหนด${!actualBrain.steering ? " / เปิด Steering Sense" : ""} เพื่อรีด WR ต่อ`
+            text: `ผ่าน Gold แล้ว แต่สมอง 1 Layer (${curH} โหนด, ${effectiveW}w) อิ่มตัวหลัง Shock ${shockCyclesSincePB} รอบ / ${stuckDesc} → ปิดจ๊อบเวลานี้ หรือ${curH >= 20 ? "อัปเกรดเป็น 2 Layers" : `ขยายเป็น ${Math.min(24, curH + 2)} โหนด`}${!actualBrain.steering ? " / เปิด Steering Sense" : ""} เพื่อรีด WR ต่อ`
           });
         } else {
           auditIssues.push({
@@ -7318,23 +7867,24 @@
           sev: "warn",
           text: model === "Dante"
             ? `Dante (${effectiveW}w) อิ่มตัวหลัง Shock ${shockCyclesSincePB} รอบ / ${stuckDesc} → หยุดเขย่า (คงเวลาปัจจุบันหรือสลับไปฝึก/ทวนสนามอื่นใน Dante Hub)`
-            : `สมองขนาดใหญ่ (${effectiveW}w) อิ่มตัวหลัง Shock ${shockCyclesSincePB} รอบ / ${stuckDesc} → หยุดเขย่า (ปิดจ๊อบสนามนี้ หรือเพิ่ม Pop เป็น ${Math.max(60, effectivePop + 20)})`
+            : `สมอง 2 Layers (${effectiveW}w) อิ่มตัวหลัง Shock ${shockCyclesSincePB} รอบ / ${stuckDesc} → หยุดเขย่าแล้วปิดจ๊อบสนามนี้ หรือลองลดโหนดลงให้สมองคอนเวิร์จคมขึ้นกับฝูงปัจจุบัน (${effectivePop} คัน/Gen)`
         });
       }
 
-      // 4b. Over-parameterized / Slow early convergence
+      // 4b. Over-parameterized / Brain vs Current Level Max Pop mismatch
       if (model === "Virgil" && track.hasGrid && effectiveW > Math.max(40, track.defaultW * 1.9)) {
         if (gen >= 15 && priorLogs.length >= 2 && dropPer10Gen < 0.12 && gapGoldPct !== null && gapGoldPct > 0.05) {
           auditIssues.push({
             sev: "warn",
-            text: `สมองใหญ่เกินความซับซ้อนสนาม (${effectiveW}w เทียบที่แนะนำ ~${track.defaultW}w) ทำให้พัฒนาการอืด (${dropPer10Gen.toFixed(2)}s/10 Gen) → ลองลดโหนด/ปิดเซ็นเซอร์ส่วนเกิน หรือเพิ่ม Pop เป็น ${Math.max(60, effectivePop + 20)}`
+            text: `สมองใหญ่เกินความซับซ้อนสนาม (${effectiveW}w เทียบที่แนะนำ ~${track.defaultW}w) ทำให้พัฒนาการอืด (${dropPer10Gen.toFixed(2)}s/10 Gen) กับฝูงปัจจุบัน (${effectivePop} คัน) → ลองลดนิวรอน/ปิดเซ็นเซอร์ส่วนเกิน`
           });
         }
       }
-      if (effectiveW >= 80 && effectivePop > 0 && effectivePop < 40) {
+      const minPopComfort = minComfortablePopForWeights(effectiveW, model);
+      if (effectivePop > 0 && effectivePop < minPopComfort - 8) {
         auditIssues.push({
           sev: "info",
-          text: `สมองขนาด ${effectiveW}w ใช้ฝูงแค่ ${effectivePop} คัน/Gen ค่อนข้างน้อย → เพิ่ม Cars/Gen เป็น 50–60 คันจะช่วยให้หาไลน์เร็วขึ้นมาก`
+          text: `สมองขนาด ${effectiveW}w ค่อนข้างใหญ่สำหรับฝูงตามเลเวลปัจจุบัน (${effectivePop} คัน/Gen • จะลื่นขึ้นเมื่อเลเวลอัปถึง ~${minPopComfort} คัน) → ระหว่างนี้แนะนำลดนิวรอนลงเล็กน้อยหรือรัน Gen มากขึ้น`
         });
       }
 
@@ -7482,7 +8032,7 @@
           vSpec: {
             rays: `${raysStr} • FOV ${b.fov}° • Range ${fmtRangeStuds(b.range)}`,
             senses: b.sensesText,
-            layers: `${b.hiddenLabel} • ~${b.estWeights} weights`,
+            layers: `${b.hiddenLabel} • ~${b.estWeights}w (1–24 neurons/ชั้น • ใช้ Max Pop ตามเลเวล)`,
             focus: a.reasons[0] || (a.hazards[0] ? a.hazards[0].text : "วิเคราะห์จากกริด 16×16")
           }
         };
@@ -7526,7 +8076,7 @@
     }
 
     function getBrainTier(effectiveW, model) {
-      if (model === "Dante" || effectiveW > 150) return { id: "dante", label: "2-Layer / Large (>150w)", minRate: 1, maxRate: 15 };
+      if (effectiveW > 150) return { id: "dante", label: "Deep / Large (>150w)", minRate: 1, maxRate: 15 };
       if (effectiveW <= 24) return { id: "direct", label: "Direct (<=24w)", minRate: 8, maxRate: 35 };
       if (effectiveW <= 70) return { id: "mid1", label: "1-Layer กลาง (25–70w)", minRate: 3, maxRate: 25 };
       return { id: "large1", label: "1-Layer ใหญ่ (71–150w)", minRate: 2, maxRate: 20 };
@@ -7647,7 +8197,7 @@
 
     function resetInputs() {
       document.getElementById("weightsInput").value = 0;
-      document.getElementById("popInput").value = 0;
+      document.getElementById("popInput").value = getUserLevelPop();
       document.getElementById("genInput").value = 0;
       document.getElementById("timeInput").value = "";
       document.getElementById("stagInput").value = 0;
@@ -7705,54 +8255,60 @@
           : `ยังไม่ได้วาดสนามบนกริด 16×16 — กลับไปแท็บ "16×16 Grid วาดสนาม" เพื่อวิเคราะห์สนาม หรือกรอกตัวเลขในช่องซ้ายเพื่อคำนวณค่าจูนได้เลย`;
       } else if (phaseKey === "shock") {
         const isShockLv2 = !!(ctx.feedback && ctx.feedback.shockLevel >= 2);
+        const inWrZone = (gapGoldPct !== null && gapGoldPct <= 0.005);
         phase = isShockLv2 ? "Mini Shock Lv.2 — เขย่าแรงขึ้น" : "Mini Shock — เขย่าทะลุหลุม";
         badgeClass = "badge red";
         alertClass = "alert-box danger";
-        kScale = (currentModel === "Dante" ? 0.65 : 0.75) + (isShockLv2 ? 0.10 : 0);
-        rawStrength = (currentModel === "Dante" ? 0.13 : 0.10) + (isShockLv2 ? 0.03 : (stag >= 30 ? 0.02 : 0));
+        kScale = (currentModel === "Dante" ? 0.65 : 0.78) + (isShockLv2 ? 0.10 : 0);
+        rawStrength = ((currentModel === "Dante" ? 0.13 : 0.11) + (isShockLv2 ? 0.03 : (stag >= 30 ? 0.02 : 0))) * (0.95 + 0.05 * popFactor);
         rawCrossover = (tier.id === "direct" ? 10 : 15) + (isShockLv2 ? 5 : 0);
         elites = 1;
-        progressReward = (mods && mods.isPureStraight) ? 0.0 : 0.5;
-        finishReward = 2.0;
+        // In WR-Zone (already faster than Gold), keep Progress = 0 so 100% of shock energy hunts for faster WR lines!
+        progressReward = (inWrZone || (mods && mods.isPureStraight)) ? 0.0 : 0.5;
+        finishReward = inWrZone ? 2.0 : 2.5;
         speedReward = (mods && mods.hasLoop) ? 0.5 : 0.0;
         survivalReward = 0.0;
         wallPenalty = mods ? mods.wallP3 : (isSlipTrack ? 1.0 : 0.5);
-        smoothPenalty = mods ? mods.smoothP2 : 0.0;
+        smoothPenalty = inWrZone ? (mods ? mods.smoothP3 : 0.0) : (mods ? mods.smoothP2 : 0.0);
         centerPenalty = 0.0;
         roadPenalty = mods ? mods.roadP3 : 0.0;
         note = isShockLv2
-          ? `โหมดเขย่าหลุม Lv.2 (เขย่ารอบแรกยังไม่หลุด จึงเพิ่มแรง Rate/Strength/Crossover อัตโนมัติ แต่ยังล็อก Elites = 1) — ปล่อยรัน 10–15 Gen ถ้ารอบนี้ยังไม่หลุดให้เช็กคำแนะนำอัปเกรดสมองในกรอบ Brain Audit`
-          : `โหมดเขย่าหลุมรอบที่ 1 (ล็อก Elites = 1 กันแชมป์เดิมหาย) — ตั้งค่าตามตารางด้านล่างแล้วปล่อยรันแค่ 10–15 Gen เพื่อโยนลูกหลานอีก ${Math.max(1, effectivePop - 1)} คันออกไปหาไลน์ใหม่`;
+          ? `โหมดเขย่าหลุม Lv.2${inWrZone ? " (WR-Zone: ล็อก Progress=0 โฟกัสเวลาล้วน)" : ""} — เพิ่มแรง Rate/Strength/Crossover แต่ล็อก Elites = 1 ปล่อยรัน 10–15 Gen ถ้ารอบนี้ยังไม่หลุดให้ดูคำแนะนำอัปเกรดสมองใน Brain Audit`
+          : `โหมดเขย่าหลุมรอบที่ 1${inWrZone ? " (WR-Zone: ล็อก Progress=0 ล่าไลน์เร็วกว่าเดิม)" : ""} — ล็อก Elites = 1 กันแชมป์เดิมหาย ปล่อยรัน 10–15 Gen เพื่อโยนลูกหลานอีก ${Math.max(1, effectivePop - 1)} คันออกไปหาไลน์ใหม่`;
       } else if (phaseKey === "p3") {
-        phase = "Phase 3 — WR Polish (รีดเสี้ยววิ)";
+        const effTargetGap = gapTargetPct !== null ? gapTargetPct : 0.012;
+        const isUltraFine = (gapTargetPct !== null && gapTargetPct <= 0.008 && stag < 15);
+        phase = isUltraFine ? "Phase 3b — WR Micro-Polish (0.02)" : "Phase 3 — WR Polish (รีดเสี้ยววิ)";
         badgeClass = "badge green";
         alertClass = "alert-box green";
-        kScale = currentModel === "Dante" ? 0.25 : (tier.id === "direct" ? 0.34 : 0.30);
-        const effTargetGap = gapTargetPct !== null ? gapTargetPct : 0.01;
-        rawStrength = effTargetGap <= 0.012 ? 0.03 : 0.03 + Math.min(0.03, effTargetGap * 1.2);
-        if (currentModel === "Dante") { rawCrossover = 5; elites = 2; }
-        else if (tier.id === "direct") { rawCrossover = 0; elites = 1; }
-        else { rawCrossover = effTargetGap <= 0.015 ? 0 : 5; elites = 1; }
+        const baseK3 = currentModel === "Dante" ? 0.25 : (tier.id === "direct" ? 0.34 : 0.28);
+        kScale = baseK3 * (isUltraFine ? 0.85 : 1.0);
+        rawStrength = isUltraFine ? 0.02 : (effTargetGap <= 0.015 ? 0.03 : 0.03 + Math.min(0.03, effTargetGap * 1.1));
+        if (currentModel === "Dante") { rawCrossover = isUltraFine ? 0 : 5; elites = 2; }
+        else { rawCrossover = 0; elites = 1; }
         progressReward = 0.0;
-        finishReward = 2.0;
+        finishReward = mods ? mods.finishP3 : 2.0;
         speedReward = 0.0;
         survivalReward = 0.0;
         wallPenalty = mods ? mods.wallP3 : (isSlipTrack ? 1.0 : 0.5);
         smoothPenalty = mods ? mods.smoothP3 : 0.0;
         centerPenalty = 0.0;
         roadPenalty = mods ? mods.roadP3 : 0.0;
-        note = `Phase 3 (รีดเสี้ยววิ WR): ปิด Progress / Speed / Survival = 0 และกด Strength ต่ำสุด (${snap(rawStrength, 0.01, 0.03, 0.30).toFixed(2)}) เพื่อค่อยๆ ขัดน้ำหนักทีละ ~1–2 เส้นจากแชมป์เดิม`;
+        const dispSt = snap(rawStrength, 0.01, 0.02, 0.30).toFixed(2);
+        note = isUltraFine
+          ? `Phase 3b (รีด WR ระดับเสี้ยววิสุดท้าย!): ใกล้เป้า ≤0.8% → กด Strength เหลือ ${dispSt} + Crossover 0% + ปิด Progress/Speed/Road เพื่อขัดน้ำหนักทีละ ~1–2 เส้นแบบไม่พังไลน์`
+          : `Phase 3 (รีดเสี้ยววิ WR): ปิด Progress / Speed / Survival${roadPenalty === 0 ? " / Stay on road" : ""} = 0 และกด Strength ${dispSt} + Crossover ${rawCrossover}% เพื่อรีดเวลาต่อรอบล้วนๆ`;
       } else if (phaseKey === "p2") {
         phase = "Phase 2 — Apex Tune (บีบไลน์)";
         badgeClass = "badge amber";
         alertClass = "alert-box";
         kScale = currentModel === "Dante" ? 0.50 : 0.60;
         const posGap = gapGoldPct !== null ? Math.max(0, gapGoldPct) : 0.035;
-        rawStrength = 0.06 + Math.min(0.05, posGap * 0.8);
-        rawCrossover = (mods && mods.isPureStraight) ? 0 : (currentModel === "Dante" ? 10 : 5);
+        rawStrength = (0.06 + Math.min(0.05, posGap * 0.8)) * (0.95 + 0.05 * popFactor);
+        rawCrossover = (mods && mods.isPureStraight) || tier.id === "direct" ? 0 : (currentModel === "Dante" ? 10 : 5);
         elites = 1;
         progressReward = mods ? mods.progressP2 : 0.5;
-        finishReward = 2.0;
+        finishReward = mods ? mods.finishP2 : 2.5;
         speedReward = mods
           ? (gapGoldPct !== null && gapGoldPct <= 0.035 && !mods.hasLoop ? 0.0 : mods.speedP2)
           : ((gapGoldPct !== null && gapGoldPct <= 0.035) ? 0.0 : 0.5);
@@ -7765,7 +8321,7 @@
           ? `Phase 2 (ทางตรงล้วน): ปิด Progress / Speed / Stay centered = 0 แล้วคง Smooth steering = ${fmtHalf(smoothPenalty)} เพื่อให้รถพุ่งตรงนิ่งสุด`
           : (mods && mods.isHeavyBraking)
             ? `Phase 2 (บีบจุดเบรก): ปิด Speed = 0 แล้วเพื่อไม่ให้รถเร่งพุ่งชนกำแพงก่อนเข้าหักศอก เน้นคุมจังหวะเบรกและตัด Apex`
-            : `Phase 2 (บีบไลน์ Apex): ลดแรงสุ่มลงเพื่อให้รถกล้าเลียเคิร์บในมากขึ้น เช็กใน BRAIN-LIVE ถ้าแถบ GAS เต็มหลอดแล้วปิด Speed = 0 ได้เลย`;
+            : `Phase 2 (บีบไลน์ Apex): ลดแรงสุ่มลงและคง Finish ${fmtHalf(finishReward)} เพื่อให้รถกล้าเลียเคิร์บในมากขึ้น เช็กใน BRAIN-LIVE ถ้าแถบ GAS เต็มหลอดแล้วปิด Speed = 0 ได้เลย`;
       } else {
         phase = "Phase 1 — Explore (เปิดหัว)";
         badgeClass = "badge";
@@ -7775,7 +8331,7 @@
         rawCrossover = (mods && mods.isPureStraight) ? 5 : (currentModel === "Dante" ? 15 : 10);
         elites = 1;
         progressReward = mods ? mods.progressP1 : 1.0;
-        finishReward = (mods && (mods.isHeavyBraking || mods.hasIce || mods.hasPlatform)) ? 3.0 : 2.0;
+        finishReward = mods ? mods.finishP1 : 3.0;
         speedReward = mods ? mods.speedP1 : 1.5;
         survivalReward = 0.0;
         wallPenalty = mods ? mods.wallP1 : (isSlipTrack ? 1.5 : 1.0);
@@ -7785,8 +8341,8 @@
         note = (mods && mods.isPureStraight)
           ? `Phase 1 (ทางตรงล้วน): ดัน Speed = ${fmtHalf(speedReward)} + Smooth steering = ${fmtHalf(smoothPenalty)} + Stay centered = ${fmtHalf(centerPenalty)} เพื่อดัดให้พุ่งตรงเต็มหลอดไวที่สุด (ถึง Gen ${mods.p1EndGen} สลับ Phase 2 ได้เลย)`
           : (mods && mods.isHeavyBraking)
-            ? `Phase 1 (สนามเบรกหนัก): ดัน Progress = ${fmtHalf(progressReward)} และ Wall = ${fmtHalf(wallPenalty)} พร้อมลด Speed เหลือ ${fmtHalf(speedReward)} เพื่อให้ฝูงหัดเบรกผ่านโค้งแรกให้รอดก่อน`
-            : `Phase 1 (เปิดหัว): ใช้ Mutation กว้างเพื่อให้ฝูงเรียนรู้วิธีเข้าเส้นชัยและเหยียบ GAS เต็มหลอดให้ไวที่สุด (ปิด Survival = 0 กันรถวิ่งช้าถ่วงเวลา)`;
+            ? `Phase 1 (สนามเบรกหนัก): ดัน Finish = ${fmtHalf(finishReward)} + Progress = ${fmtHalf(progressReward)} + Wall = ${fmtHalf(wallPenalty)} เพื่อให้คันที่วิ่งจบชนะ DNF ขาดลอยแม้มีเฉี่ยวชนช่วงแรก`
+            : `Phase 1 (เปิดหัว): ใช้ Finish ${fmtHalf(finishReward)} + Mutation กว้าง${roadPenalty > 0 ? " + Stay on road " + fmtHalf(roadPenalty) : ""} เพื่อดัดให้ฝูงเข้าเส้นชัยและเหยียบ GAS เต็มหลอดไวที่สุด`;
       }
 
       if (currentModel === "Dante" && isSlipTrack && smoothPenalty === 0) smoothPenalty = 0.5;
@@ -7820,7 +8376,7 @@
 
       const elitesSnapped = snap(elites, 1, 1, Math.max(1, Math.floor(effectivePop / 5)));
       const rate = snap(rawRate, 1, tier.minRate, tier.maxRate);
-      const strength = snap(rawStrength, 0.01, 0.03, 0.30);
+      const strength = snap(rawStrength, 0.01, 0.02, 0.30);
       const crossover = snap(rawCrossover, 5, 0, 30);
 
       // Baseline snapped values (before live on-site observation overrides)
@@ -7890,13 +8446,14 @@
           adj.center = 0.0;
           adj.progress = lv2 ? 0.0 : Math.max(0.0, adj.progress - 0.5);
           if (!isUnsafe) adj.wall = Math.min(adj.wall, hasIce ? 1.0 : 0.5);
+          if ((phaseKey === "p1" || phaseKey === "p2") && !hasPlat) adj.road = Math.max(0.5, adj.road);
           adj.rate = adj.rate + (lv2 ? 4 : 2);
           adj.strength = adj.strength + (lv2 ? 0.04 : 0.02);
           if (lv2) adj.crossover = Math.min(20, adj.crossover + 5);
           adj.elites = 1;
           fieldNotes.push({
             type: lv2 ? "lv2" : "normal",
-            text: `🎯 ไลน์โค้งยังไม่สวย/บานนอก${lv2 ? " (ซ้ำรอบ 2 → เขย่าหาไลน์ใหม่แรงขึ้น)" : ""} → ปิด Stay centered = 0, ลด Progress/Wall และเพิ่ม Rate +${lv2 ? 4 : 2}% / Strength +${lv2 ? "0.04" : "0.02"}`
+            text: `🎯 ไลน์โค้งยังไม่สวย/บานนอก${lv2 ? " (ซ้ำรอบ 2 → เขย่าหาไลน์ใหม่แรงขึ้น)" : ""} → ปิด Stay centered = 0, ลด Progress/Wall${(phaseKey === "p1" || phaseKey === "p2") && !hasPlat ? ", เปิด Stay on road 0.5 ดึงกลับจากไหล่ทาง" : ""} และเพิ่ม Rate +${lv2 ? 4 : 2}% / Strength +${lv2 ? "0.04" : "0.02"}`
           });
         }
 
@@ -7998,12 +8555,13 @@
           adj.progress = 0.0;
           adj.speed = 0.0;
           adj.center = 0.0;
-          adj.strength = 0.03;
+          if (!hasPlat) adj.road = 0.0;
+          adj.strength = 0.02;
           adj.rate = adj.rate - 2;
-          adj.crossover = currentModel === "Dante" ? 5 : 0;
+          adj.crossover = 0;
           fieldNotes.push({
             type: "normal",
-            text: "✨ วิ่งสวยแล้ว เหลือรีดเสี้ยววิ → ปิด Progress/Speed/Centered = 0, กด Strength เหลือ 0.03 และลด Rate/Crossover เพื่อขัดละเอียดสุด"
+            text: "✨ วิ่งสวยแล้ว เหลือรีดเสี้ยววิ → ปิด Progress/Speed/Centered/Road = 0, กด Strength เหลือ 0.02 และ Crossover 0% เพื่อขัดละเอียดระดับ WR"
           });
         }
 
@@ -8019,7 +8577,7 @@
         adj.road      = snap(adj.road, 0.5, 0, 10);
         adj.elites    = snap(adj.elites, 1, 1, Math.max(1, Math.floor(effectivePop / 5)));
         adj.rate      = snap(adj.rate, 1, tier.minRate, Math.min(40, tier.maxRate + 5));
-        adj.strength  = snap(adj.strength, 0.01, 0.03, 0.30);
+        adj.strength  = snap(adj.strength, 0.01, 0.02, 0.30);
         adj.crossover = snap(adj.crossover, 5, 0, 30);
       }
 
@@ -8128,9 +8686,10 @@
       const actualBrain = getEffectiveActualBrain(track, currentModel);
       const defaultW = actualBrain.weights || (currentModel === "Dante" ? 512 : track.defaultW);
       const effectiveW = wRaw > 0 ? wRaw : defaultW;
-      const effectivePop = popRaw > 0 ? popRaw : 40;
+      const effectivePop = popRaw > 0 ? popRaw : getUserLevelPop();
       const sqrtW = Math.sqrt(effectiveW);
-      const popFactor = Math.max(0.85, Math.min(1.25, Math.sqrt(40 / effectivePop)));
+      // (1 + lambda)-ES scaling: with Elites >= 1, larger Pop supports slightly wider parallel exploration; smaller Pop stays tighter
+      const popFactor = Math.max(0.88, Math.min(1.18, Math.pow(effectivePop / 40, 0.16)));
       const tier = getBrainTier(effectiveW, currentModel);
       const isSlipTrack = track.isSlip;
 
@@ -8342,7 +8901,7 @@
       const setupSum = document.getElementById("setupSummaryText");
       if (setupSum) {
         const tStr = r.fastestCustom > 0 ? fmtTime(r.targetSec) : `~${fmtTime(r.targetSec)}`;
-        setupSum.textContent = `⚙️ ตั้งค่า: ${r.effectiveW}w • Pop ${r.effectivePop} • เป้า ${tStr}`;
+        setupSum.textContent = `⚙️ ตั้งค่า: ${r.effectiveW}w • Max Pop ${r.effectivePop} • เป้า ${tStr}`;
       }
       const stagHintEl = document.getElementById("stagHint");
       const aBtn = document.getElementById("autoStagBtn");
@@ -8372,7 +8931,7 @@
         <div class="spec-list">
           <div><strong>Rays / FOV / Range:</strong> <span>${dRec.rays} เส้น • FOV ${dRec.fov}° • Range ${fmtRangeStuds(dRec.range)}</span></div>
           <div><strong>Extra Senses:</strong> <span>${dSenses.length ? dSenses.join(", ") : "OFF หมด"} • Curve preview = ${dRec.curvePreview}</span></div>
-          <div><strong>Hidden Layers:</strong> <span>${dRec.hiddenLabel || dRec.hiddenKey} ≈ ${dRec.weights}w • แนะนำ Pop ${dRec.recPop || 60} (ห้ามล้างสมองข้ามสนาม)</span></div>
+          <div><strong>Hidden Layers:</strong> <span>${dRec.hiddenLabel || dRec.hiddenKey} ≈ ${dRec.weights}w (ใช้ Max Pop ตามเลเวล • ห้ามล้างสมองข้ามสนาม)</span></div>
         </div>
       `;
       document.getElementById("brainSpecBox").innerHTML =
@@ -9045,7 +9604,7 @@
       });
       const txt = [
         `### Dante Hub Portfolio Report (${p.entries.length} สนาม | Dante Gold ${p.danteGoldCount}/${p.entries.length} | Guard Lv.${p.globalGuardLevel}) • Console ${APP_VERSION}`,
-        `- Dante Master Brain: ${formatBrainLine(b)} | Pop ${b.recPop}`,
+        `- Dante Master Brain: ${formatBrainLine(b)} | Max Pop ${getUserLevelPop()}`,
         ...p.danteReasons.map(x => `  - ${x}`),
         "",
         header,
