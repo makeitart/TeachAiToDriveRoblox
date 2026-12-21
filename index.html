@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v21</title>
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v22</title>
   <style>
     :root {
       --bg: #0F172A;
@@ -2123,7 +2123,7 @@
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v21</h1>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v22</h1>
         <p>กริด 16×16 • โค้ชนัด Gen อัตโนมัติ • Dante Hub วิเคราะห์คลังสนาม + สเปกสมอง Dante อัตโนมัติ &amp; Anti-Forgetting</p>
       </div>
       <div class="header-actions">
@@ -2357,7 +2357,10 @@
         <section class="card">
           <div class="card-header">
             <h2>4. สเปกสมอง Virgil &amp; ค่าตั้งต้นที่คำนวณจากกริด 16×16</h2>
-            <span id="gridWeightBadge" class="badge amber">Est. ~0w</span>
+            <div class="btn-row">
+              <span id="gridWeightBadge" class="badge amber">Est. ~0w</span>
+              <button type="button" class="secondary" style="padding:4px 9px;font-size:0.72rem;" onclick="copyGridBrainReport()">📋 ก๊อปผลวิเคราะห์สมอง</button>
+            </div>
           </div>
 
           <div id="gridBrainTable" class="brain-table"></div>
@@ -2573,7 +2576,10 @@
                 <button type="button" id="tab_shock" class="phase-pill-mini shock" onclick="setPhaseOverride('shock')">Shock</button>
               </div>
             </div>
-            <button type="button" class="secondary" style="padding:5px 11px;font-size:0.74rem;" onclick="copySettings()">📋 คัดลอกค่าตั้ง</button>
+            <div class="btn-row" style="gap:6px;">
+              <button type="button" class="secondary" style="padding:5px 10px;font-size:0.73rem;" onclick="copySettings()">📋 ก๊อปค่าตั้ง+สมอง</button>
+              <button type="button" class="primary" style="padding:5px 10px;font-size:0.73rem;" onclick="copyFullDebugReport()">📦 ก๊อปครบชุด (+Log)</button>
+            </div>
           </div>
 
           <!-- 1-Line Clean Status Bar -->
@@ -2631,7 +2637,11 @@
         <details id="logTableDetails" class="log-drawer">
           <summary>
             <span id="logDrawerSummary">📜 ประวัติ Run Log (0 รอบ)</span>
-            <button type="button" class="danger" style="padding:3px 9px;font-size:0.7rem;" onclick="event.stopPropagation(); clearLogs();">ล้าง Log</button>
+            <div class="btn-row" style="gap:5px;">
+              <button type="button" class="secondary" style="padding:3px 9px;font-size:0.7rem;" onclick="event.stopPropagation(); copyRunLogs();">📋 ก๊อป Log</button>
+              <button type="button" class="success" style="padding:3px 9px;font-size:0.7rem;" onclick="event.stopPropagation(); copyFullDebugReport();">📦 ก๊อปผล+สมอง+Log</button>
+              <button type="button" class="danger" style="padding:3px 9px;font-size:0.7rem;" onclick="event.stopPropagation(); clearLogs();">ล้าง Log</button>
+            </div>
           </summary>
           <div style="overflow-x:auto;margin-top:8px;">
             <table>
@@ -2714,6 +2724,7 @@
             <button type="button" id="hubF_virgil" class="hub-filter-pill" onclick="setHubFilter('virgil')">⚡ เหมาะกับ Virgil</button>
             <button type="button" id="hubF_todo" class="hub-filter-pill" onclick="setHubFilter('todo')">🎯 Dante ยังไม่ผ่าน / ตก</button>
           </div>
+          <button type="button" class="secondary" style="padding:5px 10px;font-size:0.73rem;" onclick="copyHubReport()">📋 ก๊อปสรุปคลังทั้งหมด</button>
         </div>
 
         <div style="overflow-x:auto;">
@@ -4571,7 +4582,7 @@
           if (l.length > 0) logsMap[t.id] = l;
         });
         const bundle = {
-          version: 21,
+          version: 22,
           exportedAt: new Date().toISOString(),
           tracks,
           logs: logsMap
@@ -4580,7 +4591,7 @@
       } else {
         lbl.textContent = "โค้ด JSON เฉพาะสนามปัจจุบัน (รวมชิ้นส่วน 16×16 + เวลาเหรียญ + เป้าเร็วสุด)";
         const data = {
-          version: 21,
+          version: 22,
           name: customTrackName,
           cols: GRID_COLS,
           rows: GRID_ROWS,
@@ -4867,7 +4878,7 @@
       const draftLogs = loadLogsForId("draft");
       if (draftLogs.length > 0) logsMap["draft"] = draftLogs;
       return {
-        version: 21,
+        version: 22,
         exportedAt: new Date().toISOString(),
         tracks,
         logs: logsMap
@@ -6465,7 +6476,7 @@
     ];
 
     function evaluateClosedLoopFeedback(params) {
-      const { track, model, gen, timeSec, stag, stagInfo, effectiveW, effectivePop, gapGoldPct, activeObs, actualBrain } = params;
+      const { track, model, gen, timeSec, stag, stagInfo, effectiveW, effectivePop, gapGoldPct, gapTargetPct, activeObs, actualBrain } = params;
       const allLogs = loadLogsForId(track.id);
       const allModelLogs = allLogs
         .filter(l => (l.model || "Virgil") === model)
@@ -6504,9 +6515,10 @@
       }
       const holdPhase1ForMomentum = (dropPer10Gen >= 0.25 && lastStepDrop >= 0.05) || (lastStepDrop >= 0.12 && lastStepGens <= 5);
 
-      // 2. Smart Shock Counter since latest PB
+      // 2. Smart Shock Counter since latest PB (resets to 0 immediately when current Gen breaks PB!)
+      const justBrokePB = (stagInfo && stagInfo.status === "pb") || (timeSec > 0 && stag === 0);
       const bestGen = (stagInfo && stagInfo.bestGen !== null) ? stagInfo.bestGen : 0;
-      const logsSinceBest = priorLogs.filter(l => l.gen > bestGen);
+      const logsSinceBest = justBrokePB ? [] : priorLogs.filter(l => l.gen > bestGen);
       let shockCyclesSincePB = 0;
       let lastShockGen = -999;
       for (const l of logsSinceBest) {
@@ -6558,19 +6570,27 @@
       const is1Layer = actualBrain.hiddenLayers.length === 1;
       const trackComp = (lastGridAnalysis && lastGridAnalysis.valid) ? lastGridAnalysis.brain.complexity : 0;
 
-      // 4a. Underfitting / Brain Ceiling
-      if (isDirect && !(track.tuneMods && track.tuneMods.isPureStraight)) {
-        if (shockCyclesSincePB >= 2 || (stag >= 35 && gapGoldPct !== null && gapGoldPct > 0.015) || (gen >= 120 && stag >= 20 && gapGoldPct !== null && gapGoldPct > 0.008)) {
+      // 4a. Underfitting / Brain Ceiling (ONLY fires when ACTUALLY stuck: stag >= 20 and NOT right after a PB!)
+      const stillSlowerThanGold = (gapGoldPct !== null && gapGoldPct > 0.005);
+      const stillFarFromTarget = (gapTargetPct !== null && gapTargetPct > 0.015);
+      if (isDirect && !(track.tuneMods && track.tuneMods.isPureStraight) && stag >= 20) {
+        if (stillSlowerThanGold && (shockCyclesSincePB >= 2 || (stag >= 35 && gapGoldPct > 0.015) || (gen >= 120 && gapGoldPct > 0.008))) {
+          const gapSecTxt = timeSec > 0 ? `+${(timeSec - track.gold).toFixed(2)}s` : "";
           auditIssues.push({
             sev: "crit",
-            text: `สมอง Direct (${effectiveW}w) น่าจะชนเพดานสมการเส้นตรงแล้ว (Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen ยังห่าง Gold) → หยุดเขย่าแล้วอัปเกรดเป็น 1 Layer (4 โหนด)`
+            text: `สมอง Direct (${effectiveW}w) น่าจะชนเพดานสมการเส้นตรงแล้ว (Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen ยังช้ากว่า Gold ${gapSecTxt}) → หยุดเขย่าแล้วอัปเกรดเป็น 1 Layer (4 โหนด)`
+          });
+        } else if (!stillSlowerThanGold && shockCyclesSincePB >= 2 && stag >= 25 && stillFarFromTarget) {
+          auditIssues.push({
+            sev: "warn",
+            text: `ผ่าน Gold แล้ว แต่สมอง Direct (${effectiveW}w) ตันหลัง Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen → ถ้าอยากรีด WR เข้าใกล้เป้าต่อ ลองอัปเกรดเป็น 1 Layer (4 โหนด)`
           });
         }
-      } else if (is1Layer && shockCyclesSincePB >= 2 && gapGoldPct !== null && gapGoldPct > 0.03 && trackComp >= 6) {
+      } else if (is1Layer && stag >= 20 && shockCyclesSincePB >= 2 && gapGoldPct !== null && gapGoldPct > 0.03 && trackComp >= 6) {
         const curH = actualBrain.hiddenLayers[0] || 4;
         auditIssues.push({
           sev: "warn",
-          text: `สมอง 1 Layer (${curH} โหนด, ${effectiveW}w) ยังไม่หลุดหลัง Shock ${shockCyclesSincePB} รอบ → ลองขยายเป็น ${Math.min(12, curH + 2)}–${Math.min(12, curH + 4)} โหนด หรือเช็กเซ็นเซอร์ที่อาจขาด`
+          text: `สมอง 1 Layer (${curH} โหนด, ${effectiveW}w) ยังไม่หลุดหลัง Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen → ลองขยายเป็น ${Math.min(12, curH + 2)}–${Math.min(12, curH + 4)} โหนด หรือเช็กเซ็นเซอร์ที่อาจขาด`
         });
       }
 
@@ -7374,7 +7394,7 @@
       const danteGuard = currentModel === "Dante" ? getDanteGuardForTrack(track.id) : null;
       const feedback = evaluateClosedLoopFeedback({
         track, model: currentModel, gen: evalGen, timeSec: evalTimeSec, stag, stagInfo,
-        effectiveW, effectivePop, gapGoldPct,
+        effectiveW, effectivePop, gapGoldPct, gapTargetPct,
         activeObs: effectiveObsTags, actualBrain
       });
 
@@ -8061,16 +8081,17 @@
       const pts = timedLogs.map(l => `${xOf(l.gen).toFixed(1)},${yOf(l.time).toFixed(1)}`).join(" ");
       const dots = timedLogs.map(l => `<circle cx="${xOf(l.gen).toFixed(1)}" cy="${yOf(l.time).toFixed(1)}" r="4.5" fill="#38BDF8"><title>Gen ${l.gen}: ${fmtTime(l.time)}</title></circle>`).join("");
 
+      const halo = `paint-order="stroke" stroke="#0B1220" stroke-width="3.5" stroke-linejoin="round" font-weight="700"`;
       let linesHtml = `
         <line x1="${pad}" y1="${goldY.toFixed(1)}" x2="${W - pad}" y2="${goldY.toFixed(1)}" stroke="#F59E0B" stroke-width="1.5" stroke-dasharray="6,4" />
-        <text x="${W - pad}" y="${Math.max(12, goldY - 4).toFixed(1)}" fill="#F59E0B" font-size="11" text-anchor="end">Gold ${r.track.isUserGold ? "" : "~"}${fmtTime(r.refGold)}</text>
+        <text x="${W - pad}" y="${Math.max(13, goldY - 4).toFixed(1)}" fill="#F59E0B" font-size="11" text-anchor="end" ${halo}>Gold ${r.track.isUserGold ? "" : "~"}${fmtTime(r.refGold)}</text>
       `;
 
       if (showFastLine) {
-        const fastLabelY = Math.abs(fastY - goldY) < 14 ? Math.min(H - 5, fastY + 12) : Math.max(12, fastY - 4);
+        const fastLabelY = Math.abs(fastY - goldY) < 14 ? Math.min(H - 5, fastY + 13) : Math.max(13, fastY - 4);
         linesHtml += `
           <line x1="${pad}" y1="${fastY.toFixed(1)}" x2="${W - pad}" y2="${fastY.toFixed(1)}" stroke="#10B981" stroke-width="1.5" stroke-dasharray="4,3" />
-          <text x="${pad + 4}" y="${fastLabelY.toFixed(1)}" fill="#34D399" font-size="11" text-anchor="start">⚡ เป้า ${r.fastestCustom > 0 ? "" : "~"}${fmtTime(r.targetSec)}</text>
+          <text x="${pad + 4}" y="${fastLabelY.toFixed(1)}" fill="#34D399" font-size="11" text-anchor="start" ${halo}>⚡ เป้า ${r.fastestCustom > 0 ? "" : "~"}${fmtTime(r.targetSec)}</text>
         `;
       }
 
@@ -8101,24 +8122,147 @@
       document.body.removeChild(ta);
     }
 
-    function copySettings() {
-      const r = lastRec || computeRecommendation();
+    function formatBrainLine(b) {
+      if (!b) return "-";
+      const senses = [
+        b.speed ? "Speed" : null,
+        b.steering ? "Steering" : null,
+        b.slip ? "Slip" : null,
+        b.trackPos ? "TrackPos" : null
+      ].filter(Boolean);
+      const hLbl = b.hiddenLabel || (b.hiddenKey === "direct" ? "None (Direct)" : b.hiddenKey);
+      return `${b.rays} Rays | FOV ${b.fov}° | Range ${b.range} | Curve ${b.curvePreview} | Senses: ${senses.length ? senses.join("+") : "OFF"} | Hidden: ${hLbl} (~${b.weights}w)`;
+    }
+
+    function formatRunLogsAsMarkdown(trackId) {
+      const logs = loadLogsForId(trackId);
+      if (!logs || logs.length === 0) return "(ยังไม่มี Run Log)";
+      const header = "| Gen | Model | W | Time | Stag | Obs/Note | Phase / Settings |\n|---:|:---|---:|---:|---:|:---|:---|";
+      const rows = logs.map(l => {
+        const tStr = (l.dnf || !l.time || l.time <= 0) ? "DNF" : fmtTime(l.time);
+        const escList = Array.isArray(l.escalatedTags) ? l.escalatedTags : [];
+        const tagsStr = Array.isArray(l.tags) && l.tags.length > 0
+          ? l.tags.map(id => {
+              const o = OBSERVATIONS.find(x => x.id === id);
+              return `${o ? o.short : id}${escList.includes(id) ? " (Lv.2)" : ""}`;
+            }).join(", ")
+          : "";
+        const noteParts = [tagsStr, l.comment ? `"${l.comment}"` : ""].filter(Boolean).join(" • ") || "-";
+        return `| ${l.gen} | ${l.model || "Virgil"} | ${l.weights} | ${tStr} | ${l.stag} | ${noteParts} | ${l.summary} |`;
+      });
+      return [header, ...rows].join("\n");
+    }
+
+    function buildSettingsAndBrainBlock(r) {
+      const recBrain = getRecommendedBrainObj(r.track, currentModel);
+      const actBrain = r.actualBrain;
+      const fb = r.feedback;
+      const auditTitle = fb.worstSev === "crit" ? "🔴 CRIT" : (fb.worstSev === "warn" ? "🟡 WARN" : "🟢 OK");
+      const auditLines = fb.auditIssues && fb.auditIssues.length > 0
+        ? fb.auditIssues.map(it => `  - [${it.sev.toUpperCase()}] ${it.text}`)
+        : ["  - โครงสร้างสมองเหมาะสมดี ไม่มีจุดเตือน"];
       const rewardsStr = r.rewards.map(x => `${x.name} ${fmtHalf(x.val)}`).join(" | ");
       const penaltiesStr = r.penalties.map(x => `${x.name} ${fmtHalf(x.val)}`).join(" | ");
-      const medalsStr = `Bronze ${fmtTime(r.track.bronze)} | Silver ${fmtTime(r.track.silver)} | Gold ${fmtTime(r.refGold)} | Fastest Target ${fmtTime(r.targetSec)}`;
+      const medalsStr = `Bronze ${fmtTime(r.track.bronze)} | Silver ${fmtTime(r.track.silver)} | Gold ${r.track.isUserGold ? "" : "~"}${fmtTime(r.refGold)} | Target ${r.fastestCustom > 0 ? "" : "~"}${fmtTime(r.targetSec)}`;
+      const physStr = r.track.phys
+        ? `Physics 1D: Top ${r.track.phys.maxV} m/s | MinCorner ${r.track.phys.minCornerV} m/s | BrakeZones ${r.track.phys.brakeZones} (MaxDrop -${r.track.phys.maxBrakeDrop} m/s, MaxBrake ${r.track.phys.maxBrakeDist}m)`
+        : null;
+      const velStr = fb.priorCount > 0 ? `${fb.dropPer10Gen >= 0 ? "-" : "+"}${Math.abs(fb.dropPer10Gen).toFixed(2)}s/10Gen` : "-";
       const obsSummary = r.activeObs && r.activeObs.length > 0
         ? `On-Site Fix: ${r.activeObs.map(id => (OBSERVATIONS.find(o => o.id === id) || {}).short || id).join(", ")}${obsCommentText.trim() ? " | Note: " + obsCommentText.trim() : ""}`
         : (obsCommentText.trim() ? `Note: ${obsCommentText.trim()}` : null);
-      const text = [
-        `[${currentModel}] ${r.track.name} (${r.phase} • ${r.tier.label})`,
-        `Medals: ${medalsStr}`,
-        `Weights: ${r.wRaw || r.effectiveW} | Pop: ${r.popRaw || r.effectivePop} | Gen: ${r.gen} | Time: ${r.timeSec > 0 ? fmtTime(r.timeSec) : (r.gen > 0 ? "DNF" : "-")} | Stagnant: ${r.stag}`,
-        obsSummary,
-        `REWARDS: ${rewardsStr}`,
-        `PENALTIES: ${penaltiesStr}`,
-        `EVOLUTION: Elites ${r.elites} | Mutation rate ${r.rate}% | Mutation strength ${r.strength.toFixed(2)} | Crossover ${r.crossover}%`
+      const danteLine = r.danteGuard
+        ? `Dante Anti-Forgetting: Lv.${r.danteGuard.level} (Gold ${r.danteGuard.danteGoldCount}/${r.danteGuard.totalTracks}, OtherMastered ${r.danteGuard.otherMastered}${r.danteGuard.isRehearsal ? ", Rehearsal" : ""}${r.danteGuard.isRegressed ? ", Regressed" : ""})`
+        : null;
+
+      return [
+        `### [${currentModel}] ${r.track.name} (${r.track.mode} • ${r.track.dist} • ${r.track.archetype.label})`,
+        `- Medals: ${medalsStr}`,
+        physStr ? `- ${physStr}` : null,
+        `- Brain Recommended: ${formatBrainLine(recBrain)}`,
+        `- Brain Actual (${actBrain.isCustom ? "Custom" : "Auto"}): ${formatBrainLine(actBrain)}`,
+        `- State: ${r.phase} [${phaseOverride.toUpperCase()}] | W: ${r.effectiveW} | Pop: ${r.effectivePop} | Gen: ${r.evalGen} | Time: ${r.timeSec > 0 ? fmtTime(r.timeSec) : (r.evalGen > 0 ? "DNF" : "-")} | Stag: ${r.stag} | Vel: ${velStr} | ShockSincePB: ${fb.shockCyclesSincePB} | NextCoachGen: ${coachTargetGen || r.coachSched.targetGen}`,
+        danteLine ? `- ${danteLine}` : null,
+        obsSummary ? `- ${obsSummary}` : null,
+        `- Brain Audit (${auditTitle}):`,
+        ...auditLines,
+        `- REWARDS: ${rewardsStr}`,
+        `- PENALTIES: ${penaltiesStr}`,
+        `- EVOLUTION: Elites ${r.elites} | Rate ${r.rate}% | Strength ${r.strength.toFixed(2)} | Crossover ${r.crossover}%`
       ].filter(Boolean).join("\n");
-      copyText(text, "คัดลอกค่าตั้งทั้งหมดแล้ว");
+    }
+
+    function copySettings() {
+      const r = lastRec || computeRecommendation();
+      copyText(buildSettingsAndBrainBlock(r), "คัดลอกค่าตั้ง + ผลตัดสินสมองแล้ว");
+    }
+
+    function copyRunLogs() {
+      const r = lastRec || computeRecommendation();
+      const logs = loadLogsForId(r.track.id);
+      const txt = [
+        `### Run Log: ${r.track.name} (${currentModel} • Gold ${r.track.isUserGold ? "" : "~"}${fmtTime(r.refGold)} • Target ${r.fastestCustom > 0 ? "" : "~"}${fmtTime(r.targetSec)}) [${logs.length} รอบ]`,
+        formatRunLogsAsMarkdown(r.track.id)
+      ].join("\n");
+      copyText(txt, `คัดลอก Run Log (${logs.length} รอบ) แล้ว`);
+    }
+
+    function copyFullDebugReport() {
+      const r = lastRec || computeRecommendation();
+      const logs = loadLogsForId(r.track.id);
+      const txt = [
+        buildSettingsAndBrainBlock(r),
+        "",
+        `#### Run Log (${logs.length} รอบ)`,
+        formatRunLogsAsMarkdown(r.track.id)
+      ].join("\n");
+      copyText(txt, "คัดลอก Debug Report ครบชุด (สมอง + Audit + ค่าตั้ง + Log) แล้ว!");
+    }
+
+    function copyGridBrainReport() {
+      const a = lastGridAnalysis || analyzeGridTrack();
+      if (!a || !a.valid) {
+        showToast("ยังไม่มีข้อมูลสนามบนกริด 16×16");
+        return;
+      }
+      const b = a.brain;
+      const p = a.phys;
+      const m = a.tuneMods;
+      const name = customTrackName || "Custom Grid 16×16";
+      const txt = [
+        `### 16×16 Grid Analysis: ${name}`,
+        `- Mode: ${a.mode} | Dist: ${a.distStr} (${a.totalDistExact.toFixed(1)}m) | Pieces: ${a.connectedCount}/${a.totalPlaced} | Archetype: ${a.archetype.label}`,
+        `- Physics 1D: Est.Gold ~${fmtTime(a.estGold)} | Top ${p.maxV} m/s | MinCorner ${p.minCornerV} m/s | BrakeZones ${p.brakeZones} (MaxDrop -${p.maxBrakeDrop} m/s, MaxBrake ${p.maxBrakeDist}m)`,
+        `- Medals Set: Bronze ${trackMedals.bronze || "-"} | Silver ${trackMedals.silver || "-"} | Gold ${trackMedals.gold || "-"} | Target ${trackMedals.fastest || "-"}`,
+        `- Virgil Brain (Comp ${b.complexity}): ${b.rays} Rays | FOV ${b.fov}° | Range ${b.range} | Curve ${b.curvePreview} | ${b.sensesText} | ${b.hiddenLabel} (~${b.estWeights}w)`,
+        `- Reasons:`,
+        ...a.reasons.map(x => `  - ${x}`),
+        `- Tune Mods: P1EndGen ${m.p1EndGen} | Progress ${fmtHalf(m.progressP1)}→${fmtHalf(m.progressP2)}→0 | Speed ${fmtHalf(m.speedP1)}→${fmtHalf(m.speedP2)}→0 | Wall ${fmtHalf(m.wallP1)}→${fmtHalf(m.wallP2)}→${fmtHalf(m.wallP3)} | Smooth ${fmtHalf(m.smoothP1)}→${fmtHalf(m.smoothP2)}→${fmtHalf(m.smoothP3)} | Road ${fmtHalf(m.roadP1)}→${fmtHalf(m.roadP2)}→${fmtHalf(m.roadP3)}`
+      ].join("\n");
+      copyText(txt, "คัดลอกผลวิเคราะห์สนาม & สเปกสมอง Virgil แล้ว");
+    }
+
+    function copyHubReport() {
+      const p = analyzeTrackPortfolio();
+      const b = p.danteBrain;
+      const header = "| คิว | สนาม | คาแรกเตอร์ | เหมาะกับ | Gold | Virgil PB | Dante PB / ล่าสุด |\n|---:|:---|:---|:---|---:|---:|:---|";
+      const rows = p.byDiff.map(e => {
+        const arch = e.analysis.valid ? `${e.analysis.archetype.label} (C${e.analysis.brain.complexity})` : "Draft";
+        const vPb = e.virgilStats.pb !== null ? fmtTime(e.virgilStats.pb) : "-";
+        const dPb = e.danteStats.pb !== null
+          ? `${fmtTime(e.danteStats.pb)}${e.danteStats.regressed ? (e.danteStats.latestDnf ? " (ล่าสุด DNF!)" : ` (ตก +${e.danteStats.regressDelta.toFixed(2)}s)`) : (e.danteStats.passedGold ? " (Gold)" : "")}`
+          : (e.danteStats.count > 0 ? "DNF" : "-");
+        return `| #${e.currStep} | ${e.name} | ${arch} | ${e.suit.label} | ${fmtTime(e.refGold)} | ${vPb} | ${dPb} |`;
+      });
+      const txt = [
+        `### Dante Hub Portfolio Report (${p.entries.length} สนาม | Dante Gold ${p.danteGoldCount}/${p.entries.length} | Guard Lv.${p.globalGuardLevel})`,
+        `- Dante Master Brain: ${formatBrainLine(b)} | Pop ${b.recPop}`,
+        ...p.danteReasons.map(x => `  - ${x}`),
+        "",
+        header,
+        ...rows
+      ].join("\n");
+      copyText(txt, "คัดลอกรายงาน Dante Hub ทั้งหมดแล้ว");
     }
 
     function showToast(msg) {
