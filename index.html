@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v26.1</title>
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v26.4</title>
   <style>
     :root {
       --bg: #0F172A;
@@ -487,14 +487,46 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       font-size: 0.78rem;
     }
 
     .brain-kv span { color: var(--muted); }
-    .brain-kv strong { color: var(--text); }
+    .brain-kv strong { color: var(--text); flex-shrink: 0; }
     .brain-kv strong.on { color: var(--green); }
     .brain-kv strong.off { color: #64748B; }
     .brain-kv strong.hi { color: var(--accent); }
+
+    .brain-kv-label {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .brain-kv-sub {
+      font-size: 0.65rem;
+      color: #64748B;
+      line-height: 1.3;
+      font-weight: 500;
+    }
+
+    .sense-help-box {
+      margin-top: 7px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border-soft);
+      border-radius: 9px;
+      padding: 7px 9px;
+      display: grid;
+      gap: 3px;
+      font-size: 0.67rem;
+      color: #94A3B8;
+      line-height: 1.38;
+    }
+
+    .sense-help-box strong {
+      color: #E2E8F0;
+    }
 
     /* ================= CONSOLE LAYOUT ================= */
     .grid-main {
@@ -2284,7 +2316,7 @@
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v26.1</h1>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v26.4</h1>
         <p>กริด 16×16 • ฟิสิกส์ 1D ใหม่ (Drift/Scrub &amp; Multi-Speed) • คู่มือความหมายทุกค่า • เมมสมอง &amp; แชร์บิลด์</p>
       </div>
       <div class="header-actions">
@@ -2660,19 +2692,19 @@
             <div class="setup-divider">🧠 สมองที่ใช้จริงในเกม (แก้เฉพาะตอนตั้งไม่ตรงกับแนะนำ)</div>
             <div id="actualBrainSummary" style="font-size:0.72rem;color:#BAE6FD;margin-bottom:6px;">-</div>
             <div class="actual-brain-grid" style="margin-top:0;">
-              <div title="จำนวนเส้นเลเซอร์ส่องวัดระยะกำแพงข้างหน้า ยิ่งเยอะยิ่งเห็นรายละเอียดโค้งดี แต่ Weights เพิ่ม">
-                <label for="abRays">Distance Rays</label>
+              <div title="Rays: Distance sensors that measure how far away the wall is. — เส้นเลเซอร์วัดระยะห่างกำแพงด้านหน้า ยิ่งเยอะยิ่งเห็นรูปโค้งละเอียด แต่ Weights เพิ่ม">
+                <label for="abRays">Rays (Distance)</label>
                 <input id="abRays" type="number" min="1" max="21" step="1" value="7" oninput="onActualBrainEdit()" />
               </div>
-              <div title="มุมกว้างของเส้นเลเซอร์ทั้งหมด (องศา) โค้งแคบ/พื้นลื่นต้องเปิดกว้างเพื่อให้เห็นผนังด้านข้าง">
-                <label for="abFov">FOV (°)</label>
+              <div title="Field of view: How wide the rays fan out in front of the car. — มุมแผ่ของเส้นเลเซอร์ด้านหน้ารถ (°) โค้งดริฟต์เร็วใช้ 115°+, พื้นลื่น/หักศอกใช้ 120°–135°">
+                <label for="abFov">Field of view (°)</label>
                 <input id="abFov" type="number" min="30" max="360" step="5" value="105" oninput="onActualBrainEdit()" />
               </div>
-              <div title="ระยะส่องไกลสุดของเส้นเลเซอร์ สนามความเร็วสูงหรือต้องเบรกล่วงหน้าควรส่องไกล (260–300)">
-                <label for="abRange">Ray Range</label>
+              <div title="Range: How far each ray can see, in studs. (1 stud = 0.28 m • 1 ช่องกริด 40m ≈ 143 studs) — ระยะมองเห็นไกลสุดของแต่ละเส้น สนามความเร็วสูง/เบรกหนักใช้ 260–300 studs (~73–84m)">
+                <label for="abRange">Range (studs) <span id="abRangeMeters" style="color:var(--accent);font-weight:700;">~73m</span></label>
                 <input id="abRange" type="number" min="50" max="500" step="10" value="280" oninput="onActualBrainEdit()" />
               </div>
-              <div title="จำนวนจุดล่วงหน้าที่บอกความโค้งของสนามข้างหน้า ช่วยให้รถเริ่มเบรกหรือวางไลน์ก่อนถึงโค้ง">
+              <div title="Curve Preview: จำนวนจุดล่วงหน้าที่บอกความโค้งของถนนข้างหน้า ช่วยให้รถเริ่มเบรกหรือวางไลน์ก่อนถึงโค้ง">
                 <label for="abCurve">Curve Preview</label>
                 <select id="abCurve" onchange="onActualBrainEdit()">
                   <option value="0">0 (ปิด)</option>
@@ -2681,25 +2713,31 @@
                   <option value="3">3</option>
                 </select>
               </div>
-              <div style="grid-column:1 / -1;" title="ชั้นประมวลผลกลาง: Direct เทรนไวสุดเหมาะกับทางไหลง่าย ส่วน 1–2 Layer ทำท่า Non-linear (เปิดกว้าง→ตัดใน→คลายออก) และจำหลายสนามได้">
-                <label for="abHidden">Hidden Layers</label>
+              <div style="grid-column:1 / -1;" title="Hidden Layers (More layers can learn trickier driving, but learn more slowly): DIRECT = Senses steer directly | STANDARD (1 layer) = One layer of neurons in between | DEEP (2 layers) = Trickier moves, slower to learn. More neurons can hold more ideas about driving.">
+                <label for="abHidden">Hidden Layers &amp; Neurons</label>
                 <select id="abHidden" onchange="onActualBrainEdit()">
-                  <option value="direct">None (Direct)</option>
-                  <option value="3">1 layer (3)</option>
-                  <option value="4">1 layer (4)</option>
-                  <option value="6">1 layer (6)</option>
-                  <option value="8">1 layer (8)</option>
-                  <option value="12">1 layer (12)</option>
-                  <option value="12,8">2 layers (12 → 8)</option>
-                  <option value="16,10">2 layers (16 → 10)</option>
+                  <option value="direct">DIRECT — None</option>
+                  <option value="3">STANDARD — 1 layer (3 neurons)</option>
+                  <option value="4">STANDARD — 1 layer (4 neurons)</option>
+                  <option value="6">STANDARD — 1 layer (6 neurons)</option>
+                  <option value="8">STANDARD — 1 layer (8 neurons)</option>
+                  <option value="12">STANDARD — 1 layer (12 neurons)</option>
+                  <option value="12,8">DEEP — 2 layers (12 → 8 neurons)</option>
+                  <option value="16,10">DEEP — 2 layers (16 → 10 neurons)</option>
                 </select>
               </div>
             </div>
             <div class="sense-toggle-row">
-              <button type="button" id="abSpeedBtn" class="sense-toggle-btn" onclick="toggleActualSense('speed')" title="รับรู้ความเร็วรถปัจจุบัน จำเป็นสำหรับสนามที่ต้องเบรกหรือเข้า Loop">Speed</button>
-              <button type="button" id="abSteerBtn" class="sense-toggle-btn" onclick="toggleActualSense('steering')" title="รับรู้มุมพวงมาลัยที่หักอยู่ ช่วยลดอาการส่ายและสลับโค้งซ้าย-ขวาได้นิ่งขึ้น">Steering</button>
-              <button type="button" id="abSlipBtn" class="sense-toggle-btn" onclick="toggleActualSense('slip')" title="รับรู้มุมสไลด์/ล้อปัด จำเป็นมากสำหรับสนามพื้นน้ำแข็ง (Ice) และดิน (Dirt)">Slip</button>
-              <button type="button" id="abPosBtn" class="sense-toggle-btn" onclick="toggleActualSense('trackPos')" title="รับรู้ตำแหน่งซ้าย-ขวาบนถนน (ระวัง: ปิดไว้สำหรับ Dante เพื่อกันจำตำแหน่งเฉพาะสนาม)">Track pos</button>
+              <button type="button" id="abSpeedBtn" class="sense-toggle-btn" onclick="toggleActualSense('speed')" title="Speed (1 in): The car knows how fast it is going. — รู้ความเร็วปัจจุบัน ใช้กะระยะเบรก เข้าลูป และแยกโค้งช้า-เร็ว">Speed</button>
+              <button type="button" id="abSteerBtn" class="sense-toggle-btn" onclick="toggleActualSense('steering')" title="Steering (1 in): The car feels its current steering angle. — รู้มุมพวงมาลัยปัจจุบัน ช่วยลดอาการส่ายและคุมไลน์โค้งนิ่งขึ้น">Steering</button>
+              <button type="button" id="abSlipBtn" class="sense-toggle-btn" onclick="toggleActualSense('slip')" title="Slip (1 in): The car feels how far it is sliding sideways. Helps it learn to drift. — รู้แรงสไลด์ด้านข้าง ช่วยให้เรียนรู้การดริฟต์และคุมท้ายปัด">Slip</button>
+              <button type="button" id="abPosBtn" class="sense-toggle-btn" onclick="toggleActualSense('trackPos')" title="Track position (2 in): Distance to the center line and angle to the road. — รู้ระยะห่างเส้นกลางถนน + มุมรถเทียบแนวถนน (เป็นค่ากลางข้ามสนาม ดีมากกับ Dante, แพลตฟอร์มไร้กำแพง, ดริฟต์ และเนินกระโดด)">Track pos</button>
+            </div>
+            <div class="sense-help-box">
+              <div><strong>Speed (1 in):</strong> รู้ความเร็วรถปัจจุบัน <em>(how fast it is going)</em> — กะจุดเบรก / เข้าลูป / แยกโค้งช้า-เร็ว</div>
+              <div><strong>Steering (1 in):</strong> รู้มุมพวงมาลัยที่หักอยู่ <em>(current steering angle)</em> — ลดอาการส่าย / สลับโค้งนิ่ง</div>
+              <div><strong>Slip (1 in):</strong> รู้แรงสไลด์ด้านข้าง <em>(sliding sideways)</em> — ช่วยหัดดริฟต์บนโค้งเร็ว, Ice, Dirt</div>
+              <div><strong>Track position (2 in):</strong> รู้ระยะห่างเส้นกลาง + มุมรถเทียบถนน <em>(distance to center line &amp; angle to road)</em> — ค่ากลางไม่ยึดติดสนาม เด่นมากใน Dante, แพลตฟอร์มไร้กำแพง, ดริฟต์, เนินกระโดด</div>
             </div>
             <div class="btn-row" style="margin-top:8px;justify-content:space-between;">
               <span id="abCalcWeights" style="font-size:0.71rem;color:var(--accent);font-weight:700;">≈ 0 weights</span>
@@ -2936,11 +2974,14 @@
     // =========================================================================
     // 1. CONSTANTS: 6 SURFACES & 21 TRACK PIECES (EXACT ARC LENGTHS + FINISH)
     // =========================================================================
-    const APP_VERSION = "v26.1";
+    const APP_VERSION = "v26.4";
     const GRID_COLS = 16;
     const GRID_ROWS = 16;
     const CELL = 40;
     const MAX_PIECES = 120;
+    const STUD_TO_M = 0.28; // มาตรฐาน Roblox: 1 stud = 0.28 m (1 ช่องกริด 40m ≈ 143 studs)
+    function studsToM(studs) { return Math.round((Number(studs) || 0) * STUD_TO_M); }
+    function fmtRangeStuds(studs) { const s = Math.round(Number(studs) || 0); return `${s} studs (~${studsToM(s)}m)`; }
 
     const DIRS = [
       { dx: 0, dy: -1 }, // 0 = N
@@ -3029,30 +3070,33 @@
 
     const PARAM_INFO = {
       // REWARDS
-      progress:  { label: "Progress",         short: "คะแนนตามระยะทางที่วิ่งไปข้างหน้า", detail: "ให้คะแนนตามระยะทางที่วิ่งคืบหน้า ช่วยจูงมือรถตอน Phase 1 ให้วิ่งไปข้างหน้าไม่หยุดนิ่ง พอเข้า Phase 3 ต้องปิดเป็น 0 เพื่อไม่ให้รถเอาแต่พุ่งตรงจนลืมตัดไลน์โค้ง" },
-      finish:    { label: "Finish bonus",     short: "โบนัสก้อนใหญ่เมื่อเข้าเส้นชัย", detail: "รางวัลพิเศษทันทีที่วิ่งจบครบรอบ/เข้าเส้นชัย ช่วยแยกคันที่จบออกจากคันที่ตก/ชนกลางทาง (มักคงไว้ที่ 2 ตลอด)" },
-      lap:       { label: "Lap time",         short: "รางวัลความเร็วเวลาต่อรอบ (ตัวหลัก)", detail: "หัวใจสำคัญสุดของการล่าสถิติ ยิ่งทำเวลาต่อรอบเร็ว ยิ่งได้คะแนนพุ่งสูง (ตั้งไว้ 10 เสมอเพื่อให้เป็นเป้าหมายหลัก)" },
-      speed:     { label: "Speed",            short: "คะแนนตามความเร็วเฉลี่ยขณะวิ่ง", detail: "กระตุ้นให้รถกล้าเหยียบคันเร่งเต็มหลอดช่วงเปิดหัวหรือเข้า Loop แต่พอเข้าช่วงบีบโค้ง/Phase 3 ต้องลดหรือปิดเป็น 0 เพื่อไม่ให้รถพุ่งชนกำแพงแทนที่จะเบรก" },
-      survival:  { label: "Survival",         short: "คะแนนตามเวลาที่รอดอยู่บนถนน", detail: "ให้คะแนนตามจำนวนวินาทีที่ยังไม่ชน — ควรปิดเป็น 0 แทบทุกกรณี เพราะถ้าเปิดไว้ AI จะฉลาดแกมโกงด้วยการขับคลานช้าๆ เพื่อปั๊มคะแนนเวลา" },
+      progress:  { label: "Progress",         short: "คะแนนตามระยะทางทุกระยะที่วิ่งไปบนรอบ", detail: "“Points for every bit of the lap the car covers.” — ให้คะแนนตามระยะทางที่วิ่งคืบหน้า ช่วยจูงมือรถตอน Phase 1 ให้วิ่งไปข้างหน้าไม่หยุดนิ่ง พอเข้า Phase 3 ปิดเป็น 0 เพื่อโฟกัสเวลาล้วน" },
+      finish:    { label: "Finish bonus",     short: "โบนัสก้อนใหญ่เมื่อวิ่งเข้าเส้นชัย", detail: "“Big bonus for crossing the finish line.” — โบนัสก้อนใหญ่ทันทีที่เข้าเส้นชัย (และจะถูก Wall penalty หักลดลงถ้าชนกำแพง) ช่วยแยกคันที่จบออกจากคันที่ตก/ชนกลางทาง" },
+      lap:       { label: "Lap time",         short: "รางวัลเมื่อจบเร็วกว่า Time Limit (ตัวหลัก)", detail: "“Rewards finishing well under the time limit.” — หัวใจหลักของการล่าสถิติ ยิ่งทำเวลาต่ำกว่าลิมิตมาก คะแนนยิ่งพุ่ง (ตั้ง 10 เสมอเพื่อเป็นเป้าหมายหลัก)" },
+      speed:     { label: "Speed",            short: "รางวัลตามความเร็วเฉลี่ยตลอดการวิ่ง", detail: "“Rewards a high average speed.” — กระตุ้นให้รถกล้าเหยียบคันเร่งเต็มหลอดช่วงเปิดหัวหรือเข้า Loop แต่ช่วงบีบโค้ง/Phase 3 ควรลดหรือปิดเป็น 0 เพื่อไม่ให้รถพุ่งชนแทนที่จะเบรก" },
+      survival:  { label: "Survival",         short: "รางวัลตามเวลาที่ขับอยู่ได้นานก่อนยอมแพ้", detail: "“Rewards driving for longer before giving up.” — ควรปิดเป็น 0 แทบทุกกรณี เพราะถ้าเปิดไว้ AI จะจงใจขับคลานช้าๆ เพื่อยืดเวลาปั๊มคะแนนก่อนจบ" },
       // PENALTIES
-      smooth:    { label: "Smooth steering",  short: "หักคะแนนเมื่อหักพวงมาลัยสะบัดแรง", detail: "ลดอาการพวงมาลัยส่าย/โยกแก้โค้ง และจำเป็นบนพื้นลื่น (Ice) หรือทางขรุขระ แต่ถ้าเปิดสูงไปในสนามทางเรียบรถจะหักหลบโค้งช้าลง" },
-      center:    { label: "Stay centered",    short: "หักคะแนนเมื่อวิ่งห่างเส้นกลางถนน", detail: "ช่วยดัดรถให้ตรงในสนามทางตรงล้วนช่วงแรก แต่ในสนามมีโค้งต้องปิดเป็น 0 เพราะไลน์ที่เร็วที่สุดต้องชิดขอบใน (Apex) ไม่ใช่วิ่งกลางถนน" },
-      wall:      { label: "Wall penalty",     short: "หักคะแนนเมื่อเฉียดหรือชนกำแพง", detail: "ตั้งสูง (1.0–1.5) ช่วงเปิดหัว/สนามเบรกหนักเพื่อกันแหกโค้ง แล้วค่อยลดเหลือ 0.5 ใน Phase 3 เพื่อให้รถกล้าเลียเคิร์บในได้เฉียดที่สุด" },
-      road:      { label: "Stay on the road", short: "หักคะแนนเมื่อล้อหลุดขอบแพลตฟอร์ม", detail: "ใช้เฉพาะสนามที่มี Platform ไร้กำแพงเพื่อดัดไม่ให้ตกเหว ส่วนสนามที่มีกำแพงปกติปิดเป็น 0 ได้เลย" },
+      smooth:    { label: "Smooth steering",  short: "หักคะแนนเมื่อหักพวงมาลัยกระตุก/ส่ายไปมา", detail: "“Penalty for jerky, nervous steering.” — ลดอาการพวงมาลัยสะบัด/โยกแก้โค้ง (Scrub) และจำเป็นบนพื้น Ice หรือทางขรุขระ แต่ถ้าตั้งสูงไปในสนามเรียบรถจะหักเข้าโค้งช้า" },
+      center:    { label: "Stay centered",    short: "หักคะแนนเมื่อเบี่ยงห่างจากเส้นกลางถนน", detail: "“Penalty for drifting away from the center line.” — ใช้ช่วยดัดรถให้ตรงในสนามทางตรงล้วนช่วงแรก แต่สนามมีโค้งต้องปิดเป็น 0 เพราะไลน์เร็วที่สุดต้องชิดขอบใน (Apex)" },
+      wall:      { label: "Wall penalty",     short: "หักคะแนนเมื่อชนกำแพงจริง + หักลด Finish bonus (ชนแรงโดนหนัก)", detail: "“Wall hits cost points and shrink the bonus for a finished lap. Harder hits cost more.” — หักเฉพาะตอนชนกำแพงจริง (ไม่หักตอนแค่เฉียด!) และยิ่งชนแรงยิ่งหักลดโบนัสเข้าเส้นชัยหนัก ตั้ง 1.0–1.5 ช่วงเปิดหัว/เบรกหนัก และ 0.5 ใน Phase 3" },
+      road:      { label: "Stay on the road", short: "บวกเวลาต่อรอบหลอก (+X วิ) ทุกวินาทีที่วิ่งลงแถบข้างถนน", detail: "“Every second on the strip beside the road counts as this many extra seconds of lap time.” — ทุก 1 วิที่ล้อลงแถบข้างถนน (ไหล่ทาง/Curb Strip) จะถูกบวกเวลาต่อรอบเพิ่ม X วิในคะแนนฟิตเนส! เปิด (0.5–2.0) ในสนามแพลตฟอร์มไร้กำแพงหรือดัดไม่ให้บานลงไหล่ทาง แต่ใน Phase 3 สนามมีกำแพงควรปิดเป็น 0 เพื่อไม่ให้โดนบวกเวลาหลอกตอนตัดขอบใน" },
       // EVOLUTION
-      elites:    { label: "Elites",           short: "จำนวนคันแชมป์ที่เก็บไว้เหมือนเดิม 100%", detail: "คัดรถที่เก่งสุดกี่คันไปรุ่นถัดไปโดยไม่สุ่มเปลี่ยนน้ำหนัก (Virgil ใช้ 1 เพื่อทุ่มพื้นที่ให้ลูกหลานลองสูตรใหม่ ส่วน Dante ใช้ 2–3 เพื่อกันลืมสนามเก่า)" },
-      rate:      { label: "Mutation rate",    short: "โอกาส % ที่แต่ละ Weight จะถูกสุ่มแก้", detail: "ยิ่งสูงยิ่งแก้หลายเส้นพร้อมกัน (Phase 1 สูงเพื่อหาทางรอด, Phase 3 ต่ำให้ขยับเฉลี่ยแค่ ~1–2 เส้น/คัน เพื่อไม่ให้ไลน์เดิมพัง)" },
-      strength:  { label: "Mutation strength",short: "ความแรงในการปรับค่าของ Weight ที่ถูกสุ่ม", detail: "ก้าวกระโดดของการปรับค่า (0.14–0.16 = กระโดดแรงหาไลน์ใหม่, 0.03–0.05 = ขยับแผ่วๆ รีดเสี้ยววินาที, Shock = เร่งชั่วคราวเพื่อหลุดหลุม)" },
-      crossover: { label: "Crossover",        short: "โอกาส % ผสมสมองพ่อแม่ 2 คันเข้าด้วยกัน", detail: "ช่วยรวมจุดเด่นช่วงเปิดหัว (10–15%) แต่ใน Phase 3 ของสมองเล็กควรปิดเป็น 0% เพราะการผ่าผสมสมองที่จูนเป๊ะแล้วมักทำให้ไลน์พัง" }
+      elites:    { label: "Elites",           short: "จำนวนคันแชมป์ที่ก๊อปข้ามรุ่นเหมือนเดิม 100%", detail: "“Best cars copied unchanged, so good drivers are never lost.” — เก็บรถที่เก่งสุดไว้โดยไม่สุ่มแก้ (Virgil ใช้ 1 เพื่อทุ่มลูกหลานลองสูตรใหม่ ส่วน Dante ใช้ 2–3 เพื่อกันลืมสนามเก่า)" },
+      rate:      { label: "Mutation rate",    short: "สัดส่วน % ของ Weights ที่ถูกเปลี่ยนในลูกแต่ละคัน", detail: "“Share of weights that change in each child.” — ยิ่งสูงยิ่งสุ่มแก้หลายเส้นพร้อมกัน (Phase 1 สูงเพื่อหาทางรอด, Phase 3 ต่ำให้ขยับเฉลี่ยแค่ ~1–2 เส้น/คัน เพื่อไม่ให้ไลน์เดิมพัง)" },
+      strength:  { label: "Mutation strength",short: "ระยะก้าวที่ Weight แต่ละเส้นขยับ (กว้าง=สำรวจ / แคบ=ขัดละเอียด)", detail: "“How far a changed weight moves. Big steps explore, small steps fine-tune.” — 0.14–0.16 กระโดดแรงหาไลน์ใหม่, 0.03–0.05 ขยับแผ่วๆ รีดเสี้ยววินาที, Shock เร่งชั่วคราวเพื่อหลุดหลุม" },
+      crossover: { label: "Crossover",        short: "สัดส่วน % ของลูกหลานที่ผสมสมองจากพ่อแม่ 2 คัน", detail: "“Share of children that mix the brains of two parents.” — ช่วยรวมจุดเด่นช่วงเปิดหัว (10–15%) แต่ใน Phase 3 ของสมองเล็กควรปิดเป็น 0% เพราะการผ่าผสมสมองที่จูนเป๊ะแล้วมักทำให้ไลน์พัง" }
     };
 
     const BRAIN_GLOSSARY = [
-      { name: "Distance Rays", desc: "จำนวนเส้นเลเซอร์ส่องวัดระยะกำแพงข้างหน้า สนามโค้งเดียวใช้ 5 เส้น โค้งซับซ้อน/สลับซ้ายขวาใช้ 7–9 เส้น" },
-      { name: "FOV (°)", desc: "มุมกว้างรวมของเส้นเลเซอร์ (องศา) โค้งหักศอกหรือพื้นน้ำแข็ง/ดินควรเปิด 120°–135° เพื่อเห็นผนังตอนรถขวางลำ" },
-      { name: "Ray Range", desc: "ระยะส่องไกลสุดของเลเซอร์ สนามความเร็วสูงหรือต้องเบรกล่วงหน้าใช้ 260–300" },
-      { name: "Curve Preview", desc: "จำนวนจุดล่วงหน้าที่บอกความโค้งข้างหน้า (0–3) ช่วยให้รถเตรียมเบรกและตั้งลำก่อนถึงโค้ง" },
-      { name: "Speed / Steering / Slip / Track pos", desc: "เซ็นเซอร์เสริม: Speed ไว้กะระยะเบรก • Steering ไว้คุมพวงมาลัยนิ่งไม่ส่าย • Slip ไว้แก้อาการท้ายปัดบน Ice/Dirt • Track pos บอกตำแหน่งบนถนน (ปิดไว้สำหรับ Dante กันจำเฉพาะสนาม)" },
-      { name: "Hidden Layers & Weights", desc: "ชั้นประมวลผลกลาง: Direct (0 Layer) เทรนไวสุดเหมาะกับทางไหลง่าย ส่วน 1–2 Layer ทำไลน์โค้งแบบ Non-linear และจำหลายสนามพร้อมกันได้ แต่ยิ่ง Weights เยอะยิ่งต้องใช้ Pop เยอะตาม" }
+      { name: "Rays (Distance Rays)", desc: "“Distance sensors that measure how far away the wall is.” — จำนวนเส้นเลเซอร์วัดระยะห่างกำแพงข้างหน้า โค้งเดียวใช้ 5 เส้น โค้งซับซ้อน/ความเร็วสูง/สลับซ้ายขวาใช้ 7–9 เส้น" },
+      { name: "Field of view (°)", desc: "“How wide the rays fan out in front of the car.” — มุมแผ่ของเส้นเลเซอร์หน้ารถ โค้งดริฟต์ความเร็วสูงใช้ 115° ส่วนหักศอกหรือพื้นน้ำแข็ง/ดินเปิด 120°–135° เพื่อเห็นผนังตอนรถขวางลำ" },
+      { name: "Range (studs)", desc: "“How far each ray can see, in studs.” — ระยะมองเห็นไกลสุดของแต่ละเส้น (1 stud = 0.28 m • 1 ช่องกริด 40m ≈ 143 studs) เช่น 260 studs ≈ 73m (~1.8 ช่อง), 300 studs ≈ 84m (~2.1 ช่อง) หากระยะเบรก+ตั้งลำเกิน 84m ให้ดัน Range สุดที่ 300 และใช้ Curve Preview ช่วยมองไกลกว่า Ray" },
+      { name: "Curve Preview", desc: "จำนวนจุดล่วงหน้าที่บอกความโค้งของสนามข้างหน้า (0–3) ช่วยให้รถเตรียมเบรกและวางไลน์ก่อนถึงโค้ง" },
+      { name: "Speed (1 input)", desc: "“The car knows how fast it is going.” — รับรู้ความเร็วปัจจุบันของรถ จำเป็นสำหรับจุดเบรก, ทางม้วน (Loop), และสนามที่มีหลายโค้งความเร็วต่างกัน" },
+      { name: "Steering (1 input)", desc: "“The car feels its current steering angle.” — รับรู้มุมพวงมาลัยที่หักอยู่ ช่วยลดอาการโยกแก้โค้ง (Scrub) และสลับโค้งซ้าย-ขวาได้นิ่งขึ้น" },
+      { name: "Slip (1 input)", desc: "“The car feels how far it is sliding sideways. Helps it learn to drift.” — รับรู้ระยะสไลด์ออกด้านข้าง ช่วยให้เรียนรู้การดริฟต์บนโค้งความเร็วสูง, Ice และ Dirt" },
+      { name: "Track position (2 inputs)", desc: "“Distance to the center line and angle to the road.” — รับรู้ระยะห่างจากเส้นกลางถนน + มุมเอียงรถเทียบแนวถนน (เป็นค่ากลางที่ไม่ยึดติดสนาม! ช่วยมากกับ Dante ข้ามสนาม, แพลตฟอร์มไร้กำแพง, ดริฟต์, เนินกระโดด และหักศอก)" },
+      { name: "Hidden Layers & Neurons", desc: "“More layers can learn trickier driving, but learn more slowly. More neurons can hold more ideas about driving.” — DIRECT (None): เซ็นเซอร์คุมพวงมาลัยตรง ไวสุด • STANDARD (1 layer): มีชั้นกลาง 1 ชั้น ทำไลน์ Non-linear ได้ • DEEP (2 layers): ท่ายากและจำหลายสนามได้แต่เทรนช้ากว่า" }
     ];
     let ioMode = "single"; // 'single' | 'library'
     // Permanent patch-proof keys (never change across future updates!)
@@ -3713,7 +3757,7 @@
         hazards.push({ sev: "good", text: `สนามทางตรงล้วน (0 โค้ง): ไม่ต้องเปิด Curve Preview และไม่ต้องส่อง Ray ไกล — เน้นล็อกพวงมาลัยนิ่ง (Smooth steering 0.5) + กด GAS เต็มหลอด` });
       }
       if (loopCount > 0) hazards.push({ sev: "info", text: `มีทางม้วนตีลังกา (${loopCount} จุด): ต้องอัดความเร็วเข้าลูปให้ถึงเกณฑ์ → เปิด Speed = ON และดัน Speed Reward ช่วง Phase 1 = 2.0` });
-      if (platformCount > 0) hazards.push({ sev: "crit", text: `มีแพลตฟอร์มไร้กำแพง (${platformCount} ชิ้น${platCornerCount ? `, หักศอก ${platCornerCount}` : ""}): หลุดขอบคือตกทันที → เปิด Penalty "Stay on the road" ช่วยประคอง` });
+      if (platformCount > 0) hazards.push({ sev: "crit", text: `มีแพลตฟอร์มไร้กำแพง (${platformCount} ชิ้น${platCornerCount ? `, หักศอก ${platCornerCount}` : ""}): หลุดขอบคือตกทันที → เปิด Track position + Penalty "Stay on the road" (บวกเวลาหลอกเมื่อล้อลงแถบข้างถนน) ช่วยประคอง` });
       if (hasSand) hazards.push({ sev: "info", text: `มีพื้นทรายลึก (Sand ${Math.round(surfDist.sand)}m): รถจะโดนหน่วงช้าลงมาก ความเร็วเข้าโค้งถัดไปจะต่ำลงตามจริง` });
       if (hasRubberCorner) hazards.push({ sev: "good", text: `มีพื้นยางเหนียวบนโค้ง (Rubber): แรงยึดเกาะสูง เข้าโค้งได้คมขึ้นโดยไม่บานง่าย แต่ความเร็วปลายจะถูกจำกัด` });
       if (roughCount > 0) hazards.push({ sev: "warn", text: `มีทางขรุขระ/ลูกระนาด (${roughCount} ชิ้น): เสี่ยงพวงมาลัยสะบัดตอนล้อกระเด้ง → เพิ่ม Smooth steering 0.5 ใน Phase 1–2` });
@@ -3751,7 +3795,8 @@
         archetype = { id: "drag", label: "⚡ Pure Drag (ทางตรงล้วน)", badgeClass: "badge" };
         rays = 3;
         fov = 60;
-        range = Math.min(150, Math.max(80, Math.round((totalDistExact * 1.1) / 10) * 10));
+        const lookaheadM = Math.min(42.0, Math.max(28.0, totalDistExact * 0.25));
+        range = Math.min(150, Math.max(100, Math.round((lookaheadM / STUD_TO_M) / 10) * 10));
         curvePreview = 0;
         needSpeed = false;
         needSteering = false;
@@ -3762,25 +3807,26 @@
         complexity = 0;
 
         reasons.push(`ไม่มีโค้งเลย (0 โค้ง) → ปิด Curve Preview = 0 และปิด Extra Senses ทั้งหมดเพื่อตัด Weight ขยะ`);
-        reasons.push(`ใช้ Distance Rays ต่ำสุด (${rays} เส้น หรือค่าต่ำสุดที่เกมยอม), FOV แคบ ${fov}°, Range ${range} แค่พอเช็กผนังซ้าย-ขวา`);
+        reasons.push(`ใช้ Distance Rays ต่ำสุด (${rays} เส้น หรือค่าต่ำสุดที่เกมยอม), FOV แคบ ${fov}°, Range ${fmtRangeStuds(range)} แค่พอเช็กผนังซ้าย-ขวา`);
         reasons.push(`สมอง Direct (~8w) จะล็อกพวงมาลัยตรงและเหยียบ GAS เต็มหลอดได้ในไม่กี่ Gen`);
       } else if (isPureStraight && platformCount > 0) {
         // CASE B: Pure Straight on No-Wall Platform
         archetype = { id: "plat_drag", label: "🧱 Straight Platform", badgeClass: "badge amber" };
         rays = 5;
         fov = 80;
-        range = Math.min(180, Math.max(100, Math.round((totalDistExact * 1.1) / 10) * 10));
+        const lookaheadM = Math.min(50.0, Math.max(35.0, totalDistExact * 0.30));
+        range = Math.min(180, Math.max(120, Math.round((lookaheadM / STUD_TO_M) / 10) * 10));
         curvePreview = 0;
         needSpeed = false;
         needSteering = false;
         needSlip = hasIce;
-        needTrackPos = false;
+        needTrackPos = true;
         complexity = hasIce ? 3 : 1;
         hiddenLayers = hasIce ? [4] : [];
         hiddenLabel = hasIce ? "1 layer (4)" : "None (Direct)";
 
-        reasons.push(`ทางตรงไร้กำแพง (Platform) → ปิด Curve = 0 แต่ใช้ ${rays} เส้น / FOV ${fov}° เพื่อจับขอบเหวซ้าย-ขวา`);
-        reasons.push(`เปิด Penalty "Stay on the road" แทน Wall penalty เพื่อดัดรถให้อยู่กลางแผ่น`);
+        reasons.push(`ทางตรงไร้กำแพง (Platform) → เปิด Track position = ON (ระยะห่างเส้นกลาง + มุมรถเทียบถนน) เพื่อเกาะกลางแผ่นไม่ให้ตกเหว`);
+        reasons.push(`ปิด Curve = 0 และใช้ ${rays} Rays / FOV ${fov}° พร้อมเปิด Penalty "Stay on the road" ช่วยประคอง`);
       } else {
         // CASE C: Tracks with Corners / Loops (v26 WR-Calibrated High-Speed Drift & Multi-Speed Engine)
         needSpeed = needBraking || loopCount > 0 || hairpinCount > 0 || platCornerCount > 0 || hasJumpIntoCorner || hasMultiSpeedCorners || (sbendCount > 0 && phys.maxV > 45);
@@ -3792,7 +3838,15 @@
         if (totalCorners <= 1 && hairpinCount === 0 && platCornerCount === 0 && sbendCount === 0) {
           needSteering = false;
         }
-        needTrackPos = (surfaceTransitions >= 4 && (hasIce || hasDirt || hasBoost)) || (platformCount >= 3 && hasBothDirs);
+        // Track position = Distance to center line + Angle to road (2 inputs):
+        // Essential on no-wall platforms, low-grip drift recovery, jumps into corners, and hairpins!
+        needTrackPos = (platformCount > 0)
+          || hasIceCorner
+          || hasDirtCorner
+          || hasJumpIntoCorner
+          || (jumpCount > 0 && totalCorners > 0)
+          || hairpinCount > 0
+          || (surfaceTransitions >= 3 && (hasIce || hasDirt || hasBoost));
 
         // Archetype classification
         if (platformCount > 0) archetype = { id: "platform", label: "🧱 No-Wall Platform", badgeClass: "badge red" };
@@ -3831,12 +3885,17 @@
         else if (totalCorners > 0) fov = 100;
         else fov = 80;
 
-        // Range driven by physics speed + actual braking distance
-        let lookahead = phys.maxV * 3.8 + phys.maxBrakeDist * 1.6;
-        if (totalDistExact < 260 && !hasIce && !hasBoostIntoCorner) {
-          lookahead = Math.min(lookahead, Math.max(160, totalDistExact * 0.95));
+        // Range driven by real physical lookahead in METERS, then converted to Roblox studs (1 stud = 0.28 m):
+        // Needs ~1.07s of high-speed line planning, or braking distance + 0.75s pre-brake buffer
+        let lookaheadM = Math.max(phys.maxV * 1.07, phys.maxV * 0.75 + phys.maxBrakeDist * 1.15);
+        if (hasIce) {
+          lookaheadM = Math.max(lookaheadM, phys.maxV * 1.15 + phys.maxBrakeDist * 1.10);
         }
-        range = Math.min(300, Math.max(120, Math.round(lookahead / 10) * 10));
+        if (totalDistExact < 180 && !hasIce && !hasBoostIntoCorner) {
+          lookaheadM = Math.min(lookaheadM, Math.max(36.0, totalDistExact * 0.60));
+        }
+        const rawRangeStuds = lookaheadM / STUD_TO_M;
+        range = Math.min(300, Math.max(120, Math.round(rawRangeStuds / 10) * 10));
 
         // Complexity score -> Hidden Layers
         if (needBraking) complexity += 2;
@@ -3872,7 +3931,8 @@
 
         // Build transparent per-parameter explanations
         if (needBraking) {
-          reasons.push(`ฟิสิกส์พบ ${phys.brakeZones} จุดเบรก (ลดความเร็วสูงสุด -${phys.maxBrakeDrop} m/s, ระยะเบรก ~${phys.maxBrakeDist}m) → เปิด Speed = ON, Range ${range}, Curve = ${curvePreview}`);
+          const maxCapNote = rawRangeStuds > 305 ? " (ชนเพดาน Ray → ใช้ Curve Preview ช่วยมองไกลกว่า 84m)" : "";
+          reasons.push(`ฟิสิกส์พบ ${phys.brakeZones} จุดเบรก (ลดความเร็วสูงสุด -${phys.maxBrakeDrop} m/s, ระยะเบรก ~${phys.maxBrakeDist}m) → เปิด Speed = ON, Range ${fmtRangeStuds(range)}${maxCapNote}, Curve = ${curvePreview}`);
         } else if (hasMultiSpeedCorners) {
           reasons.push(`กดคันเร่งมิดได้ (0 จุดเบรก) แต่ความเร็วเข้าโค้งแต่ละจุดต่างกันถึง ~${phys.cornerSpeedSpreadKmh} km/h → เปิด Speed = ON เพื่อแยกน้ำหนักพวงมาลัยระหว่างโค้งช้ากับโค้งเร็ว`);
         } else if (loopCount > 0) {
@@ -3893,6 +3953,16 @@
           reasons.push(`เลี้ยวทิศทางเดียวและแรงเหวี่ยงโค้งต่ำ → ปิด Steering & Slip, ใช้ ${rays} Rays / FOV ${fov}° โฟกัสเส้น Apex ข้างหน้า`);
         }
 
+        if (needTrackPos) {
+          const posWhy = [];
+          if (platformCount > 0) posWhy.push("แพลตฟอร์มไร้กำแพง");
+          if (hasIceCorner || hasDirtCorner) posWhy.push("กู้ทรง/คุมมุมดริฟต์บนพื้นลื่น");
+          if (hasJumpIntoCorner || jumpCount > 0) posWhy.push("จัดหน้ารถให้ตรงแนวถนนก่อน/หลังโดด");
+          if (hairpinCount > 0) posWhy.push("กลับลำโค้งหักศอก 180°");
+          if (posWhy.length === 0) posWhy.push("รอยต่อหลายพื้นผิว");
+          reasons.push(`เปิด Track position = ON (ระยะห่างเส้นกลาง + มุมรถเทียบถนน • 2 in) สำหรับ${posWhy.slice(0, 2).join(" & ")}`);
+        }
+
         if (hiddenLayers.length === 0) {
           reasons.push(`ความซับซ้อนต่ำ (${complexity}) → ใช้ None (Direct) เพื่อลดจำนวน Weights ให้เล็กสุดและเข้า WR ไวสุด`);
         } else {
@@ -3900,7 +3970,7 @@
         }
       }
 
-      const numInputs = rays + (needSpeed ? 1 : 0) + (needSteering ? 1 : 0) + (needSlip ? 1 : 0) + (needTrackPos ? 1 : 0) + curvePreview;
+      const numInputs = rays + (needSpeed ? 1 : 0) + (needSteering ? 1 : 0) + (needSlip ? 1 : 0) + (needTrackPos ? 2 : 0) + curvePreview;
       let estWeights = 0;
       let prevNodes = numInputs;
       for (const h of hiddenLayers) {
@@ -4259,12 +4329,12 @@
       brainTable.innerHTML = `
         <div class="brain-kv"><span>Distance Rays</span><strong class="hi">${raysDisplay}</strong></div>
         <div class="brain-kv"><span>Field of View</span><strong class="hi">${b.fov}°</strong></div>
-        <div class="brain-kv"><span>Ray Range</span><strong class="hi">${b.range}</strong></div>
+        <div class="brain-kv" title="How far each ray can see, in studs (1 stud = 0.28 m)."><div class="brain-kv-label"><span>Range</span><span class="brain-kv-sub">~${studsToM(b.range)} m (${((b.range * STUD_TO_M) / 40).toFixed(1)} ช่องกริด)</span></div><strong class="hi">${b.range} studs</strong></div>
         <div class="brain-kv"><span>Curve Preview</span><strong class="${b.curvePreview === 0 ? "off" : "hi"}">${b.curvePreview}</strong></div>
-        <div class="brain-kv"><span>Speed Sense</span><strong class="${b.needSpeed ? "on" : "off"}">${b.needSpeed ? "ON" : "OFF"}</strong></div>
-        <div class="brain-kv"><span>Steering Sense</span><strong class="${b.needSteering ? "on" : "off"}">${b.needSteering ? "ON" : "OFF"}</strong></div>
-        <div class="brain-kv"><span>Slip Sense</span><strong class="${b.needSlip ? "on" : "off"}">${b.needSlip ? "ON" : "OFF"}</strong></div>
-        <div class="brain-kv"><span>Track Position</span><strong class="${b.needTrackPos ? "on" : "off"}">${b.needTrackPos ? "ON" : "OFF"}</strong></div>
+        <div class="brain-kv" title="The car knows how fast it is going. (1 input)"><div class="brain-kv-label"><span>Speed Sense</span><span class="brain-kv-sub">รู้ความเร็วรถปัจจุบัน (1 in)</span></div><strong class="${b.needSpeed ? "on" : "off"}">${b.needSpeed ? "ON" : "OFF"}</strong></div>
+        <div class="brain-kv" title="The car feels its current steering angle. (1 input)"><div class="brain-kv-label"><span>Steering Sense</span><span class="brain-kv-sub">รู้มุมพวงมาลัยปัจจุบัน (1 in)</span></div><strong class="${b.needSteering ? "on" : "off"}">${b.needSteering ? "ON" : "OFF"}</strong></div>
+        <div class="brain-kv" title="The car feels how far it is sliding sideways. Helps it learn to drift. (1 input)"><div class="brain-kv-label"><span>Slip Sense</span><span class="brain-kv-sub">รู้ระยะสไลด์ข้าง/ช่วยดริฟต์ (1 in)</span></div><strong class="${b.needSlip ? "on" : "off"}">${b.needSlip ? "ON" : "OFF"}</strong></div>
+        <div class="brain-kv" title="Distance to the center line and angle to the road. (2 inputs)"><div class="brain-kv-label"><span>Track Position</span><span class="brain-kv-sub">ระยะห่างเส้นกลาง + มุมเทียบถนน (2 in)</span></div><strong class="${b.needTrackPos ? "on" : "off"}">${b.needTrackPos ? "ON" : "OFF"}</strong></div>
         <div class="brain-kv" style="grid-column:1 / -1;"><span>Hidden Layers (Complexity ${b.complexity})</span><strong class="hi">${b.hiddenLabel} ≈ ${b.estWeights} weights</strong></div>
       `;
 
@@ -4897,7 +4967,7 @@
           if (l.length > 0) logsMap[t.id] = l;
         });
         const bundle = {
-          version: "26.1",
+          version: "26.4",
           exportedAt: new Date().toISOString(),
           tracks,
           logs: logsMap
@@ -4906,7 +4976,7 @@
       } else {
         lbl.textContent = "โค้ด JSON เฉพาะสนามปัจจุบัน (รวมชิ้นส่วน 16×16 + เวลาเหรียญ + เป้าเร็วสุด)";
         const data = {
-          version: "26.1",
+          version: "26.4",
           name: customTrackName,
           cols: GRID_COLS,
           rows: GRID_ROWS,
@@ -5199,7 +5269,7 @@
       const draftLogs = loadLogsForId("draft");
       if (draftLogs.length > 0) logsMap["draft"] = draftLogs;
       return {
-        version: "26.1",
+        version: "26.4",
         exportedAt: new Date().toISOString(),
         tracks,
         logs: logsMap
@@ -5775,7 +5845,7 @@
       if (validItems.length === 0) {
         danteBrain = {
           rays: 11, fov: 135, range: 300, curvePreview: 3,
-          speed: true, steering: true, slip: true, trackPos: false,
+          speed: true, steering: true, slip: true, trackPos: true,
           hiddenKey: "16,10", hiddenLayers: [16, 10], hiddenLabel: "2 layers (16 → 10)",
           weights: 0, recPop: 80, isCustom: false, isFallbackDefault: true
         };
@@ -5830,8 +5900,9 @@
         const range = Math.min(300, Math.max(anyCorners ? 240 : 160, maxRange));
         const curvePreview = maxCurve;
 
-        // Track Pos anti-overfitting rule: only enable if genuinely needed by complex multi-surface/platform tracks
-        const trackPos = anyTrackPos;
+        // Track Position = Distance to center line + Angle to road (track-agnostic local geometry!):
+        // Super helpful for multi-track Dante generalization (>=2 tracks, complex tracks, platforms, drift, or jumps).
+        const trackPos = anyTrackPos || validItems.length >= 2 || maxComp >= 5;
 
         // Hidden layer capacity scaled to portfolio diversity & max complexity
         const diversityScore = maxComp + (archetypes.size * 1.5) + (Math.max(0, surfaces.size - 1) * 1.6) + Math.min(4, validItems.length * 0.6);
@@ -5862,14 +5933,14 @@
 
         const sampleList = arr => arr.slice(0, 2).map(s => `"${s}"`).join(", ") + (arr.length > 2 ? ` +${arr.length - 2}` : "");
         danteReasons.push(`สแกนครบ ${validItems.length} สนาม (${archetypes.size} สไตล์, ${surfaces.size} พื้นผิว, ความซับซ้อนสูงสุด ${maxComp}) → แนะนำ ${hiddenLabel} (≈ ${danteBrain.weights}w) + ฝูง Pop ${danteBrain.recPop}`);
-        danteReasons.push(`ระยะมอง ${rays} Rays / FOV ${fov}° / Range ${range} / Curve ${curvePreview}${curveTriggers.length ? ` (รองรับจุดเบรกไกลสุดของ ${sampleList(curveTriggers)})` : ""}`);
+        danteReasons.push(`ระยะมอง ${rays} Rays / FOV ${fov}° / Range ${fmtRangeStuds(range)} / Curve ${curvePreview}${curveTriggers.length ? ` (รองรับจุดเบรกไกลสุดของ ${sampleList(curveTriggers)})` : ""}`);
         if (anySpeed) danteReasons.push(`Speed = ON (จำเป็นสำหรับ ${sampleList(speedTriggers)})`);
         else danteReasons.push(`Speed = OFF (ทุกสนามในคลังกดคันเร่งมิดได้หมด ปิดไว้ช่วยให้ Dante เทรนไวขึ้น)`);
         if (anySlip) danteReasons.push(`Slip = ON (เพราะมีพื้นลื่นหรือโค้งดริฟต์ความเร็วสูงใน ${sampleList(slipTriggers)})`);
         else danteReasons.push(`Slip = OFF (คลังสนามยังไม่มี Ice/Dirt — ถ้าเพิ่มสนามน้ำแข็งภายหลังค่อยเปิด)`);
         if (anySteer) danteReasons.push(`Steering = ON (คุมการสลับโค้งซ้าย-ขวาได้นิ่งข้ามสนาม)`);
-        if (trackPos) danteReasons.push(`Track pos = ON (จำเป็นสำหรับรอยต่อหลายพื้นผิว/แพลตฟอร์มใน ${sampleList(posTriggers)})`);
-        else danteReasons.push(`Track pos = OFF (ตั้งใจปิดเพื่อกัน Dante จำตำแหน่งเฉพาะสนามแล้วลืมสนามเก่า!)`);
+        if (trackPos) danteReasons.push(`Track pos = ON (ระยะห่างเส้นกลาง + มุมรถเทียบถนน • 2 in — เป็นค่ากลางที่ไม่ยึดติดสนาม ช่วยให้ Dante คุมไลน์และกู้ทรงข้ามทุกสนามได้นิ่งขึ้นมาก${posTriggers.length ? ` โดยเฉพาะ ${sampleList(posTriggers)}` : ""})`);
+        else danteReasons.push(`Track pos = OFF (คลังยังมีแค่สนามทางเรียบง่าย 1 สนาม — ถ้าเพิ่มสนามใหม่หรือสนามดริฟต์/แพลตฟอร์ม ระบบจะเปิดให้อัตโนมัติ)`);
       }
 
       // Summary counts & Next Queue Decision for Dante
@@ -5989,7 +6060,7 @@
       ].join(" | ");
       const txt = [
         `[Dante Master Brain — คำนวณจาก ${p.entries.length} สนาม • Console ${APP_VERSION}]`,
-        `Distance Rays: ${b.rays} | FOV: ${b.fov}° | Ray Range: ${b.range} | Curve Preview: ${b.curvePreview}`,
+        `Distance Rays: ${b.rays} | FOV: ${b.fov}° | Range: ${fmtRangeStuds(b.range)} | Curve Preview: ${b.curvePreview}`,
         `Extra Senses: ${senses}`,
         `Hidden Layers: ${b.hiddenLabel} (≈ ${b.weights} weights) | แนะนำ Pop: ${b.recPop} คัน/Gen`
       ].join("\n");
@@ -6008,12 +6079,12 @@
         brainTbl.innerHTML = `
           <div class="brain-kv"><span>Distance Rays</span><strong class="hi">${b.rays} เส้น</strong></div>
           <div class="brain-kv"><span>Field of View</span><strong class="hi">${b.fov}°</strong></div>
-          <div class="brain-kv"><span>Ray Range</span><strong class="hi">${b.range}</strong></div>
+          <div class="brain-kv" title="How far each ray can see, in studs (1 stud = 0.28 m)."><div class="brain-kv-label"><span>Range</span><span class="brain-kv-sub">~${studsToM(b.range)} m (${((b.range * STUD_TO_M) / 40).toFixed(1)} ช่องกริด)</span></div><strong class="hi">${b.range} studs</strong></div>
           <div class="brain-kv"><span>Curve Preview</span><strong class="${b.curvePreview === 0 ? "off" : "hi"}">${b.curvePreview}</strong></div>
-          <div class="brain-kv"><span>Speed Sense</span><strong class="${b.speed ? "on" : "off"}">${b.speed ? "ON" : "OFF"}</strong></div>
-          <div class="brain-kv"><span>Steering Sense</span><strong class="${b.steering ? "on" : "off"}">${b.steering ? "ON" : "OFF"}</strong></div>
-          <div class="brain-kv"><span>Slip Sense</span><strong class="${b.slip ? "on" : "off"}">${b.slip ? "ON" : "OFF"}</strong></div>
-          <div class="brain-kv"><span>Track Position</span><strong class="${b.trackPos ? "on" : "off"}">${b.trackPos ? "ON" : "OFF"}</strong></div>
+          <div class="brain-kv" title="The car knows how fast it is going. (1 input)"><div class="brain-kv-label"><span>Speed Sense</span><span class="brain-kv-sub">รู้ความเร็วรถปัจจุบัน (1 in)</span></div><strong class="${b.speed ? "on" : "off"}">${b.speed ? "ON" : "OFF"}</strong></div>
+          <div class="brain-kv" title="The car feels its current steering angle. (1 input)"><div class="brain-kv-label"><span>Steering Sense</span><span class="brain-kv-sub">รู้มุมพวงมาลัยปัจจุบัน (1 in)</span></div><strong class="${b.steering ? "on" : "off"}">${b.steering ? "ON" : "OFF"}</strong></div>
+          <div class="brain-kv" title="The car feels how far it is sliding sideways. Helps it learn to drift. (1 input)"><div class="brain-kv-label"><span>Slip Sense</span><span class="brain-kv-sub">รู้ระยะสไลด์ข้าง/ช่วยดริฟต์ (1 in)</span></div><strong class="${b.slip ? "on" : "off"}">${b.slip ? "ON" : "OFF"}</strong></div>
+          <div class="brain-kv" title="Distance to the center line and angle to the road. (2 inputs)"><div class="brain-kv-label"><span>Track Position</span><span class="brain-kv-sub">ระยะห่างเส้นกลาง + มุมเทียบถนน (2 in)</span></div><strong class="${b.trackPos ? "on" : "off"}">${b.trackPos ? "ON" : "OFF"}</strong></div>
           <div class="brain-kv" style="grid-column:1 / -1;"><span>Hidden Layers &amp; ฝูงที่แนะนำ</span><strong class="hi">${b.hiddenLabel} (≈ ${b.weights}w) • Pop ${b.recPop}</strong></div>
         `;
       }
@@ -6650,7 +6721,7 @@
         + (b.speed ? 1 : 0)
         + (b.steering ? 1 : 0)
         + (b.slip ? 1 : 0)
-        + (b.trackPos ? 1 : 0)
+        + (b.trackPos ? 2 : 0)
         + (Number(b.curvePreview) || 0);
       let w = 0;
       let prev = numIn;
@@ -6727,6 +6798,9 @@
       tBtn("abSteerBtn", ab.steering);
       tBtn("abSlipBtn", ab.slip);
       tBtn("abPosBtn", ab.trackPos);
+
+      const rngMEl = document.getElementById("abRangeMeters");
+      if (rngMEl) rngMEl.textContent = `~${studsToM(ab.range)}m`;
 
       const calcEl = document.getElementById("abCalcWeights");
       if (calcEl) calcEl.textContent = `≈ ${ab.weights} weights`;
@@ -6914,7 +6988,7 @@
         `🏁 สนาม: ${trackName}${modeStr && modeStr !== "-" ? ` (${modeStr} • ${distStr})` : ""}`,
         `🤖 โมเดล: ${modelName} | ⏱️ สถิติที่ทำได้: ${timeTxt} | 🥇 Gold: ${isUserGold ? "" : "~"}${fmtTime(refGold)}`,
         `🧠 การตั้งค่าสมอง (Brain Setup):`,
-        `• Distance Rays: ${brainObj.rays} เส้น | FOV: ${brainObj.fov}° | Ray Range: ${brainObj.range} | Curve Preview: ${brainObj.curvePreview}`,
+        `• Distance Rays: ${brainObj.rays} เส้น | FOV: ${brainObj.fov}° | Range: ${fmtRangeStuds(brainObj.range)} | Curve Preview: ${brainObj.curvePreview}`,
         `• Extra Senses: ${senses}`,
         `• Hidden Layers: ${hLbl} (≈ ${brainObj.weights} weights) | Pop: ${popVal || 40} คัน/Gen`,
         `🛠️ Tuning Console ${APP_VERSION}`
@@ -7272,16 +7346,22 @@
         } else if (actualBrain.curvePreview < 2 && !(track.tuneMods && track.tuneMods.isPureStraight)) {
           auditIssues.push({ sev: "warn", text: `เห็นโค้งช้าไป: ชน/เบรกช้าซ้ำ ${brakeCrashCount} รอบทั้งที่เปิด Speed แล้ว → เพิ่ม Curve Preview จาก ${actualBrain.curvePreview} → ${actualBrain.curvePreview + 1}` });
         } else if (actualBrain.range < 260) {
-          auditIssues.push({ sev: "warn", text: `ระยะส่องสั้นไป: ชน/เบรกช้าซ้ำ ${brakeCrashCount} รอบ (Range ${actualBrain.range}) → ขยาย Ray Range เป็น 280–300` });
+          auditIssues.push({ sev: "warn", text: `ระยะส่องสั้นไป: ชน/เบรกช้าซ้ำ ${brakeCrashCount} รอบ (Range ${fmtRangeStuds(actualBrain.range)}) → ขยาย Range เป็น 280–300 studs (~78–84m)` });
         }
       }
 
       if ((tagFreq["spin_slide"] || 0) >= 2) {
         if (!actualBrain.slip) {
           auditIssues.push({ sev: "crit", text: `ตาบอดอาการลื่น: ท้ายปัดซ้ำ ${tagFreq["spin_slide"]} รอบ แต่ Slip Sense ยังปิด (OFF) → เปิด Slip = ON` });
+        } else if (!actualBrain.trackPos) {
+          auditIssues.push({ sev: "warn", text: `กู้ทรงดริฟต์ยาก: ท้ายปัดซ้ำ ${tagFreq["spin_slide"]} รอบแม้เปิด Slip แล้ว → ลองเปิด Track position = ON เพื่อให้รถรู้มุมเอียงเทียบแนวถนน` });
         } else if (actualBrain.fov < 120) {
           auditIssues.push({ sev: "warn", text: `มุมมองแคบตอนสไลด์: ท้ายปัดซ้ำ ${tagFreq["spin_slide"]} รอบ (FOV ${actualBrain.fov}°) → ถ่าง FOV เป็น 125°–135°` });
         }
+      }
+
+      if (track.tuneMods && track.tuneMods.hasPlatform && !actualBrain.trackPos && ((tagFreq["hitting_wall"] || 0) >= 2 || (tagFreq["stuck_cant_finish"] || 0) >= 2)) {
+        auditIssues.push({ sev: "crit", text: `แพลตฟอร์มไร้กำแพงตกขอบซ้ำ แต่ Track position ยังปิด (OFF) → เปิด Track position = ON เพื่อรับรู้ระยะห่างเส้นกลางและมุมเทียบถนน` });
       }
 
       if ((tagFreq["wobbly"] || 0) >= 2 && !actualBrain.steering) {
@@ -7400,7 +7480,7 @@
           isSlip: a.tuneMods.isSlip,
           tuneMods: a.tuneMods,
           vSpec: {
-            rays: `${raysStr} • FOV ${b.fov}° • Range ${b.range}`,
+            rays: `${raysStr} • FOV ${b.fov}° • Range ${fmtRangeStuds(b.range)}`,
             senses: b.sensesText,
             layers: `${b.hiddenLabel} • ~${b.estWeights} weights`,
             focus: a.reasons[0] || (a.hazards[0] ? a.hazards[0].text : "วิเคราะห์จากกริด 16×16")
@@ -7695,7 +7775,7 @@
         rawCrossover = (mods && mods.isPureStraight) ? 5 : (currentModel === "Dante" ? 15 : 10);
         elites = 1;
         progressReward = mods ? mods.progressP1 : 1.0;
-        finishReward = 2.0;
+        finishReward = (mods && (mods.isHeavyBraking || mods.hasIce || mods.hasPlatform)) ? 3.0 : 2.0;
         speedReward = mods ? mods.speedP1 : 1.5;
         survivalReward = 0.0;
         wallPenalty = mods ? mods.wallP1 : (isSlipTrack ? 1.5 : 1.0);
@@ -7864,7 +7944,7 @@
             text: `🛑 เบรกช้า/เข้าโค้งเร็วเกิน${lv2 ? " (ซ้ำรอบ 2 → กด Wall สูง + ตัด Speed = 0)" : ""} → ตัด Speed ให้ Lap time คุมเบรกเอง + เพิ่ม Wall เป็น ${fmtHalf(adj.wall)}`
           });
           if (ab && (!ab.speed || ab.range < 260)) {
-            brainHints.push(`เช็กสมองจริง: ตอนนี้ ${!ab.speed ? "Speed = OFF" : ""}${!ab.speed && ab.range < 260 ? ", " : ""}${ab.range < 260 ? `Range = ${ab.range}` : ""} — เบรกช้ามักต้องเปิด Speed และส่อง Range ≥ 280`);
+            brainHints.push(`เช็กสมองจริง: ตอนนี้ ${!ab.speed ? "Speed = OFF" : ""}${!ab.speed && ab.range < 260 ? ", " : ""}${ab.range < 260 ? `Range = ${fmtRangeStuds(ab.range)}` : ""} — เบรกช้ามักต้องเปิด Speed และส่อง Range ≥ 280 studs (~78m)`);
           }
         }
 
@@ -8290,7 +8370,7 @@
       ].filter(Boolean);
       const danteSpecHtml = `
         <div class="spec-list">
-          <div><strong>Rays / FOV / Range:</strong> <span>${dRec.rays} เส้น • FOV ${dRec.fov}° • Range ${dRec.range}</span></div>
+          <div><strong>Rays / FOV / Range:</strong> <span>${dRec.rays} เส้น • FOV ${dRec.fov}° • Range ${fmtRangeStuds(dRec.range)}</span></div>
           <div><strong>Extra Senses:</strong> <span>${dSenses.length ? dSenses.join(", ") : "OFF หมด"} • Curve preview = ${dRec.curvePreview}</span></div>
           <div><strong>Hidden Layers:</strong> <span>${dRec.hiddenLabel || dRec.hiddenKey} ≈ ${dRec.weights}w • แนะนำ Pop ${dRec.recPop || 60} (ห้ามล้างสมองข้ามสนาม)</span></div>
         </div>
@@ -8840,7 +8920,7 @@
         b.trackPos ? "TrackPos" : null
       ].filter(Boolean);
       const hLbl = b.hiddenLabel || (b.hiddenKey === "direct" ? "None (Direct)" : b.hiddenKey);
-      return `${b.rays} Rays | FOV ${b.fov}° | Range ${b.range} | Curve ${b.curvePreview} | Senses: ${senses.length ? senses.join("+") : "OFF"} | Hidden: ${hLbl} (~${b.weights}w)`;
+      return `${b.rays} Rays | FOV ${b.fov}° | Range ${fmtRangeStuds(b.range)} | Curve ${b.curvePreview} | Senses: ${senses.length ? senses.join("+") : "OFF"} | Hidden: ${hLbl} (~${b.weights}w)`;
     }
 
     function formatRunLogsAsMarkdown(trackId) {
@@ -8943,7 +9023,7 @@
         `- Mode: ${a.mode} | Dist: ${a.distStr} (${a.totalDistExact.toFixed(1)}m) | Pieces: ${a.connectedCount}/${a.totalPlaced} | Archetype: ${a.archetype.label}`,
         `- Physics 1D: Est.Gold ~${fmtTime(a.estGold)} | Top ${p.maxVKmh} km/h (${p.maxV} m/s) | MinCorner ${p.minCornerVKmh} km/h | BrakeZones ${p.brakeZones} (MaxBrake ${p.maxBrakeDist}m) | MaxLatLoad ${Math.round((p.maxLatRatio || 0) * 100)}% | CornerSpread Δ${p.cornerSpeedSpreadKmh || 0} km/h`,
         `- Medals Set: Bronze ${trackMedals.bronze || "-"} | Silver ${trackMedals.silver || "-"} | Gold ${trackMedals.gold || "-"} | Target ${trackMedals.fastest || "-"}`,
-        `- Virgil Brain (Comp ${b.complexity}): ${b.rays} Rays | FOV ${b.fov}° | Range ${b.range} | Curve ${b.curvePreview} | ${b.sensesText} | ${b.hiddenLabel} (~${b.estWeights}w)`,
+        `- Virgil Brain (Comp ${b.complexity}): ${b.rays} Rays | FOV ${b.fov}° | Range ${fmtRangeStuds(b.range)} | Curve ${b.curvePreview} | ${b.sensesText} | ${b.hiddenLabel} (~${b.estWeights}w)`,
         `- Reasons:`,
         ...a.reasons.map(x => `  - ${x}`),
         `- Tune Mods: P1EndGen ${m.p1EndGen} | Progress ${fmtHalf(m.progressP1)}→${fmtHalf(m.progressP2)}→0 | Speed ${fmtHalf(m.speedP1)}→${fmtHalf(m.speedP2)}→0 | Wall ${fmtHalf(m.wallP1)}→${fmtHalf(m.wallP2)}→${fmtHalf(m.wallP3)} | Smooth ${fmtHalf(m.smoothP1)}→${fmtHalf(m.smoothP2)}→${fmtHalf(m.smoothP3)} | Road ${fmtHalf(m.roadP1)}→${fmtHalf(m.roadP2)}→${fmtHalf(m.roadP3)}`
