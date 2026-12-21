@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v23</title>
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v24</title>
   <style>
     :root {
       --bg: #0F172A;
@@ -2123,7 +2123,7 @@
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v23</h1>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v24</h1>
         <p>กริด 16×16 • โค้ชนัด Gen อัตโนมัติ • Dante Hub วิเคราะห์คลังสนาม + สเปกสมอง Dante อัตโนมัติ &amp; Anti-Forgetting</p>
       </div>
       <div class="header-actions">
@@ -4588,7 +4588,7 @@
           if (l.length > 0) logsMap[t.id] = l;
         });
         const bundle = {
-          version: 23,
+          version: 24,
           exportedAt: new Date().toISOString(),
           tracks,
           logs: logsMap
@@ -4597,7 +4597,7 @@
       } else {
         lbl.textContent = "โค้ด JSON เฉพาะสนามปัจจุบัน (รวมชิ้นส่วน 16×16 + เวลาเหรียญ + เป้าเร็วสุด)";
         const data = {
-          version: 23,
+          version: 24,
           name: customTrackName,
           cols: GRID_COLS,
           rows: GRID_ROWS,
@@ -4884,7 +4884,7 @@
       const draftLogs = loadLogsForId("draft");
       if (draftLogs.length > 0) logsMap["draft"] = draftLogs;
       return {
-        version: 23,
+        version: 24,
         exportedAt: new Date().toISOString(),
         tracks,
         logs: logsMap
@@ -6521,21 +6521,53 @@
       }
       const holdPhase1ForMomentum = (dropPer10Gen >= 0.25 && lastStepDrop >= 0.05) || (lastStepDrop >= 0.12 && lastStepGens <= 5);
 
-      // 2. Smart Shock Counter since latest PB (resets to 0 immediately when current Gen breaks PB!)
+      // 1b. Micro-Creep Detector (tracks last SIGNIFICANT progress anchor independent of 0.01s PBs)
+      const stillNotAtTarget = (gapTargetPct === null || gapTargetPct > 0.002);
+      let anchorGen = series.length > 0 ? series[0].gen : 0;
+      let anchorTime = series.length > 0 ? series[0].time : 0;
+      for (let i = 1; i < series.length; i++) {
+        const pt = series[i];
+        const prevPt = series[i - 1];
+        const spanG = Math.max(1, pt.gen - anchorGen);
+        const totalDrop = anchorTime - pt.time;
+        const stepDrop = prevPt.time - pt.time;
+        const minR = Math.max(0.008, anchorTime * 0.0012);
+        const sigStep = Math.max(0.025, anchorTime * 0.003);
+        const spanRate = (totalDrop / spanG) * 10;
+        if (stepDrop >= sigStep || (pt.time < anchorTime - 0.005 && spanRate >= minR && spanG <= 30)) {
+          anchorGen = pt.gen;
+          anchorTime = pt.time;
+        }
+      }
+      const creepGens = (series.length >= 2 && timeSec > 0) ? Math.max(0, gen - anchorGen) : 0;
+      const creepDrop = (series.length >= 2 && timeSec > 0) ? Math.max(0, anchorTime - timeSec) : 0;
+      const creepRatePer10Gen = creepGens > 0 ? (creepDrop / creepGens) * 10 : 0;
+      const minCreepRate = Math.max(0.008, (anchorTime || timeSec || 6.5) * 0.0012);
+      const isMicroCreep = !!(
+        timeSec > 0 &&
+        stillNotAtTarget &&
+        gapGoldPct !== null &&
+        gapGoldPct <= 0.06 &&
+        creepGens >= 40 &&
+        creepRatePer10Gen < minCreepRate
+      );
+
+      // 2. Smart Shock Counter since latest PB (or since anchorGen when Micro-Creep is active!)
       const justBrokePB = (stagInfo && stagInfo.status === "pb") || (timeSec > 0 && stag === 0);
       const bestGen = (stagInfo && stagInfo.bestGen !== null) ? stagInfo.bestGen : 0;
-      const logsSinceBest = justBrokePB ? [] : priorLogs.filter(l => l.gen > bestGen);
+      const shockRefGen = isMicroCreep ? anchorGen : bestGen;
+      const logsSinceRef = (!isMicroCreep && justBrokePB) ? [] : priorLogs.filter(l => l.gen > shockRefGen);
       let shockCyclesSincePB = 0;
       let lastShockGen = -999;
-      for (const l of logsSinceBest) {
+      for (const l of logsSinceRef) {
         const isShockRow = l.phaseKey === "shock" || (typeof l.summary === "string" && l.summary.startsWith("Mini Shock"));
         if (isShockRow && l.gen - lastShockGen >= 5) {
           shockCyclesSincePB++;
           lastShockGen = l.gen;
         }
       }
-      const shockLevel = (shockCyclesSincePB >= 1 || stag >= 35) ? 2 : 1;
-      const shockExhausted = !justBrokePB && stag >= 20 && shockCyclesSincePB >= 2;
+      const shockLevel = (shockCyclesSincePB >= 1 || stag >= 35 || (isMicroCreep && creepGens >= 65 && shockCyclesSincePB >= 1)) ? 2 : 1;
+      const shockExhausted = (isMicroCreep || (!justBrokePB && stag >= 20)) && shockCyclesSincePB >= 2;
 
       // 3. Observation Escalation (Lv.2) & Over-correction Back-off
       const recent2Logs = priorLogs.slice(-2);
@@ -6577,25 +6609,27 @@
       const is1Layer = actualBrain.hiddenLayers.length === 1;
       const trackComp = (lastGridAnalysis && lastGridAnalysis.valid) ? lastGridAnalysis.brain.complexity : 0;
 
-      // 4a. Underfitting / Brain Ceiling & Saturation (v23: no blind 1.5% gap hole & handles all tiers!)
+      // 4a. Underfitting / Brain Ceiling & Saturation (v24: handles both Stagnation & Micro-Creep!)
       const stillSlowerThanGold = (gapGoldPct !== null && gapGoldPct > 0.005);
-      const stillNotAtTarget = (gapTargetPct === null || gapTargetPct > 0.002);
-      const ceilingStuck = !justBrokePB && (shockExhausted || stag >= 35);
+      const ceilingStuck = (!justBrokePB && (shockExhausted || stag >= 35)) || (isMicroCreep && shockExhausted);
+      const stuckDesc = (isMicroCreep && stag < 20)
+        ? `คืบช้า -${creepRatePer10Gen.toFixed(3)}s/10G มา ${creepGens} Gen`
+        : `ค้าง ${stag} Gen`;
       const upgradeRays = Math.max(7, actualBrain.rays);
 
-      if (isDirect && !(track.tuneMods && track.tuneMods.isPureStraight) && stag >= 20) {
+      if (isDirect && !(track.tuneMods && track.tuneMods.isPureStraight) && (stag >= 20 || (isMicroCreep && shockExhausted))) {
         if (stillSlowerThanGold && (shockExhausted || stag >= 35 || (gen >= 120 && gapGoldPct > 0.008))) {
           const gapSecTxt = timeSec > 0 ? ` +${(timeSec - track.gold).toFixed(2)}s` : "";
           auditIssues.push({
             sev: "crit",
-            text: `สมอง Direct (${effectiveW}w) ชนเพดานสมการเส้นตรงแล้ว (Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen ยังช้ากว่า Gold${gapSecTxt}) → หยุดเขย่าแล้วอัปเกรดเป็น ${upgradeRays} Rays + 1 Layer (4 โหนด)`
+            text: `สมอง Direct (${effectiveW}w) ชนเพดานสมการเส้นตรงแล้ว (Shock ${shockCyclesSincePB} รอบ / ${stuckDesc} ยังช้ากว่า Gold${gapSecTxt}) → หยุดเขย่าแล้วอัปเกรดเป็น ${upgradeRays} Rays + 1 Layer (4 โหนด)`
           });
         } else if (!stillSlowerThanGold && ceilingStuck) {
           if (stillNotAtTarget) {
             const curStr = timeSec > 0 ? fmtTime(timeSec) : "-";
             auditIssues.push({
               sev: "warn",
-              text: `ผ่าน Gold แล้ว แต่สมอง Direct (${effectiveW}w) ชนเพดานแล้ว (Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen) → หยุดเขย่า! ปิดจ๊อบที่ ${curStr} หรืออัปเกรดเป็น ${upgradeRays} Rays + 1 Layer (4 โหนด) เพื่อล่าเป้าต่อ`
+              text: `ผ่าน Gold แล้ว แต่สมอง Direct (${effectiveW}w) ชนเพดานแล้ว (Shock ${shockCyclesSincePB} รอบ / ${stuckDesc}) → หยุดเขย่า! ปิดจ๊อบที่ ${curStr} หรืออัปเกรดเป็น ${upgradeRays} Rays + 1 Layer (4 โหนด) เพื่อล่าเป้าต่อ`
             });
           } else {
             auditIssues.push({
@@ -6609,25 +6643,25 @@
         if (stillSlowerThanGold) {
           auditIssues.push({
             sev: "crit",
-            text: `สมอง 1 Layer (${curH} โหนด, ${effectiveW}w) ยังไม่ผ่าน Gold หลัง Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen → หยุดเขย่าแล้วขยายเป็น ${Math.min(12, curH + 2)}–${Math.min(12, curH + 4)} โหนด หรือเช็กเซ็นเซอร์ที่ขาด`
+            text: `สมอง 1 Layer (${curH} โหนด, ${effectiveW}w) ยังไม่ผ่าน Gold หลัง Shock ${shockCyclesSincePB} รอบ / ${stuckDesc} → หยุดเขย่าแล้วขยายเป็น ${Math.min(12, curH + 2)}–${Math.min(12, curH + 4)} โหนด หรือเช็กเซ็นเซอร์ที่ขาด`
           });
         } else if (stillNotAtTarget) {
           auditIssues.push({
             sev: "warn",
-            text: `ผ่าน Gold แล้ว แต่สมอง 1 Layer (${curH} โหนด, ${effectiveW}w) อิ่มตัวหลัง Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen → ปิดจ๊อบเวลานี้ หรือขยายเป็น ${Math.min(12, curH + 2)} โหนดเพื่อรีด WR ต่อ`
+            text: `ผ่าน Gold แล้ว แต่สมอง 1 Layer (${curH} โหนด, ${effectiveW}w) อิ่มตัวหลัง Shock ${shockCyclesSincePB} รอบ / ${stuckDesc} → ปิดจ๊อบเวลานี้ หรือขยายเป็น ${Math.min(12, curH + 2)} โหนด${!actualBrain.steering ? " / เปิด Steering Sense" : ""} เพื่อรีด WR ต่อ`
           });
         } else {
           auditIssues.push({
             sev: "warn",
-            text: `🏆 ทะลุเป้าแล้วและอิ่มตัว (Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen) → ปิดจ๊อบสนามนี้ได้เลย!`
+            text: `🏆 ทะลุเป้าแล้วและอิ่มตัว (Shock ${shockCyclesSincePB} รอบ / ${stuckDesc}) → ปิดจ๊อบสนามนี้ได้เลย!`
           });
         }
       } else if (!isDirect && !is1Layer && (shockExhausted || stag >= 45)) {
         auditIssues.push({
           sev: "warn",
           text: model === "Dante"
-            ? `Dante (${effectiveW}w) อิ่มตัวหลัง Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen → หยุดเขย่า (คงเวลาปัจจุบันหรือสลับไปฝึก/ทวนสนามอื่นใน Dante Hub)`
-            : `สมองขนาดใหญ่ (${effectiveW}w) อิ่มตัวหลัง Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen → หยุดเขย่า (ปิดจ๊อบสนามนี้ หรือเพิ่ม Pop เป็น ${Math.max(60, effectivePop + 20)})`
+            ? `Dante (${effectiveW}w) อิ่มตัวหลัง Shock ${shockCyclesSincePB} รอบ / ${stuckDesc} → หยุดเขย่า (คงเวลาปัจจุบันหรือสลับไปฝึก/ทวนสนามอื่นใน Dante Hub)`
+            : `สมองขนาดใหญ่ (${effectiveW}w) อิ่มตัวหลัง Shock ${shockCyclesSincePB} รอบ / ${stuckDesc} → หยุดเขย่า (ปิดจ๊อบสนามนี้ หรือเพิ่ม Pop เป็น ${Math.max(60, effectivePop + 20)})`
         });
       }
 
@@ -6710,6 +6744,13 @@
         dropPer10Gen: Number(dropPer10Gen.toFixed(2)),
         lastStepDrop: Number(lastStepDrop.toFixed(2)),
         holdPhase1ForMomentum,
+        anchorGen,
+        anchorTime,
+        creepGens,
+        creepDrop: Number(creepDrop.toFixed(2)),
+        creepRatePer10Gen: Number(creepRatePer10Gen.toFixed(4)),
+        minCreepRate: Number(minCreepRate.toFixed(4)),
+        isMicroCreep,
         shockCyclesSincePB,
         shockLevel,
         shockExhausted,
@@ -7445,7 +7486,7 @@
       }
       else if (effectiveObsTags.includes("stuck_cant_finish") || (isDnfEval && feedback.neverFinishedYet)) autoPhaseKey = "p1";
       else if (effectiveObsTags.includes("almost_perfect") && evalTimeSec > 0) autoPhaseKey = "p3";
-      else if (stag >= 20 && !feedback.shockExhausted && (evalTimeSec > 0 || (stagInfo && stagInfo.bestTime))) autoPhaseKey = "shock";
+      else if ((stag >= 20 || feedback.isMicroCreep) && !feedback.shockExhausted && (evalTimeSec > 0 || (stagInfo && stagInfo.bestTime))) autoPhaseKey = "shock";
       else if (gapGoldPct !== null && gapGoldPct <= 0.005) autoPhaseKey = "p3";
       else if (gapGoldPct !== null && gapGoldPct <= 0.06) autoPhaseKey = "p2";
       else if (evalGen >= p1EndGen) {
@@ -7476,7 +7517,12 @@
       if (isDnfEval && feedback.neverFinishedYet && activePhaseKey === "p1") {
         res.note = `🚧 ยังวิ่งไม่จบ (DNF @ Gen ${evalGen}) → คง Phase 1 เพื่อหาทางเข้าเส้นชัยให้ได้ก่อน`;
       } else if (feedback.shockExhausted && phaseOverride === "auto") {
-        res.note = `🛑 ครบโควตา Mini Shock 2 รอบแล้วยังนิ่ง (ค้าง ${stag} Gen) → หยุดเขย่าและดึงกลับ ${activePhaseKey === "p3" ? "Phase 3" : "Phase 2"} แล้ว (ดูคำแนะนำปิดจ๊อบ/อัปเกรดสมองใน Brain Audit)`;
+        const reasonTxt = (feedback.isMicroCreep && stag < 20)
+          ? `คืบช้า -${feedback.creepRatePer10Gen.toFixed(3)}s/10G มา ${feedback.creepGens} Gen`
+          : `ค้าง ${stag} Gen`;
+        res.note = `🛑 ครบโควตา Mini Shock 2 รอบแล้ว (${reasonTxt}) → หยุดเขย่าและดึงกลับ ${activePhaseKey === "p3" ? "Phase 3" : "Phase 2"} แล้ว (ดูคำแนะนำปิดจ๊อบ/อัปเกรดสมองใน Brain Audit)`;
+      } else if (activePhaseKey === "shock" && feedback.isMicroCreep && stag < 20) {
+        res.note = `🐌 ตรวจพบอาการ Micro-creep (คืบแค่ -${feedback.creepDrop.toFixed(2)}s ใน ${feedback.creepGens} Gen • -${feedback.creepRatePer10Gen.toFixed(3)}s/10G) → สับเข้า Mini Shock${feedback.shockLevel >= 2 ? " Lv.2" : ""} อัตโนมัติเพื่อเขย่าหาไลน์ใหม่`;
       } else if (momentumHeldP1 && activePhaseKey === "p1") {
         res.note = `🚀 เวลายังไหลลงแรง (-${feedback.dropPer10Gen.toFixed(2)}s / 10 Gen) → ชะลอ Phase 2 ไว้ก่อน ปล่อยรัน Phase 1 ต่อ`;
       }
@@ -7504,7 +7550,8 @@
       const dgNote = danteGuard
         ? ` | Dante Guard Lv.${danteGuard.level} (จำสนามอื่น ${danteGuard.otherMastered} สนาม${danteGuard.isRehearsal ? ", Rehearsal" : ""})`
         : "";
-      const fbLine = `Feedback Loop: Velocity ${feedback.dropPer10Gen >= 0 ? "-" : "+"}${Math.abs(feedback.dropPer10Gen).toFixed(2)}s/10Gen | Shock Cycles ${feedback.shockCyclesSincePB} | Next Coach Gen: ${coachSched.targetGen} (${coachSched.reason})${dgNote}\n`;
+      const creepMath = feedback.isMicroCreep ? ` | 🐌 MicroCreep (${feedback.creepGens}G, -${feedback.creepRatePer10Gen.toFixed(3)}s/10G < ${feedback.minCreepRate.toFixed(3)})` : "";
+      const fbLine = `Feedback Loop: Velocity ${feedback.dropPer10Gen >= 0 ? "-" : "+"}${Math.abs(feedback.dropPer10Gen).toFixed(2)}s/10Gen | Shock Cycles ${feedback.shockCyclesSincePB}${feedback.shockExhausted ? " [STOP]" : ""}${creepMath} | Next Coach Gen: ${coachSched.targetGen} (${coachSched.reason})${dgNote}\n`;
       const obsLine = effectiveObsTags.length > 0
         ? `On-Site Fix: ${effectiveObsTags.map(id => (OBSERVATIONS.find(o => o.id === id) || {}).short || id).join(", ")}${obsCommentText.trim() ? ` ("${obsCommentText.trim()}")` : ""}\n`
         : "";
@@ -7599,12 +7646,23 @@
           const stagStrip = document.getElementById("stagLiveStrip");
           const stagCnt = document.getElementById("stagLiveCount");
           const stagLiveH = document.getElementById("stagLiveHint");
-          if (stagCnt) stagCnt.textContent = `${r.stag} Gen${autoStagEnabled ? "" : " (แก้เอง)"}`;
-          if (stagLiveH) stagLiveH.textContent = autoStagEnabled ? r.stagInfo.hint : "โหมดกรอก Stagnant เอง";
+          const isCreepAlert = !!(r.feedback && r.feedback.isMicroCreep && r.stag < 20);
+          if (stagCnt) {
+            stagCnt.textContent = isCreepAlert
+              ? `${r.stag} Gen (🐌 คืบ ${r.feedback.creepGens}G)`
+              : `${r.stag} Gen${autoStagEnabled ? "" : " (แก้เอง)"}`;
+          }
+          if (stagLiveH) {
+            stagLiveH.textContent = isCreepAlert
+              ? `Micro-creep: -${r.feedback.creepDrop.toFixed(2)}s ใน ${r.feedback.creepGens}G (-${r.feedback.creepRatePer10Gen.toFixed(3)}s/10G)`
+              : (autoStagEnabled ? r.stagInfo.hint : "โหมดกรอก Stagnant เอง");
+          }
           if (stagStrip) {
-            const stCls = autoStagEnabled
-              ? (r.stagInfo.status === "pb" ? "pb" : (r.stagInfo.status === "shock" ? "shock" : (r.stagInfo.status === "warn" ? "warn" : "")))
-              : "";
+            const stCls = isCreepAlert
+              ? "shock"
+              : (autoStagEnabled
+                  ? (r.stagInfo.status === "pb" ? "pb" : (r.stagInfo.status === "shock" ? "shock" : (r.stagInfo.status === "warn" ? "warn" : "")))
+                  : "");
             stagStrip.className = `stag-live-strip ${stCls}`;
           }
         }
@@ -7697,11 +7755,15 @@
           dirBox.className = "coach-directive";
           dirBox.innerHTML = `👁️ กำลังพรีวิวผล <strong>Gen ${r.inputGen}</strong> — กด <strong>Enter</strong> เพื่อบันทึกและรับรอบนัดถัดไป`;
         } else if (r.feedback && r.feedback.shockExhausted && phaseOverride === "auto") {
+          const exReason = (r.feedback.isMicroCreep && r.stag < 20) ? `คืบช้า ${r.feedback.creepGens} Gen` : `ค้าง ${r.stag} Gen`;
           dirBox.className = "coach-directive shock";
-          dirBox.innerHTML = `🛑 <strong>หยุดเขย่าแล้ว (Shock ครบ ${r.feedback.shockCyclesSincePB} รอบ • ค้าง ${r.stag} Gen)</strong> — แนะนำปิดจ๊อบหรืออัปเกรดสมองตามกรอบ Brain Audit (หรือลองขัดต่อเบาๆ ถึง Gen ${nextG})`;
+          dirBox.innerHTML = `🛑 <strong>หยุดเขย่าแล้ว (Shock ครบ ${r.feedback.shockCyclesSincePB} รอบ • ${exReason})</strong> — แนะนำปิดจ๊อบหรืออัปเกรดสมองตามกรอบ Brain Audit (หรือลองขัดต่อเบาๆ ถึง Gen ${nextG})`;
         } else if (r.phaseKey === "shock") {
+          const creepTag = (r.feedback && r.feedback.isMicroCreep && r.stag < 20)
+            ? ` • 🐌 ตรวจพบ Micro-creep (${r.feedback.creepGens}G)`
+            : "";
           dirBox.className = "coach-directive shock";
-          dirBox.innerHTML = `⚡ <strong>เข้าโหมด Mini Shock${r.feedback && r.feedback.shockLevel >= 2 ? " Lv.2 (รอบสุดท้าย)" : ""}!</strong> ปรับตัวที่เรืองแสงฝั่งขวา แล้วปล่อยรันถึง <strong>Gen ${nextG}</strong> ค่อยกลับมากรอก`;
+          dirBox.innerHTML = `⚡ <strong>เข้าโหมด Mini Shock${r.feedback && r.feedback.shockLevel >= 2 ? " Lv.2 (รอบสุดท้าย)" : ""}${creepTag}!</strong> ปรับตัวที่เรืองแสงฝั่งขวา แล้วปล่อยรันถึง <strong>Gen ${nextG}</strong> ค่อยกลับมากรอก`;
         } else if (!r.lastLog) {
           dirBox.className = "coach-directive ready";
           dirBox.innerHTML = `🚀 ตั้งสไลเดอร์เริ่มต้นฝั่งขวา แล้วปล่อยรันถึง <strong>Gen ${nextG}</strong> ค่อยกลับมากรอก`;
@@ -7738,7 +7800,10 @@
             : `🔴 Brain Audit พบปัญหาสมอง (ดูกรอบเตือนด้านล่าง)`;
         } else if (r.phaseKey === "shock") {
           lineCls += " crit";
-          mainMsg = `⚡ Mini Shock${fb.shockLevel >= 2 ? " Lv.2 (รอบสุดท้ายก่อนตัดสินเพดาน)" : " (รอบ 1/2)"} — เขย่าถึง Gen ${coachTargetGen || r.coachSched.targetGen} แล้วดึงกลับ Phase 3`;
+          const creepWhy = (fb.isMicroCreep && r.stag < 20)
+            ? ` [🐌 Micro-creep: -${fb.creepRatePer10Gen.toFixed(3)}s/10G มา ${fb.creepGens}G]`
+            : "";
+          mainMsg = `⚡ Mini Shock${fb.shockLevel >= 2 ? " Lv.2 (รอบสุดท้าย)" : " (รอบ 1/2)"}${creepWhy} — เขย่าถึง Gen ${coachTargetGen || r.coachSched.targetGen} แล้วดึงกลับ Phase 3`;
         } else if (fb.worstSev === "warn") {
           lineCls += " warn";
           mainMsg = fb.shockExhausted
@@ -7783,9 +7848,12 @@
         if (r.phaseKey === "shock") {
           const p3 = r.p3Preview;
           const p3Summary = `Progress 0 | Finish 2 | Lap 10 | Speed 0 | Wall ${fmtHalf(p3.penalties[2].val)} • Elites ${p3.elites} | Rate ${p3.rate}% | Str ${p3.strength.toFixed(2)} | Cross ${p3.crossover}%`;
+          const shockTitle = (fb.isMicroCreep && r.stag < 20)
+            ? `⚡ Mini Shock (🐌 Auto จาก Micro-creep: -${fb.creepDrop.toFixed(2)}s ใน ${fb.creepGens}G) — ปล่อยรันถึง Gen ${coachTargetGen || r.coachSched.targetGen} แล้วดึงกลับ Phase 3`
+            : `⚡ โหมด Mini Shock: ปล่อยรันถึง Gen ${coachTargetGen || r.coachSched.targetGen} แล้วรีบดึงกลับ Phase 3`;
           shockEl.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <strong>⚡ โหมด Mini Shock: ปล่อยรันถึง Gen ${coachTargetGen || r.coachSched.targetGen} แล้วรีบดึงกลับ Phase 3</strong>
+              <strong>${shockTitle}</strong>
               <button type="button" class="primary" style="padding:5px 11px;font-size:0.74rem;" onclick="finishShockToPhase3()">✅ จบ Shock → ดึงกลับ Phase 3</button>
             </div>
             <div class="preview-strip" style="padding:6px 9px;font-size:0.73rem;">ค่า Phase 3 เตรียมดึงกลับ: ${p3Summary}</div>
@@ -8228,7 +8296,7 @@
         physStr ? `- ${physStr}` : null,
         `- Brain Recommended: ${formatBrainLine(recBrain)}`,
         `- Brain Actual (${actBrain.isCustom ? "Custom" : "Auto"}): ${formatBrainLine(actBrain)}`,
-        `- State: ${r.phase} [${phaseOverride.toUpperCase()}] | W: ${r.effectiveW} | Pop: ${r.effectivePop} | Gen: ${r.evalGen} | Time: ${r.timeSec > 0 ? fmtTime(r.timeSec) : (r.evalGen > 0 ? "DNF" : "-")} | Stag: ${r.stag} | Vel: ${velStr} | ShockSincePB: ${fb.shockCyclesSincePB}${fb.shockExhausted ? " [EXHAUSTED→STOP]" : ""} | NextCoachGen: ${coachTargetGen || r.coachSched.targetGen}`,
+        `- State: ${r.phase} [${phaseOverride.toUpperCase()}] | W: ${r.effectiveW} | Pop: ${r.effectivePop} | Gen: ${r.evalGen} | Time: ${r.timeSec > 0 ? fmtTime(r.timeSec) : (r.evalGen > 0 ? "DNF" : "-")} | Stag: ${r.stag} | Vel: ${velStr} | ShockSincePB: ${fb.shockCyclesSincePB}${fb.shockExhausted ? " [EXHAUSTED→STOP]" : ""}${fb.isMicroCreep ? ` | MicroCreep: YES (${fb.creepGens}G, -${fb.creepRatePer10Gen.toFixed(3)}s/10G < ${fb.minCreepRate.toFixed(3)})` : ""} | NextCoachGen: ${coachTargetGen || r.coachSched.targetGen}`,
         danteLine ? `- ${danteLine}` : null,
         obsSummary ? `- ${obsSummary}` : null,
         `- Brain Audit (${auditTitle}):`,
