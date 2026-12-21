@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v19</title>
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v20</title>
   <style>
     :root {
       --bg: #0F172A;
@@ -1523,6 +1523,408 @@
       text-transform: uppercase;
     }
 
+    /* v20 Ultra-Clean 1-Screen Coach & Slider Diff UI */
+    .console-grid-v20 {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 920px) {
+      .console-grid-v20 { grid-template-columns: 1fr; }
+    }
+
+    .track-top-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .track-top-row select {
+      flex: 1;
+      padding: 8px 10px;
+      font-size: 0.84rem;
+    }
+
+    .icon-btn {
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-dark);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .icon-btn:hover { border-color: var(--accent); opacity: 0.95; }
+    .icon-btn.ok { border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.14); color: #6EE7B7; }
+
+    .compact-meta-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-radius: 11px;
+      padding: 7px 10px;
+    }
+
+    .model-pills {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--surface);
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid var(--border-soft);
+    }
+
+    .model-pill {
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .model-pill.active.virgil {
+      background: rgba(245, 158, 11, 0.22);
+      color: #FDE68A;
+    }
+
+    .model-pill.active.dante {
+      background: rgba(56, 189, 248, 0.22);
+      color: #BAE6FD;
+    }
+
+    .goal-mini {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .track-sub-line {
+      font-size: 0.71rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 0 2px;
+    }
+
+    /* Pre-start Hero Box */
+    .coach-prestart {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: center;
+      padding: 6px 2px;
+    }
+
+    .coach-prestart-title {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .coach-prestart-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .coach-start-btn {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #38BDF8, #22D3EE);
+      color: #0B1220;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(56, 189, 248, 0.28);
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    .coach-start-btn:hover { opacity: 0.94; }
+    .coach-start-btn:active { transform: scale(0.985); }
+
+    .link-subtle {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      padding: 2px;
+    }
+
+    .link-subtle:hover { color: var(--accent); }
+
+    /* Active Coach Box */
+    .coach-directive {
+      background: rgba(56, 189, 248, 0.10);
+      border: 1px solid rgba(56, 189, 248, 0.30);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.77rem;
+      color: #BAE6FD;
+      line-height: 1.42;
+    }
+
+    .coach-directive.ready {
+      background: rgba(16, 185, 129, 0.10);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: #A7F3D0;
+    }
+
+    .coach-directive.shock {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.42);
+      color: #FECACA;
+    }
+
+    .coach-ask-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .coach-ask-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .inline-gen-input {
+      width: 72px !important;
+      padding: 5px 8px !important;
+      font-size: 0.94rem !important;
+      text-align: center;
+      border-color: rgba(56, 189, 248, 0.55) !important;
+      color: var(--accent) !important;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .coach-reason-tag {
+      font-size: 0.67rem;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--surface);
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border-soft);
+    }
+
+    /* Right Panel Compact Header & 1-Line Status Strip */
+    .right-top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .phase-pills-mini {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--surface-dark);
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .phase-pill-mini {
+      padding: 4px 9px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .phase-pill-mini:hover { color: var(--text); }
+    .phase-pill-mini.active { background: var(--accent); color: #0B1220; }
+    .phase-pill-mini.active.p2 { background: var(--amber); color: #0B1220; }
+    .phase-pill-mini.active.p3 { background: var(--green); color: #0B1220; }
+    .phase-pill-mini.active.shock { background: var(--red); color: #F8FAFC; }
+
+    .status-line-v20 {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-left: 3px solid var(--green);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      color: #E2E8F0;
+    }
+
+    .status-line-v20.info  { border-left-color: var(--accent); }
+    .status-line-v20.warn  { border-left-color: var(--amber); background: rgba(245, 158, 11, 0.08); }
+    .status-line-v20.crit  { border-left-color: var(--red);   background: rgba(239, 68, 68, 0.10); }
+
+    .diff-summary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.75rem;
+    }
+
+    .diff-count-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 800;
+    }
+
+    .diff-count-pill.has-changes {
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #7DD3FC;
+    }
+
+    .diff-count-pill.no-changes {
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #6EE7B7;
+    }
+
+    .diff-count-pill.preview {
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      color: #FDE68A;
+    }
+
+    /* Slider Diff Highlighting */
+    .param-row.unchanged {
+      opacity: 0.42;
+      background: rgba(15, 23, 42, 0.35);
+      border-color: rgba(38, 51, 72, 0.45);
+      transition: opacity 0.15s ease;
+    }
+
+    .param-row.unchanged:hover {
+      opacity: 0.92;
+    }
+
+    .param-row.changed {
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.72);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.18);
+    }
+
+    .param-row.changed .p-name {
+      color: #F8FAFC;
+      font-weight: 800;
+    }
+
+    .param-row.changed .p-val {
+      color: #7DD3FC;
+    }
+
+    .prev-arrow {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #94A3B8;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .prev-arrow s {
+      opacity: 0.75;
+    }
+
+    /* Compact Chart & Collapsible Log Table */
+    .chart-card-v20 {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 13px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .chart-wrap-v20 {
+      width: 100%;
+      height: 122px;
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-radius: 11px;
+      padding: 6px;
+    }
+
+    .log-drawer {
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+
+    .log-drawer summary {
+      cursor: pointer;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #CBD5E1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      list-style: none;
+    }
+
+    .log-drawer summary::-webkit-details-marker { display: none; }
+
+    .shock-action-strip {
+      display: none;
+      background: rgba(239, 68, 68, 0.10);
+      border: 1px solid rgba(239, 68, 68, 0.42);
+      border-radius: 11px;
+      padding: 10px 12px;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 0.78rem;
+      color: #FECACA;
+    }
+
+    .shock-action-strip.show {
+      display: flex;
+    }
+
     .io-tab.active {
       background: var(--accent);
       color: #0B1220;
@@ -1534,8 +1936,8 @@
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v19</h1>
-        <p>กริด 16×16 • โหมดกรอกคลีนทุก 10 Gen (จบ/ไม่จบ + เวลา) • Closed-Loop Feedback &amp; Brain Audit อัตโนมัติ</p>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v20</h1>
+        <p>กริด 16×16 • โค้ชนัด Gen อัตโนมัติ (เริ่ม Gen 0 → ถามผลตามจังหวะ) • ไฮไลต์เฉพาะสไลเดอร์ที่เปลี่ยน</p>
       </div>
       <div class="header-actions">
         <button type="button" id="syncPillBtn" class="sync-pill" onclick="toggleSyncPanel()" title="ตั้งค่าซิงก์ข้อมูลส่วนตัวขึ้น GitHub Secret Gist">
@@ -1783,102 +2185,102 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- VIEW 2: AI TUNING CONSOLE (Driven Directly by 16x16 Grid Analysis)    -->
+    <!-- VIEW 2: AI TUNING CONSOLE (v20 Ultra-Clean 1-Screen Coach Mode)     -->
     <!-- ===================================================================== -->
     <div id="viewConsole" class="view-section">
-      <div class="grid-main">
-        <!-- Left Panel -->
-        <section class="card">
-          <div class="card-header">
-            <h2>1. สนาม &amp; บันทึกผลรอบ Checkpoint</h2>
-            <div class="btn-row">
-              <button type="button" class="success" style="padding:5px 10px;font-size:0.74rem;" onclick="saveCurrentTrack(false)">💾 เมมสนาม</button>
-              <button type="button" class="secondary" style="padding:5px 10px;font-size:0.74rem;" onclick="switchView('builder')">← แก้ไขกริด</button>
-            </div>
-          </div>
-
-          <div>
+      <div class="console-grid-v20">
+        <!-- Left Panel: Track Strip + Coach Checkpoint Card + 2 Collapsibles -->
+        <section class="card" style="gap:10px;padding:14px;">
+          <!-- Row 1: Track Selector + Quick Save / Grid -->
+          <div class="track-top-row">
             <select id="consoleTrackSelect" onchange="onConsoleTrackSelectChange()"></select>
+            <button type="button" class="icon-btn ok" title="เมมสนามนี้ลงคลัง" onclick="saveCurrentTrack(false)">💾</button>
+            <button type="button" class="icon-btn" title="กลับไปแก้กริด 16×16" onclick="switchView('builder')">🗺️</button>
           </div>
 
-          <div class="badge-group">
-            <span id="tierBadge" class="badge neutral">Direct • 16w</span>
-            <span id="phaseBadge" class="badge">รอรับค่าพารามิเตอร์</span>
-            <span id="medalStatusBadge" class="badge neutral" style="display:none;">-</span>
+          <!-- Row 2: Model Switch + Gold / Target Goals -->
+          <div class="compact-meta-bar">
+            <div class="model-pills">
+              <button type="button" id="btnVirgil" class="model-pill active virgil" onclick="setModel('Virgil')">Virgil</button>
+              <button type="button" id="btnDante" class="model-pill dante" onclick="setModel('Dante')">Dante</button>
+            </div>
+            <div id="goalMiniStrip" class="goal-mini">
+              <span class="m-gold">🥇 -</span>
+              <span class="m-fast">⚡ -</span>
+            </div>
           </div>
 
-          <div class="model-switch">
-            <button type="button" id="btnVirgil" class="model-btn active virgil" onclick="setModel('Virgil')">
-              <strong>Virgil</strong>
-              <span>สมองเฉพาะสนามจากกริด 16×16</span>
-            </button>
-            <button type="button" id="btnDante" class="model-btn" onclick="setModel('Dante')">
-              <strong>Dante</strong>
-              <span>Generalist ข้ามสนาม (512w)</span>
-            </button>
+          <div class="track-sub-line">
+            <span id="trackSubMeta">Sprint • 0 m</span>
+            <div class="badge-group" style="gap:4px;">
+              <span id="tierBadge" class="badge neutral" style="padding:2px 7px;font-size:0.66rem;">Direct • 16w</span>
+              <span id="medalStatusBadge" class="badge neutral" style="display:none;padding:2px 7px;font-size:0.66rem;">-</span>
+            </div>
           </div>
 
-          <div id="trackMeta" class="track-meta"></div>
-
-          <!-- PRIMARY CLEAN CHECKPOINT ENTRY CARD -->
+          <!-- HERO CARD: AI COACH CHECKPOINT FLOW -->
           <div class="checkpoint-card">
-            <div class="cp-head">
-              <span id="nextCheckpointLabel" class="cp-next-label">🎯 นัดกรอกรอบถัดไป: Gen 10</span>
-              <div class="cadence-pills" title="ระยะห่างรอบที่นัดกรอก">
-                <button type="button" id="cad_5" class="cadence-pill" onclick="setCheckpointStep(5)">ทุก 5</button>
-                <button type="button" id="cad_10" class="cadence-pill active" onclick="setCheckpointStep(10)">ทุก 10</button>
-                <button type="button" id="cad_15" class="cadence-pill" onclick="setCheckpointStep(15)">ทุก 15</button>
+            <!-- State A: Pre-start (Gen 0) -->
+            <div id="coachPreStartBox" class="coach-prestart">
+              <div class="coach-prestart-title">🎬 พร้อมเริ่มเทรนที่ Gen 0</div>
+              <div id="coachPreStartSub" class="coach-prestart-sub">
+                ตั้งสไลเดอร์ฝั่งขวาตามค่าเริ่มต้น แล้วกดปุ่มด้านล่างเพื่อเริ่มให้ระบบคำนวณรอบที่จะถามผลเอง
               </div>
+              <button type="button" class="coach-start-btn" onclick="startTrainingSession()">▶ เริ่มเทรนแล้ว (Gen 0)</button>
+              <button type="button" class="link-subtle" onclick="resumeExistingSession()">หรือมี Gen ที่กำลังรันค้างอยู่แล้ว? กดเพื่อกรอกผลทันที</button>
             </div>
 
-            <div class="cp-gen-row">
-              <div>
-                <label for="genInput">Gen ที่กรอก</label>
-                <input id="genInput" type="number" min="0" step="1" value="0" oninput="onConsoleInputChanged()" onkeydown="handleQuickLogKey(event)" />
+            <!-- State B: Active Coach Loop -->
+            <div id="coachActiveBox" style="display:none;flex-direction:column;gap:9px;">
+              <div id="coachDirectiveBox" class="coach-directive">
+                🚀 ตั้งสไลเดอร์ฝั่งขวา แล้วปล่อยรันถึง Gen 10 ค่อยกลับมากรอก
               </div>
-              <button type="button" id="btnNextCheckpoint" class="cp-jump-btn" onclick="goToNextCheckpoint()">⏭️ ไปรอบ Gen 10</button>
-            </div>
 
-            <div>
-              <label>ผลลัพธ์ของรอบนี้</label>
+              <div class="coach-ask-row">
+                <div class="coach-ask-label">
+                  <span>ผลที่ Gen</span>
+                  <input id="genInput" class="inline-gen-input" type="number" min="0" step="1" value="10" oninput="onCoachInputEdited()" onkeydown="handleQuickLogKey(event)" title="ระบบนัดให้อัตโนมัติ (แก้เลขได้ถ้าเผลอ Pause เลย/ก่อน)" />
+                </div>
+                <span id="coachReasonTag" class="coach-reason-tag">+10 Gen • เปิดหัว</span>
+              </div>
+
               <div class="status-toggle-grid">
-                <button type="button" id="btnStatusFinish" class="status-toggle-btn active fin" onclick="setRunStatus('finished')">🏁 วิ่งจบ (มีเวลา)</button>
+                <button type="button" id="btnStatusFinish" class="status-toggle-btn active fin" onclick="setRunStatus('finished')">🏁 วิ่งจบ</button>
                 <button type="button" id="btnStatusDnf" class="status-toggle-btn dnf" onclick="setRunStatus('dnf')">🚧 ไม่จบ (DNF)</button>
               </div>
-            </div>
 
-            <div id="lapTimeWrap">
-              <label for="timeInput">Best Lap Time (กด Enter เพื่อบันทึกทันที)</label>
-              <input id="timeInput" type="text" value="" placeholder="เช่น 0:06.55 หรือ 6.55" oninput="onConsoleInputChanged()" onkeydown="handleQuickLogKey(event)" />
-            </div>
+              <div id="lapTimeWrap">
+                <input id="timeInput" type="text" value="" placeholder="พิมพ์เวลาต่อรอบ เช่น 6.85 แล้วกด Enter" oninput="onCoachInputEdited()" onkeydown="handleQuickLogKey(event)" />
+              </div>
 
-            <div id="dnfNoteStrip" class="dnf-note-strip">
-              🚧 โหมดวิ่งไม่จบ (DNF) — กดบันทึกได้เลย ไม่ต้องกรอกเวลา
-            </div>
+              <div id="dnfNoteStrip" class="dnf-note-strip">
+                🚧 วิ่งไม่จบ (DNF) — กดบันทึกได้เลยไม่ต้องใส่เวลา
+              </div>
 
-            <div id="stagLiveStrip" class="stag-live-strip">
-              <span>⏳ ค้าง: <strong id="stagLiveCount">0 Gen</strong></span>
-              <span id="stagLiveHint">บันทึก Log แรกเพื่อเริ่มนับอัตโนมัติ</span>
-            </div>
+              <div id="stagLiveStrip" class="stag-live-strip">
+                <span>⏳ ค้าง: <strong id="stagLiveCount">0 Gen</strong></span>
+                <span id="stagLiveHint">รอผลรอบแรก</span>
+              </div>
 
-            <button type="button" id="btnPrimaryLog" class="primary" style="width:100%;padding:11px 14px;font-size:0.88rem;" onclick="logRun()">✅ บันทึก &amp; คำนวณค่าจูน (Enter)</button>
+              <button type="button" id="btnPrimaryLog" class="primary" style="width:100%;padding:10px 14px;font-size:0.86rem;" onclick="logRun()">✅ บันทึกผล Gen 10 &amp; รับค่าถัดไป (Enter)</button>
+            </div>
           </div>
 
-          <!-- COLLAPSIBLE 1: ONE-TIME TRACK / BRAIN / TARGET SETUP -->
+          <!-- COLLAPSIBLE 1: ONE-TIME SETUP (BRAIN / WEIGHTS / POP / TARGET) -->
           <details id="setupDetails" class="actual-brain-box">
             <summary>
-              <span id="setupSummaryText">⚙️ ตั้งค่าสมอง &amp; เป้าเวลา: 14w • Pop 40</span>
+              <span id="setupSummaryText">⚙️ ตั้งค่า: 14w • Pop 40</span>
               <span id="actualBrainTag" class="badge neutral" style="padding:2px 7px;font-size:0.64rem;">ตามแนะนำ</span>
             </summary>
 
             <div class="actual-brain-grid" style="margin-top:10px;">
               <div>
                 <label for="weightsInput">Weights (สมอง)</label>
-                <input id="weightsInput" type="number" min="0" step="1" value="0" oninput="onConsoleInputChanged()" />
+                <input id="weightsInput" type="number" min="0" step="1" value="0" oninput="onSetupInputChanged()" />
               </div>
               <div>
                 <label for="popInput">Cars / Gen (Pop)</label>
-                <input id="popInput" type="number" min="0" step="1" value="0" oninput="onConsoleInputChanged()" />
+                <input id="popInput" type="number" min="0" step="1" value="0" oninput="onSetupInputChanged()" />
               </div>
               <div>
                 <label for="targetInput">⚡ เป้าเร็วสุดที่คาดไว้</label>
@@ -1946,13 +2348,13 @@
               </div>
             </div>
 
-            <div id="brainSpecBox" class="alert-box info" style="margin-top:10px;"></div>
+            <div id="brainSpecBox" class="alert-box info" style="margin-top:10px;font-size:0.76rem;padding:9px 11px;"></div>
             <div class="btn-row" style="margin-top:8px;justify-content:flex-end;">
-              <button type="button" class="danger" style="padding:5px 10px;font-size:0.72rem;" onclick="resetInputs()">ล้างค่าเทรนเป็น 0</button>
+              <button type="button" class="danger" style="padding:5px 10px;font-size:0.72rem;" onclick="resetInputs()">🔄 เริ่มรอบใหม่ (กลับ Gen 0)</button>
             </div>
           </details>
 
-          <!-- COLLAPSIBLE 2: OPTIONAL ON-SITE SYMPTOMS / COMMENTS (HIDDEN BY DEFAULT) -->
+          <!-- COLLAPSIBLE 2: OPTIONAL ON-SITE SYMPTOMS / COMMENTS -->
           <details id="obsDetails" class="actual-brain-box">
             <summary>
               <span>🔧 แก้ไขหน้างาน / คอมเม้น (เฉพาะตอนรถติดหล่ม)</span>
@@ -1970,86 +2372,91 @@
           </details>
         </section>
 
-        <!-- Right Panel -->
-        <section class="card">
-          <div class="card-header">
-            <h2>2. ค่าจูนแนะนำ (เรียงตรงตามสไลเดอร์ในเกม)</h2>
-            <button type="button" class="secondary" style="padding:6px 12px;font-size:0.76rem;" onclick="copySettings()">คัดลอกค่าตั้งทั้งหมด</button>
-          </div>
-
-          <div>
-            <label>เลือกโหมดคำนวณ (กดสลับดูค่าเฟสอื่นได้ตลอด)</label>
-            <div class="phase-tabs">
-              <button type="button" id="tab_auto" class="phase-tab active" onclick="setPhaseOverride('auto')">
-                Auto<span>เลือกให้เอง</span>
-              </button>
-              <button type="button" id="tab_p1" class="phase-tab" onclick="setPhaseOverride('p1')">
-                Phase 1<span>เปิดหัว / หาทาง</span>
-              </button>
-              <button type="button" id="tab_p2" class="phase-tab p2" onclick="setPhaseOverride('p2')">
-                Phase 2<span>บีบไลน์ Apex</span>
-              </button>
-              <button type="button" id="tab_p3" class="phase-tab p3" onclick="setPhaseOverride('p3')">
-                Phase 3<span>รีด WR เสี้ยววิ</span>
-              </button>
-              <button type="button" id="tab_shock" class="phase-tab shock" onclick="setPhaseOverride('shock')">
-                Mini Shock<span>เขย่าทะลุหลุม</span>
-              </button>
+        <!-- Right Panel: SLIDERS ON TOP + DIFF HIGHLIGHT + SILENT-UNTIL-NEEDED ALERTS -->
+        <section class="card" style="gap:10px;padding:14px 16px;">
+          <div class="right-top-bar">
+            <div class="btn-row" style="gap:8px;">
+              <span id="phaseBadge" class="badge">Phase 1 — Explore</span>
+              <div class="phase-pills-mini" title="สลับดูค่าเฟสอื่นด้วยมือได้ตลอด">
+                <button type="button" id="tab_auto" class="phase-pill-mini active" onclick="setPhaseOverride('auto')">Auto</button>
+                <button type="button" id="tab_p1" class="phase-pill-mini" onclick="setPhaseOverride('p1')">P1</button>
+                <button type="button" id="tab_p2" class="phase-pill-mini p2" onclick="setPhaseOverride('p2')">P2</button>
+                <button type="button" id="tab_p3" class="phase-pill-mini p3" onclick="setPhaseOverride('p3')">P3</button>
+                <button type="button" id="tab_shock" class="phase-pill-mini shock" onclick="setPhaseOverride('shock')">Shock</button>
+              </div>
             </div>
+            <button type="button" class="secondary" style="padding:5px 11px;font-size:0.74rem;" onclick="copySettings()">📋 คัดลอกค่าตั้ง</button>
           </div>
 
-          <div id="statusAlert" class="alert-box"></div>
-          <div id="brainAuditCard" class="audit-card"></div>
-          <div id="fieldFixBanner" class="field-fix-banner"></div>
-          <div id="nextStepBox" class="next-step-box"></div>
+          <!-- 1-Line Clean Status Bar -->
+          <div id="statusLineV20" class="status-line-v20 info">
+            <span id="statusLineText">ตั้งสไลเดอร์เริ่มต้นตามด้านล่าง แล้วกด "▶ เริ่มเทรน (Gen 0)"</span>
+            <span id="statusLineMetric" style="font-size:0.72rem;color:var(--muted);font-variant-numeric:tabular-nums;"></span>
+          </div>
 
+          <!-- Conditional Alerts: ONLY shown when Brain Audit warns/crits, Shock active, or Field Fix active -->
+          <div id="brainAuditCard" class="audit-card" style="display:none;"></div>
+          <div id="shockActionStrip" class="shock-action-strip"></div>
+          <div id="fieldFixBanner" class="field-fix-banner"></div>
+
+          <!-- Diff Summary Strip -->
+          <div class="diff-summary-row">
+            <span id="diffCountPill" class="diff-count-pill has-changes">✨ ค่าตั้งต้น Gen 0 (ตั้งตามตารางนี้)</span>
+            <span id="diffHintText" style="font-size:0.71rem;color:var(--muted);">ตัวที่ต้องปรับจะเรืองแสง • ตัวที่สีจางคือค่าเดิม</span>
+          </div>
+
+          <!-- HERO SLIDERS (3 Columns Directly Matching In-Game Order) -->
           <div class="param-columns">
             <div class="param-group">
               <div class="param-group-title"><span>REWARDS</span><span class="step-tag">step: 0.5</span></div>
-              <div id="rewardsList" style="display:flex;flex-direction:column;gap:7px;"></div>
+              <div id="rewardsList" style="display:flex;flex-direction:column;gap:6px;"></div>
             </div>
             <div class="param-group">
               <div class="param-group-title"><span>PENALTIES</span><span class="step-tag">step: 0.5</span></div>
-              <div id="penaltiesList" style="display:flex;flex-direction:column;gap:7px;"></div>
+              <div id="penaltiesList" style="display:flex;flex-direction:column;gap:6px;"></div>
             </div>
             <div class="param-group">
               <div class="param-group-title"><span>EVOLUTION</span><span class="step-tag">1 / 1% / 0.01 / 5%</span></div>
-              <div id="evolutionList" style="display:flex;flex-direction:column;gap:7px;"></div>
+              <div id="evolutionList" style="display:flex;flex-direction:column;gap:6px;"></div>
             </div>
           </div>
 
-          <details class="sync-help" style="padding:9px 12px;">
-            <summary>🧮 Math Breakdown (คลิกดูรายละเอียดสูตรคำนวณสด)</summary>
+          <details class="sync-help" style="padding:7px 11px;">
+            <summary>🧮 Math Breakdown (ดูสูตรคำนวณละเอียด)</summary>
             <div id="mathBox" class="math-box" style="margin-top:8px;"></div>
           </details>
         </section>
       </div>
 
-      <section class="card">
-        <div class="card-header">
-          <h2>3. Run Log &amp; กราฟพัฒนาการเวลา</h2>
-          <button type="button" class="danger" style="padding:6px 12px;font-size:0.76rem;" onclick="clearLogs()">ล้าง Log</button>
+      <!-- Bottom Compact Chart + Collapsible Run Log Drawer -->
+      <section class="chart-card-v20">
+        <div class="chart-wrap-v20">
+          <svg id="progressChart" viewBox="0 0 800 116" width="100%" height="100%" preserveAspectRatio="none"></svg>
         </div>
-        <div class="chart-wrap">
-          <svg id="progressChart" viewBox="0 0 800 135" width="100%" height="100%" preserveAspectRatio="none"></svg>
-        </div>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead>
-              <tr>
-                <th>Gen</th>
-                <th>โมเดล</th>
-                <th>Weights</th>
-                <th>เวลา (วิ)</th>
-                <th>ค้าง (Gen)</th>
-                <th>หมายเหตุ / อาการหน้างาน</th>
-                <th>เฟส / ค่าที่แนะนำ</th>
-                <th style="width:34px;"></th>
-              </tr>
-            </thead>
-            <tbody id="logTableBody"></tbody>
-          </table>
-        </div>
+
+        <details id="logTableDetails" class="log-drawer">
+          <summary>
+            <span id="logDrawerSummary">📜 ประวัติ Run Log (0 รอบ)</span>
+            <button type="button" class="danger" style="padding:3px 9px;font-size:0.7rem;" onclick="event.stopPropagation(); clearLogs();">ล้าง Log</button>
+          </summary>
+          <div style="overflow-x:auto;margin-top:8px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Gen</th>
+                  <th>โมเดล</th>
+                  <th>Weights</th>
+                  <th>เวลา (วิ)</th>
+                  <th>ค้าง (Gen)</th>
+                  <th>หมายเหตุ / อาการหน้างาน</th>
+                  <th>เฟส / ค่าที่แนะนำ</th>
+                  <th style="width:34px;"></th>
+                </tr>
+              </thead>
+              <tbody id="logTableBody"></tbody>
+            </table>
+          </div>
+        </details>
       </section>
     </div>
   </div>
@@ -3371,11 +3778,16 @@
         weights: wEl ? String(wEl.value ?? "0") : "0",
         pop: pEl ? String(pEl.value ?? "0") : "0",
         gen: gEl ? String(gEl.value ?? "0") : "0",
-        time: tEl ? String(tEl.value ?? "0") : "0",
+        time: tEl ? String(tEl.value ?? "") : "",
         stag: sEl ? String(sEl.value ?? "0") : "0",
         autoStag: autoStagEnabled !== false,
-        checkpointStep,
         runStatus,
+        trainingStarted: !!trainingStarted,
+        waitingForCheckpoint: !!waitingForCheckpoint,
+        coachTargetGen: Number(coachTargetGen) || 10,
+        coachTargetReason: String(coachTargetReason || ""),
+        lastAppliedParams: lastAppliedParams ? { ...lastAppliedParams } : null,
+        prevAppliedParams: prevAppliedParams ? { ...prevAppliedParams } : null,
         obsTags: [...selectedObsTags],
         obsComment: String(obsCommentText || ""),
         actualBrain: actualBrainCustom ? { ...actualBrainCustom } : null,
@@ -3398,16 +3810,10 @@
       };
       setVal("weightsInput", s.weights, "0");
       setVal("popInput", s.pop, "0");
-      setVal("genInput", s.gen, "0");
+      setVal("genInput", s.gen, "10");
       const rawT = (s.time !== undefined && s.time !== null && String(s.time) !== "0" && String(s.time).toLowerCase() !== "dnf") ? String(s.time) : "";
       setVal("timeInput", rawT, "");
       setVal("stagInput", s.stag, "0");
-
-      checkpointStep = [5, 10, 15].includes(Number(s.checkpointStep)) ? Number(s.checkpointStep) : 10;
-      [5, 10, 15].forEach(st => {
-        const p = document.getElementById("cad_" + st);
-        if (p) p.classList.toggle("active", st === checkpointStep);
-      });
 
       const inferredDnf = s.runStatus === "dnf" || String(s.time || "").trim().toLowerCase() === "dnf";
       runStatus = inferredDnf ? "dnf" : "finished";
@@ -3422,7 +3828,15 @@
       const cEl = document.getElementById("obsCommentInput");
       if (cEl) cEl.value = obsCommentText;
       actualBrainCustom = (s.actualBrain && typeof s.actualBrain === "object") ? { ...s.actualBrain } : null;
+
+      trainingStarted = !!s.trainingStarted;
+      waitingForCheckpoint = s.waitingForCheckpoint !== undefined ? !!s.waitingForCheckpoint : (trainingStarted && rawT === "" && runStatus === "finished");
+      coachTargetGen = Number(s.coachTargetGen) || Number(s.gen) || 10;
+      coachTargetReason = typeof s.coachTargetReason === "string" ? s.coachTargetReason : "";
+      lastAppliedParams = (s.lastAppliedParams && typeof s.lastAppliedParams === "object") ? { ...s.lastAppliedParams } : null;
+      prevAppliedParams = (s.prevAppliedParams && typeof s.prevAppliedParams === "object") ? { ...s.prevAppliedParams } : null;
       lastLoggedFix = null;
+
       renderObsUi();
 
       const po = ["auto", "p1", "p2", "p3", "shock"].includes(s.phaseOverride) ? s.phaseOverride : "auto";
@@ -3437,18 +3851,34 @@
       const logs = loadLogsForId(trackId);
       if (!logs || logs.length === 0) return null;
       const last = logs[logs.length - 1];
+      const model = last.model === "Dante" ? "Dante" : "Virgil";
+      const effW = Number(last.weights) || (model === "Dante" ? 512 : 16);
+      const sched = computeCoachNextSchedule({
+        lastGen: Number(last.gen) || 0,
+        phaseKey: last.phaseKey || "p1",
+        isDnf: !!(last.dnf || !last.time || last.time <= 0),
+        stag: Number(last.stag) || 0,
+        effectiveW: effW,
+        model,
+        p1EndGen: effW <= 24 ? 20 : (effW <= 150 ? 25 : 30)
+      });
       return {
-        model: last.model === "Dante" ? "Dante" : "Virgil",
+        model,
         weights: String(last.weights || 0),
         pop: "0",
-        gen: String(last.gen || 0),
-        time: last.time > 0 ? fmtTime(last.time) : "",
-        runStatus: (last.dnf || !last.time || last.time <= 0) ? "dnf" : "finished",
-        checkpointStep: 10,
+        gen: String(sched.targetGen),
+        time: "",
+        runStatus: "finished",
+        trainingStarted: true,
+        waitingForCheckpoint: true,
+        coachTargetGen: sched.targetGen,
+        coachTargetReason: sched.reason,
+        lastAppliedParams: last.recParams || null,
+        prevAppliedParams: last.prevParams || null,
         stag: String(last.stag || 0),
         autoStag: true,
-        obsTags: Array.isArray(last.tags) ? last.tags : [],
-        obsComment: typeof last.comment === "string" ? last.comment : "",
+        obsTags: [],
+        obsComment: "",
         phaseOverride: "auto"
       };
     }
@@ -3535,6 +3965,11 @@
         // Always restore console inputs if saved in draft (even when using Console without drawing a track)
         if (d.consoleState) {
           applyConsoleInputsUI(d.consoleState);
+          if (d.consoleState.trainingStarted === undefined) {
+            const tid = activeSavedTrackId || "draft";
+            const mLogs = loadLogsForId(tid).filter(l => (l.model || "Virgil") === currentModel);
+            if (mLogs.length > 0) hydrateCoachFromModelLogs(tid, currentModel);
+          }
         } else if (activeSavedTrackId) {
           const savedMatch = savedList.find(t => t.id === activeSavedTrackId);
           applyConsoleInputsUI((savedMatch && savedMatch.consoleState) || fallbackConsoleStateFromLogs(activeSavedTrackId));
@@ -3635,6 +4070,10 @@
           r: ((Number(it.r) || 0) % 4 + 4) % 4,
           s: SURFACES[it.s] ? it.s : "asphalt"
         }));
+      if (found.consoleState && found.consoleState.trainingStarted === undefined) {
+        const mLogs = loadLogsForId(found.id).filter(l => (l.model || "Virgil") === currentModel);
+        if (mLogs.length > 0) hydrateCoachFromModelLogs(found.id, currentModel);
+      }
       saveDraftState(true);
       renderGrid();
       renderSavedTracks();
@@ -3832,7 +4271,7 @@
           if (l.length > 0) logsMap[t.id] = l;
         });
         const bundle = {
-          version: 19,
+          version: 20,
           exportedAt: new Date().toISOString(),
           tracks,
           logs: logsMap
@@ -3841,7 +4280,7 @@
       } else {
         lbl.textContent = "โค้ด JSON เฉพาะสนามปัจจุบัน (รวมชิ้นส่วน 16×16 + เวลาเหรียญ + เป้าเร็วสุด)";
         const data = {
-          version: 19,
+          version: 20,
           name: customTrackName,
           cols: GRID_COLS,
           rows: GRID_ROWS,
@@ -4127,7 +4566,7 @@
       const draftLogs = loadLogsForId("draft");
       if (draftLogs.length > 0) logsMap["draft"] = draftLogs;
       return {
-        version: 19,
+        version: 20,
         exportedAt: new Date().toISOString(),
         tracks,
         logs: logsMap
@@ -4536,12 +4975,17 @@
     let currentModel = "Virgil";
     let phaseOverride = "auto";
     let autoStagEnabled = true;
-    let checkpointStep = 10;     // default: log every 10 Gens (5 | 10 | 15)
-    let runStatus = "finished";  // "finished" | "dnf"
+    let runStatus = "finished";     // "finished" | "dnf"
+    let trainingStarted = false;    // true once user clicks "▶ เริ่มเทรน (Gen 0)" or has logs
+    let waitingForCheckpoint = false; // true while waiting for user to return at coachTargetGen
+    let coachTargetGen = 10;        // next Gen auto-calculated by AI Coach
+    let coachTargetReason = "";     // short explanation for why this Gen was scheduled
+    let lastAppliedParams = null;   // flat slider snapshot currently set in-game
+    let prevAppliedParams = null;   // flat slider snapshot BEFORE last log (for highlighting changes!)
     let selectedObsTags = [];
     let obsCommentText = "";
-    let actualBrainCustom = null; // null = auto-follow recommended brain (Virgil grid or Dante 512w)
-    let lastLoggedFix = null;     // remembers just-logged Gen's fix while curGen stays on that Gen after auto-clear
+    let actualBrainCustom = null;   // null = auto-follow recommended brain (Virgil grid or Dante 512w)
+    let lastLoggedFix = null;       // remembers just-logged Gen's fix while waiting for next checkpoint
     let lastRec = null;
     const memStore = {};
 
@@ -4711,6 +5155,91 @@
       showToast("ล้างอาการหน้างานแล้ว (กลับสู่สูตรฐานของสนาม)");
     }
 
+    // =========================================================================
+    // AI COACH AUTO-SCHEDULER & SLIDER DIFF ENGINE (v20)
+    // =========================================================================
+    function extractParamsSnapshot(rec) {
+      if (!rec || !rec.rewards || !rec.penalties) return null;
+      const findVal = (arr, name) => {
+        const item = arr.find(x => x.name === name);
+        return item ? item.val : 0;
+      };
+      return {
+        progress:  findVal(rec.rewards, "Progress"),
+        finish:    findVal(rec.rewards, "Finish bonus"),
+        lap:       findVal(rec.rewards, "Lap time"),
+        speed:     findVal(rec.rewards, "Speed"),
+        survival:  findVal(rec.rewards, "Survival"),
+        smooth:    findVal(rec.penalties, "Smooth steering"),
+        center:    findVal(rec.penalties, "Stay centered"),
+        wall:      findVal(rec.penalties, "Wall penalty"),
+        road:      findVal(rec.penalties, "Stay on the road"),
+        elites:    rec.elites,
+        rate:      rec.rate,
+        strength:  Number(rec.strength.toFixed(2)),
+        crossover: rec.crossover
+      };
+    }
+
+    function countChangedParams(currSnap, prevSnap) {
+      if (!currSnap || !prevSnap) return -1;
+      let count = 0;
+      for (const k of Object.keys(currSnap)) {
+        if (Math.abs((Number(currSnap[k]) || 0) - (Number(prevSnap[k]) || 0)) > 0.0001) {
+          count++;
+        }
+      }
+      return count;
+    }
+
+    function computeCoachFirstSchedule(effectiveW, model) {
+      if (model === "Dante" || effectiveW > 150) {
+        return { targetGen: 20, step: 20, reason: "+20 Gen • เปิดหัวสมองใหญ่" };
+      }
+      if (effectiveW > 24) {
+        return { targetGen: 15, step: 15, reason: "+15 Gen • เปิดหัวสมองกลาง" };
+      }
+      return { targetGen: 10, step: 10, reason: "+10 Gen • เปิดหัวสมองเล็ก" };
+    }
+
+    function computeCoachNextSchedule(opts) {
+      const { lastGen, phaseKey, isDnf, stag, effectiveW, model, p1EndGen } = opts;
+      const baseGen = Math.max(0, Number(lastGen) || 0);
+
+      if (baseGen === 0 && !isDnf) {
+        return computeCoachFirstSchedule(effectiveW, model);
+      }
+
+      if (isDnf && (phaseKey === "p1" || phaseKey === "idle")) {
+        return { targetGen: baseGen + 10, step: 10, reason: "+10 Gen • DNF เช็กอาการไว" };
+      }
+
+      if (phaseKey === "shock") {
+        const s = effectiveW <= 24 ? 10 : 15;
+        return { targetGen: baseGen + s, step: s, reason: `+${s} Gen • เขย่าแล้วรีบดึงกลับ` };
+      }
+
+      if (phaseKey === "p3") {
+        const defaultStep = (model === "Dante" || effectiveW > 70) ? 25 : 20;
+        if (stag > 0 && stag < 20) {
+          const toShock = 20 - stag;
+          if (toShock >= 8 && toShock < defaultStep) {
+            return { targetGen: baseGen + toShock, step: toShock, reason: `+${toShock} Gen • นัดตรงจุดเช็ก Shock` };
+          }
+        }
+        return { targetGen: baseGen + defaultStep, step: defaultStep, reason: `+${defaultStep} Gen • AFK รีดเสี้ยววิ` };
+      }
+
+      // Phase 1 or Phase 2
+      let step = (model === "Dante" || effectiveW > 150) ? 15 : 10;
+      if (phaseKey === "p1" && p1EndGen && p1EndGen > baseGen) {
+        const diffToP2 = p1EndGen - baseGen;
+        if (diffToP2 >= 8 && diffToP2 <= 15) step = diffToP2;
+      }
+      const lbl = phaseKey === "p1" ? "เปิดหัว/หาไลน์" : "บีบไลน์ Apex";
+      return { targetGen: baseGen + step, step, reason: `+${step} Gen • ${lbl}` };
+    }
+
     function syncRunStatusUi() {
       const finBtn = document.getElementById("btnStatusFinish");
       const dnfBtn = document.getElementById("btnStatusDnf");
@@ -4723,8 +5252,84 @@
       if (note) note.classList.toggle("show", isDnf);
     }
 
+    function startTrainingSession() {
+      const r0 = computeRecommendation({ forceGen0: true });
+      const snap0 = extractParamsSnapshot(r0);
+      const first = computeCoachFirstSchedule(r0.effectiveW, currentModel);
+
+      trainingStarted = true;
+      waitingForCheckpoint = true;
+      coachTargetGen = first.targetGen;
+      coachTargetReason = first.reason;
+      lastAppliedParams = snap0;
+      prevAppliedParams = null; // initial setup -> no dim/diff yet
+      runStatus = "finished";
+      lastLoggedFix = null;
+
+      document.getElementById("genInput").value = first.targetGen;
+      document.getElementById("timeInput").value = "";
+      syncRunStatusUi();
+      updateConsole();
+      saveDraftState();
+      showToast(`🚀 เริ่มเทรน Gen 0 แล้ว • ปล่อยรันถึง Gen ${first.targetGen} ค่อยกลับมากรอก`);
+    }
+
+    function resumeExistingSession() {
+      trainingStarted = true;
+      waitingForCheckpoint = false;
+      runStatus = "finished";
+      const gEl = document.getElementById("genInput");
+      if (gEl && (Number(gEl.value) || 0) <= 0) gEl.value = 10;
+      syncRunStatusUi();
+      updateConsole();
+      saveDraftState();
+      if (gEl) { gEl.focus(); gEl.select(); }
+    }
+
+    function onCoachInputEdited() {
+      const rawTime = (document.getElementById("timeInput").value || "").trim();
+      if (rawTime !== "" || runStatus === "dnf") {
+        waitingForCheckpoint = false;
+        lastLoggedFix = null;
+      } else {
+        // User cleared the time back to empty -> go back to waiting state showing active settings
+        waitingForCheckpoint = true;
+      }
+      updateConsole();
+      saveDraftState();
+    }
+
+    function onSetupInputChanged() {
+      // If pre-start, recompute first target Gen cleanly based on new Weights
+      if (!trainingStarted) {
+        updateConsole();
+        saveDraftState();
+        return;
+      }
+      // If training started at Gen 0 with 0 logs yet, update first checkpoint & baseline snapshot
+      const track = getActiveTrackFromGrid();
+      const modelLogs = loadLogsForId(track.id).filter(l => (l.model || "Virgil") === currentModel);
+      if (modelLogs.length === 0 && waitingForCheckpoint) {
+        const r0 = computeRecommendation({ forceGen0: true });
+        lastAppliedParams = extractParamsSnapshot(r0);
+        const first = computeCoachFirstSchedule(r0.effectiveW, currentModel);
+        coachTargetGen = first.targetGen;
+        coachTargetReason = first.reason;
+        document.getElementById("genInput").value = first.targetGen;
+      }
+      updateConsole();
+      saveDraftState();
+    }
+
     function setRunStatus(status) {
       runStatus = status === "dnf" ? "dnf" : "finished";
+      if (runStatus === "dnf") {
+        waitingForCheckpoint = false;
+        lastLoggedFix = null;
+      } else {
+        const rawTime = (document.getElementById("timeInput").value || "").trim();
+        if (rawTime === "") waitingForCheckpoint = true;
+      }
       syncRunStatusUi();
       updateConsole();
       saveDraftState();
@@ -4732,45 +5337,6 @@
         const tEl = document.getElementById("timeInput");
         if (tEl) { tEl.focus(); tEl.select(); }
       }
-    }
-
-    function setCheckpointStep(step) {
-      checkpointStep = [5, 10, 15].includes(step) ? step : 10;
-      [5, 10, 15].forEach(st => {
-        const p = document.getElementById("cad_" + st);
-        if (p) p.classList.toggle("active", st === checkpointStep);
-      });
-      updateConsole();
-      saveDraftState();
-      showToast(`ตั้งนัดกรอกทุก ${checkpointStep} Gen แล้ว`);
-    }
-
-    function getNextCheckpointGen(trackId, model) {
-      const logs = loadLogsForId(trackId).filter(l => (l.model || "Virgil") === model);
-      if (logs.length === 0) return checkpointStep;
-      const maxG = Math.max(...logs.map(l => Number(l.gen) || 0));
-      return Math.floor(maxG / checkpointStep) * checkpointStep + checkpointStep;
-    }
-
-    function goToNextCheckpoint() {
-      const track = getActiveTrackFromGrid();
-      const curGen = Math.max(0, Math.floor(parseFloat(document.getElementById("genInput").value) || 0));
-      const logNext = getNextCheckpointGen(track.id, currentModel);
-      // If user already jumped to logNext without logging yet, advance by another checkpointStep
-      const targetGen = (curGen >= logNext) ? (Math.floor(curGen / checkpointStep) * checkpointStep + checkpointStep) : logNext;
-
-      document.getElementById("genInput").value = targetGen;
-      lastLoggedFix = null;
-      if (runStatus === "finished") {
-        const tEl = document.getElementById("timeInput");
-        if (tEl) {
-          tEl.focus();
-          tEl.select();
-        }
-      }
-      updateConsole();
-      saveDraftState();
-      showToast(`พร้อมกรอกผลรอบ Gen ${targetGen} แล้ว`);
     }
 
     function computeAutoStagnantInfo(trackId, model, curGen, curTimeSec) {
@@ -5369,11 +5935,54 @@
       return { id: "large1", label: "1-Layer ใหญ่ (71–150w)", minRate: 2, maxRate: 20 };
     }
 
+    function hydrateCoachFromModelLogs(trackId, model) {
+      const modelLogs = loadLogsForId(trackId)
+        .filter(l => (l.model || "Virgil") === model)
+        .sort((a, b) => a.gen - b.gen);
+      if (modelLogs.length > 0) {
+        const last = modelLogs[modelLogs.length - 1];
+        const effW = Number(last.weights) || (model === "Dante" ? 512 : 16);
+        const sched = computeCoachNextSchedule({
+          lastGen: Number(last.gen) || 0,
+          phaseKey: last.phaseKey || "p1",
+          isDnf: !!(last.dnf || !last.time || last.time <= 0),
+          stag: Number(last.stag) || 0,
+          effectiveW: effW,
+          model,
+          p1EndGen: effW <= 24 ? 20 : (effW <= 150 ? 25 : 30)
+        });
+        trainingStarted = true;
+        waitingForCheckpoint = true;
+        coachTargetGen = sched.targetGen;
+        coachTargetReason = sched.reason;
+        lastAppliedParams = last.recParams ? { ...last.recParams } : null;
+        prevAppliedParams = last.prevParams ? { ...last.prevParams } : null;
+        if (!lastAppliedParams) {
+          const tmpRec = computeRecommendation();
+          lastAppliedParams = extractParamsSnapshot(tmpRec);
+        }
+        document.getElementById("genInput").value = sched.targetGen;
+        document.getElementById("timeInput").value = "";
+        runStatus = "finished";
+        syncRunStatusUi();
+      } else {
+        trainingStarted = false;
+        waitingForCheckpoint = false;
+        lastAppliedParams = null;
+        prevAppliedParams = null;
+        document.getElementById("timeInput").value = "";
+        runStatus = "finished";
+        syncRunStatusUi();
+      }
+    }
+
     function setModel(m) {
       currentModel = m;
       lastLoggedFix = null;
       document.getElementById("btnVirgil").classList.toggle("active", m === "Virgil");
       document.getElementById("btnDante").classList.toggle("active", m === "Dante");
+      const track = getActiveTrackFromGrid();
+      hydrateCoachFromModelLogs(track.id, m);
       updateConsole();
       saveDraftState();
     }
@@ -5409,12 +6018,27 @@
     }
 
     function finishShockToPhase3() {
-      const genEl = document.getElementById("genInput");
-      const curGen = Math.max(0, Math.floor(parseFloat(genEl.value) || 0));
-      if (curGen > 0) genEl.value = curGen + checkpointStep;
-      if (!autoStagEnabled) document.getElementById("stagInput").value = 0;
-      setPhaseOverride("p3");
-      showToast("จบ Shock แล้ว • สลับแสดงค่า Phase 3 เพื่อขัดเวลาต่อ");
+      const oldApplied = lastAppliedParams ? { ...lastAppliedParams } : null;
+      phaseOverride = "p3";
+      ["auto", "p1", "p2", "p3", "shock"].forEach(id => {
+        const tab = document.getElementById("tab_" + id);
+        if (tab) tab.classList.toggle("active", id === "p3");
+      });
+      const rP3 = computeRecommendation();
+      prevAppliedParams = oldApplied;
+      lastAppliedParams = extractParamsSnapshot(rP3);
+      const step = (currentModel === "Dante" || rP3.effectiveW > 70) ? 25 : 20;
+      const baseG = Math.max(0, Number(rP3.evalGen) || 0);
+      coachTargetGen = baseG + step;
+      coachTargetReason = `+${step} Gen • กลับ Phase 3 รีดเวลา`;
+      document.getElementById("genInput").value = coachTargetGen;
+      document.getElementById("timeInput").value = "";
+      runStatus = "finished";
+      waitingForCheckpoint = true;
+      syncRunStatusUi();
+      updateConsole();
+      saveDraftState();
+      showToast(`จบ Shock แล้ว • ดึงสไลเดอร์ตามตัวที่เรืองแสง แล้วรันต่อถึง Gen ${coachTargetGen}`);
     }
 
     function resetInputs() {
@@ -5424,18 +6048,22 @@
       document.getElementById("timeInput").value = "";
       document.getElementById("stagInput").value = 0;
       runStatus = "finished";
+      trainingStarted = false;
+      waitingForCheckpoint = false;
+      lastAppliedParams = null;
+      prevAppliedParams = null;
+      lastLoggedFix = null;
       syncRunStatusUi();
       autoStagEnabled = true;
       const aBtn = document.getElementById("autoStagBtn");
       if (aBtn) aBtn.classList.add("on");
       selectedObsTags = [];
       obsCommentText = "";
-      lastLoggedFix = null;
       const cEl = document.getElementById("obsCommentInput");
       if (cEl) cEl.value = "";
       renderObsUi();
       setPhaseOverride("auto");
-      showToast("รีเซ็ตค่าเทรนเป็น 0 แล้ว (คงเวลาเหรียญและเป้าสนามเดิมไว้)");
+      showToast("รีเซ็ตกลับไปเริ่มต้นที่ Gen 0 แล้ว");
     }
 
     function calcForPhase(ctx, phaseKey) {
@@ -5799,18 +6427,61 @@
       };
     }
 
-    function computeRecommendation() {
+    function computeRecommendation(opts) {
+      const o = opts || {};
       const track = getActiveTrackFromGrid();
       const wRaw = Math.max(0, parseFloat(document.getElementById("weightsInput").value) || 0);
       const popRaw = Math.max(0, parseFloat(document.getElementById("popInput").value) || 0);
-      const gen = Math.max(0, Math.floor(parseFloat(document.getElementById("genInput").value) || 0));
-      const rawTimeSec = parseTime(document.getElementById("timeInput").value);
-      const timeSec = (runStatus === "dnf") ? 0 : rawTimeSec;
+      const inputGen = Math.max(0, Math.floor(parseFloat(document.getElementById("genInput").value) || 0));
+      const rawTimeTxt = (document.getElementById("timeInput").value || "").trim();
+      const inputTimeSec = (runStatus === "dnf") ? 0 : parseTime(rawTimeTxt);
       const fastestCustom = parseTime(document.getElementById("targetInput").value);
-      const nextCpGen = getNextCheckpointGen(track.id, currentModel);
 
-      // Auto-calculate Stagnant Gens from Run Log history when Auto is enabled
-      const stagInfo = computeAutoStagnantInfo(track.id, currentModel, gen, timeSec);
+      const allModelLogs = loadLogsForId(track.id)
+        .filter(l => (l.model || "Virgil") === currentModel)
+        .sort((a, b) => a.gen - b.gen);
+      const lastLog = allModelLogs.length > 0 ? allModelLogs[allModelLogs.length - 1] : null;
+      const isCoachActive = trainingStarted || allModelLogs.length > 0;
+      const obsInfo = getEffectiveObsInfo();
+
+      // Determine whether we are:
+      //  (a) Pre-start / Gen 0 initial setup
+      //  (b) Waiting for user to return at coachTargetGen (show active instructions from last log!)
+      //  (c) Evaluating user's freshly typed result / DNF / symptom (or committing via logRun)
+      const hasPendingInput = (runStatus === "dnf") || (inputTimeSec > 0) || (obsInfo.all.length > 0);
+      const isPreStart = !!o.forceGen0 || (!isCoachActive && !o.forceEvalInput);
+      const isWaitingMode = !o.forceEvalInput && !isPreStart && waitingForCheckpoint && !hasPendingInput;
+      const isLivePreview = !o.forceEvalInput && !isPreStart && !isWaitingMode && hasPendingInput;
+
+      let evalGen = inputGen;
+      let evalTimeSec = inputTimeSec;
+      let effectiveObsTags = obsInfo.all;
+      let usingLoggedCarryover = false;
+
+      if (isPreStart) {
+        evalGen = 0;
+        evalTimeSec = 0;
+        effectiveObsTags = [];
+      } else if (isWaitingMode) {
+        if (lastLog) {
+          evalGen = Number(lastLog.gen) || 0;
+          evalTimeSec = (lastLog.dnf || !lastLog.time || lastLog.time <= 0) ? 0 : Number(lastLog.time);
+          if (lastLoggedFix && lastLoggedFix.trackId === track.id && lastLoggedFix.model === currentModel && lastLoggedFix.gen === evalGen && lastLoggedFix.tags.length > 0) {
+            effectiveObsTags = lastLoggedFix.tags;
+            usingLoggedCarryover = true;
+          } else {
+            effectiveObsTags = [];
+          }
+        } else {
+          // Started at Gen 0 and waiting for first checkpoint (e.g. Gen 10)
+          evalGen = 0;
+          evalTimeSec = 0;
+          effectiveObsTags = [];
+        }
+      }
+
+      // Auto-calculate Stagnant Gens from Run Log history
+      const stagInfo = computeAutoStagnantInfo(track.id, currentModel, evalGen, evalTimeSec);
       const stagEl = document.getElementById("stagInput");
       let stag = Math.max(0, Math.floor(parseFloat(stagEl ? stagEl.value : "0") || 0));
       if (autoStagEnabled) {
@@ -5819,18 +6490,6 @@
           stagEl.value = String(stag);
         }
       }
-
-      const obsInfo = getEffectiveObsInfo();
-      const usingLoggedCarryover = !!(
-        obsInfo.all.length === 0 &&
-        !obsCommentText.trim() &&
-        lastLoggedFix &&
-        lastLoggedFix.trackId === track.id &&
-        lastLoggedFix.model === currentModel &&
-        lastLoggedFix.gen === gen &&
-        lastLoggedFix.tags.length > 0
-      );
-      const effectiveObsTags = usingLoggedCarryover ? lastLoggedFix.tags : obsInfo.all;
 
       // Priority: Gold from user input -> else if fastest target set, ~3% above fastest -> else physics estGold
       const refGold = track.isUserGold
@@ -5846,30 +6505,29 @@
       const popFactor = Math.max(0.85, Math.min(1.25, Math.sqrt(40 / effectivePop)));
       const tier = getBrainTier(effectiveW, currentModel);
       const isSlipTrack = track.isSlip;
-      const allZero = wRaw === 0 && popRaw === 0 && gen === 0 && timeSec === 0 && stag === 0 && effectiveObsTags.length === 0;
 
-      const gapGoldPct = timeSec > 0 ? (timeSec - refGold) / refGold : null;
-      const gapTargetPct = timeSec > 0 ? Math.max(0, (timeSec - targetSec) / targetSec) : null;
-      const medalStatus = getMedalStatus(track, timeSec);
+      const gapGoldPct = evalTimeSec > 0 ? (evalTimeSec - refGold) / refGold : null;
+      const gapTargetPct = evalTimeSec > 0 ? Math.max(0, (evalTimeSec - targetSec) / targetSec) : null;
+      const medalStatus = getMedalStatus(track, evalTimeSec);
       const p1EndGen = track.tuneMods ? track.tuneMods.p1EndGen : 25;
 
-      // Closed-Loop Feedback Engine (Velocity, Smart Shock Counter, Lv.2 Escalation, Back-off & Brain Audit)
+      // Closed-Loop Feedback Engine
       const feedback = evaluateClosedLoopFeedback({
-        track, model: currentModel, gen, timeSec, stag, stagInfo,
+        track, model: currentModel, gen: evalGen, timeSec: evalTimeSec, stag, stagInfo,
         effectiveW, effectivePop, gapGoldPct,
         activeObs: effectiveObsTags, actualBrain
       });
 
       let autoPhaseKey = "p1";
       let momentumHeldP1 = false;
-      const isDnfRun = (gen > 0 && timeSec <= 0);
-      if (allZero) autoPhaseKey = "idle";
-      else if (effectiveObsTags.includes("stuck_cant_finish") || (isDnfRun && feedback.neverFinishedYet)) autoPhaseKey = "p1";
-      else if (effectiveObsTags.includes("almost_perfect") && timeSec > 0) autoPhaseKey = "p3";
-      else if (stag >= 20 && (timeSec > 0 || (stagInfo && stagInfo.bestTime))) autoPhaseKey = "shock";
+      const isDnfEval = (evalGen > 0 && evalTimeSec <= 0);
+      if (evalGen === 0 && evalTimeSec === 0 && effectiveObsTags.length === 0) autoPhaseKey = "p1";
+      else if (effectiveObsTags.includes("stuck_cant_finish") || (isDnfEval && feedback.neverFinishedYet)) autoPhaseKey = "p1";
+      else if (effectiveObsTags.includes("almost_perfect") && evalTimeSec > 0) autoPhaseKey = "p3";
+      else if (stag >= 20 && (evalTimeSec > 0 || (stagInfo && stagInfo.bestTime))) autoPhaseKey = "shock";
       else if (gapGoldPct !== null && gapGoldPct <= 0.005) autoPhaseKey = "p3";
       else if (gapGoldPct !== null && gapGoldPct <= 0.06) autoPhaseKey = "p2";
-      else if (gen >= p1EndGen) {
+      else if (evalGen >= p1EndGen) {
         if (feedback.holdPhase1ForMomentum) {
           autoPhaseKey = "p1";
           momentumHeldP1 = true;
@@ -5882,28 +6540,45 @@
 
       const activePhaseKey = phaseOverride === "auto" ? autoPhaseKey : phaseOverride;
       const ctx = {
-        track, wRaw, effectiveW, popRaw, effectivePop, gen, timeSec, stag, stagInfo, nextCpGen,
+        track, wRaw, effectiveW, popRaw, effectivePop,
+        gen: evalGen, evalGen, inputGen,
+        timeSec: evalTimeSec, inputTimeSec,
+        stag, stagInfo, p1EndGen,
         fastestCustom, targetSec, refGold, sqrtW, popFactor, tier, isSlipTrack,
         gapGoldPct, gapTargetPct, medalStatus,
         obsTags: effectiveObsTags, obsInfo, usingLoggedCarryover,
-        actualBrain, feedback, momentumHeldP1
+        actualBrain, feedback, momentumHeldP1,
+        isCoachActive, isPreStart, isWaitingMode, isLivePreview, lastLog, allModelLogs
       };
 
       const res = calcForPhase(ctx, activePhaseKey);
-      if (isDnfRun && feedback.neverFinishedYet && activePhaseKey === "p1") {
-        res.note = `🚧 รอบนี้ยังวิ่งไม่จบ (DNF @ Gen ${gen}) → คงโหมด Phase 1 ไว้เพื่อหาทางเข้าเส้นชัยให้ได้ก่อน (สามารถกด "บันทึก Run Log" เก็บ DNF และติ๊กอาการหน้างานได้เลย ไม่ต้องรอให้วิ่งจบ)`;
+      if (isDnfEval && feedback.neverFinishedYet && activePhaseKey === "p1") {
+        res.note = `🚧 ยังวิ่งไม่จบ (DNF @ Gen ${evalGen}) → คง Phase 1 เพื่อหาทางเข้าเส้นชัยให้ได้ก่อน`;
       } else if (momentumHeldP1 && activePhaseKey === "p1") {
-        res.note = `🚀 โมเมนตัมเวลายังไหลลงแรง (-${feedback.dropPer10Gen.toFixed(2)}s / 10 Gen) → ชะลอการสับเข้า Phase 2 ไว้ก่อนเพื่อไม่ให้เบรกฝูง (ปล่อยรัน Phase 1 ต่อได้เลยจนกว่าความเร็วลดเวลาจะเริ่มชะลอ)`;
+        res.note = `🚀 เวลายังไหลลงแรง (-${feedback.dropPer10Gen.toFixed(2)}s / 10 Gen) → ชะลอ Phase 2 ไว้ก่อน ปล่อยรัน Phase 1 ต่อ`;
       }
       const p3Preview = calcForPhase({ ...ctx, ignoreObs: true }, "p3");
 
+      // Compute suggested next schedule for this state
+      const coachSched = (evalGen === 0 && !lastLog)
+        ? computeCoachFirstSchedule(effectiveW, currentModel)
+        : computeCoachNextSchedule({
+            lastGen: evalGen,
+            phaseKey: activePhaseKey,
+            isDnf: isDnfEval,
+            stag,
+            effectiveW,
+            model: currentModel,
+            p1EndGen
+          });
+
       const expFlips = ((res.rate / 100) * effectiveW).toFixed(2);
       const gapGoldStr = gapGoldPct !== null ? `${gapGoldPct >= 0 ? "+" : ""}${(gapGoldPct * 100).toFixed(2)}%` : "-";
-      const gapTargetSecStr = timeSec > 0 ? `${(timeSec - targetSec) >= 0 ? "+" : ""}${(timeSec - targetSec).toFixed(2)}s` : "-";
+      const gapTargetSecStr = evalTimeSec > 0 ? `${(evalTimeSec - targetSec) >= 0 ? "+" : ""}${(evalTimeSec - targetSec).toFixed(2)}s` : "-";
       const physLine = track.phys
         ? `Physics 1D: Top ${track.phys.maxV} m/s | Min Corner ${track.phys.minCornerV} m/s | Brake Zones ${track.phys.brakeZones} (Max Brake ${track.phys.maxBrakeDist}m)\n`
         : "";
-      const fbLine = `Feedback Loop: Velocity ${feedback.dropPer10Gen >= 0 ? "-" : "+"}${Math.abs(feedback.dropPer10Gen).toFixed(2)}s/10Gen | Shock Cycles ${feedback.shockCyclesSincePB} | Escalated Lv.2: ${feedback.escalatedTags.length} | Back-offs: ${feedback.backoffs.length}\n`;
+      const fbLine = `Feedback Loop: Velocity ${feedback.dropPer10Gen >= 0 ? "-" : "+"}${Math.abs(feedback.dropPer10Gen).toFixed(2)}s/10Gen | Shock Cycles ${feedback.shockCyclesSincePB} | Next Coach Gen: ${coachSched.targetGen} (${coachSched.reason})\n`;
       const obsLine = effectiveObsTags.length > 0
         ? `On-Site Fix: ${effectiveObsTags.map(id => (OBSERVATIONS.find(o => o.id === id) || {}).short || id).join(", ")}${obsCommentText.trim() ? ` ("${obsCommentText.trim()}")` : ""}\n`
         : "";
@@ -5919,181 +6594,253 @@
         `Strength: ${res.strength.toFixed(2)} | Crossover: ${res.crossover}% | Elites: ${res.elites}\n` +
         `Gold: ${fmtTime(refGold)} (${goldSourceLbl}, Gap ${gapGoldStr}) | ⚡ เป้าเร็วสุด: ${fmtTime(targetSec)} (${targetSourceLbl}, ส่วนต่าง ${gapTargetSecStr})`;
 
-      return { ...ctx, ...res, p3Preview, autoPhaseKey, mathText };
-    }
-
-    function buildNextStepHtml(r) {
-      const step = checkpointStep || 10;
-      const nextGen = r.nextCpGen || (r.gen + step);
-      const p3 = r.p3Preview;
-      const p3Summary = `Progress 0 | Finish 2 | Lap 10 | Speed 0 | Wall ${fmtHalf(p3.penalties[2].val)} | Road ${fmtHalf(p3.penalties[3].val)} • Elites ${p3.elites} | Rate ${p3.rate}% | Strength ${p3.strength.toFixed(2)} | Crossover ${p3.crossover}%`;
-
-      if (r.phaseKey === "shock") {
-        return `
-          <h3>⚡ ขั้นตอนทำ Mini Shock (นัดตรวจอีกทีที่ Gen ${nextGen})</h3>
-          <ul class="next-step-list">
-            <li><strong>1. ตั้งสไลเดอร์ตามตารางด้านล่าง:</strong> กดปล่อยรันยาวไปถึง <strong>Gen ${nextGen}</strong> (ประมาณ ${step} Gen) แล้วค่อย Pause กลับมากรอก</li>
-            <li><strong>2. พอครบ ${step} Gen (หรือได้ NEW BEST):</strong> กดปุ่มด้านล่างเพื่อดึงสไลเดอร์กลับมา <strong>Phase 3</strong> ทันที</li>
-          </ul>
-          <div class="preview-strip">ค่า Phase 3 ที่ต้องดึงกลับหลังครบ Shock:<br>${p3Summary}</div>
-          <div class="btn-row">
-            <button type="button" class="primary" onclick="finishShockToPhase3()">✅ จบ Shock แล้ว → สลับดูค่า Phase 3 เลย</button>
-            ${phaseOverride !== "auto" ? `<button type="button" class="secondary" onclick="setPhaseOverride('auto')">กลับโหมด Auto</button>` : ""}
-          </div>
-        `;
-      }
-      if (r.phaseKey === "p3") {
-        return `
-          <h3>🎯 แผนรัน Phase 3 (นัดตรวจรอบถัดไป: Gen ${nextGen})</h3>
-          <ul class="next-step-list">
-            <li><strong>1. ปล่อยขัดยาวทีละ ${step} Gen:</strong> ตั้งค่าตามด้านล่างแล้วปล่อยรันถึง <strong>Gen ${nextGen}</strong> ค่อยกด <code>⏭️ ไปรอบ Gen ${nextGen}</code> เพื่อกรอกเวลาใหม่</li>
-            <li><strong>2. ถ้านิ่งครบ 20 Gen (2 รอบนัดติด):</strong> ระบบจะสลับเข้า <strong>Mini Shock</strong> ให้อัตโนมัติ</li>
-          </ul>
-          <div class="btn-row">
-            <button type="button" class="danger" onclick="setPhaseOverride('shock')">⚡ ลอง Mini Shock เลย</button>
-            ${phaseOverride !== "auto" ? `<button type="button" class="secondary" onclick="setPhaseOverride('auto')">กลับโหมด Auto</button>` : ""}
-          </div>
-        `;
-      }
-      if (r.phaseKey === "p2") {
-        return `
-          <h3>🏁 แผนรัน Phase 2 — บีบไลน์ (นัดตรวจรอบถัดไป: Gen ${nextGen})</h3>
-          <ul class="next-step-list">
-            <li><strong>1. ปล่อยรันถึง Gen ${nextGen}:</strong> ไม่ต้อง Pause ทุก Gen — รอครบ ${step} Gen ค่อยกลับมากรอกเวลาล่าสุดทีเดียว</li>
-            <li><strong>2. จังหวะขึ้น Phase 3:</strong> พอเวลาแตะใกล้ Gold (<code>${fmtTime(r.refGold)}</code>) ระบบจะสับเข้า <strong>Phase 3</strong> ให้เองอัตโนมัติ</li>
-          </ul>
-          ${phaseOverride !== "auto" ? `<div class="btn-row"><button type="button" class="secondary" onclick="setPhaseOverride('auto')">กลับโหมด Auto</button></div>` : ""}
-        `;
-      }
-      return `
-        <h3>🚀 แผนรัน Phase 1 — เปิดหัว (นัดตรวจรอบถัดไป: Gen ${nextGen})</h3>
-        <ul class="next-step-list">
-          <li><strong>1. ตั้งสไลเดอร์แล้วปล่อยยาวถึง Gen ${nextGen}:</strong> ไม่ต้องกรอกทุก Gen — ครบ ${step} Gen ค่อยกด <code>⏭️ ไปรอบ Gen ${nextGen}</code> เลือกว่าจบ/ไม่จบ แล้วพิมพ์เวลา</li>
-          <li><strong>2. เปลี่ยนเฟสอัตโนมัติ:</strong> พอถึงแถว Gen ${r.track.tuneMods ? r.track.tuneMods.p1EndGen : 25} (และเวลาเริ่มชะลอลง) ระบบจะสับเข้า <strong>Phase 2</strong> ให้เอง</li>
-        </ul>
-      `;
+      return { ...ctx, ...res, p3Preview, autoPhaseKey, coachSched, mathText };
     }
 
     function updateConsole() {
       const r = computeRecommendation();
       lastRec = r;
 
-      document.getElementById("tierBadge").textContent = `${r.tier.label} • ${r.effectiveW}w`;
-      const badge = document.getElementById("phaseBadge");
-      badge.textContent = r.phase + (phaseOverride !== "auto" ? " [Manual]" : "");
-      badge.className = r.badgeClass;
-
-      syncRunStatusUi();
-
-      // Update Checkpoint Banner, Jump Button & Primary Log Button
-      const cpLbl = document.getElementById("nextCheckpointLabel");
-      const cpBtn = document.getElementById("btnNextCheckpoint");
-      const logBtn = document.getElementById("btnPrimaryLog");
-      const displayNext = (r.gen >= r.nextCpGen) ? (Math.floor(r.gen / checkpointStep) * checkpointStep + checkpointStep) : r.nextCpGen;
-      if (cpLbl) cpLbl.textContent = `🎯 นัดกรอกรอบถัดไป: Gen ${r.nextCpGen} (ทุก ${checkpointStep} Gen)`;
-      if (cpBtn) cpBtn.textContent = `⏭️ ไปรอบ Gen ${displayNext}`;
-      if (logBtn) {
-        const gTxt = r.gen > 0 ? `Gen ${r.gen}` : "รอบนี้";
-        logBtn.textContent = runStatus === "dnf"
-          ? `✅ บันทึก ${gTxt} (🚧 DNF) & คำนวณใหม่`
-          : `✅ บันทึก ${gTxt} & คำนวณค่าใหม่ (Enter)`;
+      // 1. Compact Header Strip (Model, Goals, Track Subtitle, Badges)
+      const gMini = document.getElementById("goalMiniStrip");
+      if (gMini) {
+        gMini.innerHTML = `
+          <span class="m-gold" title="Gold">🥇 ${r.track.isUserGold ? "" : "~"}${fmtTime(r.refGold)}</span>
+          <span class="m-fast" title="เป้าเร็วสุดที่คาดไว้">⚡ ${r.fastestCustom > 0 ? "" : "~"}${fmtTime(r.targetSec)}</span>
+        `;
       }
-
-      // Update Collapsed Setup Summary Line
-      const setupSum = document.getElementById("setupSummaryText");
-      if (setupSum) {
-        const tStr = r.fastestCustom > 0 ? fmtTime(r.targetSec) : `~${fmtTime(r.targetSec)}`;
-        setupSum.textContent = `⚙️ ตั้งค่า: ${r.effectiveW}w • Pop ${r.effectivePop} • เป้า ${tStr}`;
+      const subMeta = document.getElementById("trackSubMeta");
+      if (subMeta) {
+        subMeta.textContent = r.track.hasGrid
+          ? `${r.track.mode} • ${r.track.dist} • ${r.track.archetype.label}`
+          : `ยังไม่ได้วาดกริด 16×16 (กด 🗺️ เพื่อวาด)`;
       }
-
-      // Update Compact Auto-Stagnant Strip inside Checkpoint Card
-      const stagStrip = document.getElementById("stagLiveStrip");
-      const stagCnt = document.getElementById("stagLiveCount");
-      const stagLiveH = document.getElementById("stagLiveHint");
-      if (stagCnt) stagCnt.textContent = `${r.stag} Gen${autoStagEnabled ? "" : " (แก้เอง)"}`;
-      if (stagLiveH) stagLiveH.textContent = autoStagEnabled ? r.stagInfo.hint : "โหมดกรอก Stagnant เอง (ปรับใน ⚙️ ตั้งค่า)";
-      if (stagStrip) {
-        const stCls = autoStagEnabled
-          ? (r.stagInfo.status === "pb" ? "pb" : (r.stagInfo.status === "shock" ? "shock" : (r.stagInfo.status === "warn" ? "warn" : "")))
-          : "";
-        stagStrip.className = `stag-live-strip ${stCls}`;
-      }
+      document.getElementById("tierBadge").textContent = `${r.effectiveW}w`;
 
       const mBadge = document.getElementById("medalStatusBadge");
       if (r.medalStatus && r.medalStatus.text) {
         mBadge.style.display = "inline-flex";
         mBadge.textContent = r.medalStatus.text;
         mBadge.className = r.medalStatus.cls;
-      } else if (r.gen > 0 && r.timeSec <= 0) {
+      } else if (r.evalGen > 0 && r.timeSec <= 0) {
         mBadge.style.display = "inline-flex";
-        mBadge.textContent = "🚧 DNF (วิ่งไม่จบ)";
+        mBadge.textContent = "🚧 DNF";
         mBadge.className = "badge red";
       } else {
         mBadge.style.display = "none";
       }
 
-      const alertEl = document.getElementById("statusAlert");
-      alertEl.textContent = r.note;
-      alertEl.className = r.alertClass;
+      // 2. Left Coach Card (Pre-start vs Active Coach Loop)
+      syncRunStatusUi();
+      const preBox = document.getElementById("coachPreStartBox");
+      const actBox = document.getElementById("coachActiveBox");
+      if (preBox && actBox) {
+        if (!r.isCoachActive) {
+          preBox.style.display = "flex";
+          actBox.style.display = "none";
+          const firstSched = computeCoachFirstSchedule(r.effectiveW, currentModel);
+          const preSub = document.getElementById("coachPreStartSub");
+          if (preSub) {
+            preSub.innerHTML = `ตั้งสไลเดอร์ฝั่งขวา (<strong>${currentModel} ~${r.effectiveW}w • Pop ${r.effectivePop}</strong>) แล้วกดปุ่มเริ่ม — รอบแรกจะนัดเช็กที่ <strong>Gen ${firstSched.targetGen}</strong>`;
+          }
+        } else {
+          preBox.style.display = "none";
+          actBox.style.display = "flex";
 
-      // Render Auto-Stagnant status hint under Stagnant Gens input
+          const targetDisplay = r.isWaitingMode ? (coachTargetGen || r.coachSched.targetGen) : r.inputGen;
+          const reasonDisplay = r.isWaitingMode ? (coachTargetReason || r.coachSched.reason) : (r.isLivePreview ? "พรีวิวก่อนบันทึก" : r.coachSched.reason);
+          const reasonEl = document.getElementById("coachReasonTag");
+          if (reasonEl) reasonEl.textContent = reasonDisplay;
+
+          const timeEl = document.getElementById("timeInput");
+          if (timeEl) {
+            if (r.lastLog && r.lastLog.time > 0) {
+              timeEl.placeholder = `เดิม ${fmtTime(r.lastLog.time)} • พิมพ์เวลาแล้วกด Enter`;
+            } else {
+              timeEl.placeholder = "พิมพ์เวลาต่อรอบ เช่น 6.85 แล้วกด Enter";
+            }
+          }
+
+          const logBtn = document.getElementById("btnPrimaryLog");
+          if (logBtn) {
+            const gVal = Math.max(0, Math.floor(parseFloat(document.getElementById("genInput").value) || 0));
+            logBtn.textContent = runStatus === "dnf"
+              ? `✅ บันทึก Gen ${gVal} (🚧 DNF) & รับค่านัดถัดไป`
+              : `✅ บันทึกผล Gen ${gVal} & รับค่าถัดไป (Enter)`;
+          }
+
+          // Live Stagnant strip
+          const stagStrip = document.getElementById("stagLiveStrip");
+          const stagCnt = document.getElementById("stagLiveCount");
+          const stagLiveH = document.getElementById("stagLiveHint");
+          if (stagCnt) stagCnt.textContent = `${r.stag} Gen${autoStagEnabled ? "" : " (แก้เอง)"}`;
+          if (stagLiveH) stagLiveH.textContent = autoStagEnabled ? r.stagInfo.hint : "โหมดกรอก Stagnant เอง";
+          if (stagStrip) {
+            const stCls = autoStagEnabled
+              ? (r.stagInfo.status === "pb" ? "pb" : (r.stagInfo.status === "shock" ? "shock" : (r.stagInfo.status === "warn" ? "warn" : "")))
+              : "";
+            stagStrip.className = `stag-live-strip ${stCls}`;
+          }
+        }
+      }
+
+      // 3. Collapsed Setup Drawer & Actual Brain
+      const setupSum = document.getElementById("setupSummaryText");
+      if (setupSum) {
+        const tStr = r.fastestCustom > 0 ? fmtTime(r.targetSec) : `~${fmtTime(r.targetSec)}`;
+        setupSum.textContent = `⚙️ ตั้งค่า: ${r.effectiveW}w • Pop ${r.effectivePop} • เป้า ${tStr}`;
+      }
       const stagHintEl = document.getElementById("stagHint");
       const aBtn = document.getElementById("autoStagBtn");
       if (aBtn) aBtn.classList.toggle("on", autoStagEnabled);
       if (stagHintEl) {
-        if (autoStagEnabled) {
-          stagHintEl.textContent = r.stagInfo.hint;
-          stagHintEl.className = `stag-hint ${r.stagInfo.status === "pb" ? "pb" : (r.stagInfo.status === "shock" ? "shock" : (r.stagInfo.status === "warn" ? "warn" : ""))}`;
+        stagHintEl.textContent = autoStagEnabled ? r.stagInfo.hint : "โหมดกรอกเอง (กด ⚡ Auto เพื่อคำนวณจาก Log)";
+        stagHintEl.className = `stag-hint ${autoStagEnabled ? (r.stagInfo.status === "pb" ? "pb" : (r.stagInfo.status === "shock" ? "shock" : (r.stagInfo.status === "warn" ? "warn" : ""))) : ""}`;
+      }
+      renderActualBrainUi(r.track, currentModel);
+
+      const v = r.track.vSpec;
+      const virgilSpecHtml = `
+        <div class="spec-list">
+          <div><strong>Rays / FOV / Range:</strong> <span>${v.rays}</span></div>
+          <div><strong>Extra Senses:</strong> <span>${v.senses}</span></div>
+          <div><strong>Hidden Layers:</strong> <span>${v.layers}</span></div>
+        </div>
+      `;
+      document.getElementById("brainSpecBox").innerHTML =
+        `<strong>สเปกสมองที่แนะนำ (${currentModel}):</strong>` + (currentModel === "Virgil" ? virgilSpecHtml : DANTE_SPEC_HTML);
+
+      // 4. Right Panel: Phase Badge, Sliders Diff Highlighting & 1-Line Silent-Until-Needed Status
+      const badge = document.getElementById("phaseBadge");
+      badge.textContent = r.phase + (phaseOverride !== "auto" ? " [Manual]" : "");
+      badge.className = r.badgeClass;
+
+      // Determine reference snapshot for slider highlighting:
+      //  - Live preview / manual override while waiting -> diff against what is currently applied (lastAppliedParams)
+      //  - Waiting right after logging Gen X -> diff against what was applied BEFORE Gen X (prevAppliedParams)
+      //  - Pre-start / Gen 0 -> null (no dimming, show full starting setup)
+      const currSnap = extractParamsSnapshot(r);
+      let diffRefSnap = null;
+      if (r.isLivePreview || (phaseOverride !== "auto" && lastAppliedParams)) {
+        diffRefSnap = lastAppliedParams;
+      } else if (r.isWaitingMode && r.lastLog && prevAppliedParams) {
+        diffRefSnap = prevAppliedParams;
+      }
+      const changedCount = diffRefSnap ? countChangedParams(currSnap, diffRefSnap) : -1;
+
+      // Update Coach Directive Box (Left) with exact changed-slider count!
+      const dirBox = document.getElementById("coachDirectiveBox");
+      if (dirBox && r.isCoachActive) {
+        const nextG = coachTargetGen || r.coachSched.targetGen;
+        if (r.isLivePreview) {
+          dirBox.className = "coach-directive";
+          dirBox.innerHTML = `👁️ กำลังพรีวิวผล <strong>Gen ${r.inputGen}</strong> — กด <strong>Enter</strong> เพื่อบันทึกและรับรอบนัดถัดไป`;
+        } else if (r.phaseKey === "shock") {
+          dirBox.className = "coach-directive shock";
+          dirBox.innerHTML = `⚡ <strong>เข้าโหมด Mini Shock!</strong> ปรับตัวที่เรืองแสงฝั่งขวา แล้วปล่อยรันถึง <strong>Gen ${nextG}</strong> ค่อยกลับมากรอก`;
+        } else if (!r.lastLog) {
+          dirBox.className = "coach-directive ready";
+          dirBox.innerHTML = `🚀 ตั้งสไลเดอร์เริ่มต้นฝั่งขวา แล้วปล่อยรันถึง <strong>Gen ${nextG}</strong> ค่อยกลับมากรอก`;
+        } else if (changedCount === 0) {
+          dirBox.className = "coach-directive ready";
+          dirBox.innerHTML = `✅ สไลเดอร์เดิมทุกตัว! ปล่อยรันต่อไปถึง <strong>Gen ${nextG}</strong> ค่อยกลับมากรอก`;
+        } else if (changedCount > 0) {
+          dirBox.className = "coach-directive";
+          dirBox.innerHTML = `🎯 ขยับ <strong>${changedCount} ตัวที่เรืองแสง</strong>ฝั่งขวา แล้วปล่อยรันถึง <strong>Gen ${nextG}</strong> ค่อยกลับมากรอก`;
         } else {
-          stagHintEl.textContent = `โหมดกรอกเอง (กดปุ่ม ⚡ Auto ด้านบนเพื่อคำนวณจาก Log)`;
-          stagHintEl.className = "stag-hint";
+          dirBox.className = "coach-directive";
+          dirBox.innerHTML = `🎯 ตั้งสไลเดอร์ฝั่งขวา แล้วปล่อยรันถึง <strong>Gen ${nextG}</strong> ค่อยกลับมากรอก`;
         }
       }
 
-      // Render Actual Brain Collapsible Panel
-      renderActualBrainUi(r.track, currentModel);
-
-      // Render Closed-Loop Brain Audit Card
-      const auditEl = document.getElementById("brainAuditCard");
-      if (auditEl) {
-        const fb = r.feedback;
-        const sevCls = fb.worstSev === "crit" ? "audit-card crit" : (fb.worstSev === "warn" ? "audit-card warn" : "audit-card");
-        auditEl.className = sevCls;
-        const headLbl = fb.worstSev === "crit"
-          ? "🔴 Brain Audit: สมองอาจไม่เหมาะ/ชนเพดาน"
-          : (fb.worstSev === "warn" ? "🟡 Brain Audit: พบจุดที่ควรเช็กในสมอง" : "🟢 Brain Audit: โครงสร้างสมองเหมาะสมดี");
+      // 1-Line Clean Status Bar (Right Top)
+      const fb = r.feedback;
+      const statusLine = document.getElementById("statusLineV20");
+      const statusTxt = document.getElementById("statusLineText");
+      const statusMet = document.getElementById("statusLineMetric");
+      if (statusLine && statusTxt && statusMet) {
         const velStr = fb.priorCount > 0
           ? `${fb.dropPer10Gen >= 0 ? "-" : "+"}${Math.abs(fb.dropPer10Gen).toFixed(2)}s / 10 Gen`
-          : "รอ Log ≥ 2 จุด";
-        const shockStr = fb.shockCyclesSincePB > 0 ? `Shock ${fb.shockCyclesSincePB} รอบ` : "Shock 0 รอบ";
-        const issuesHtml = fb.auditIssues.length > 0
-          ? `<ul class="audit-list">${fb.auditIssues.map(it => `<li>${escapeHtml(it.text)}</li>`).join("")}</ul>`
           : "";
-        auditEl.innerHTML = `
-          <div class="audit-head">
-            <strong style="color:var(--text);">${headLbl}</strong>
-            <div class="audit-metrics">
-              <span>⚡ อัตราลง: <strong style="color:var(--accent);">${velStr}</strong></span>
-              <span>• ${shockStr}</span>
-              <span>• สมองจริง: ${r.actualBrain.weights}w${r.actualBrain.isCustom ? " (ปรับเอง)" : ""}</span>
-            </div>
-          </div>
-          ${issuesHtml}
-        `;
+        let lineCls = "status-line-v20";
+        let mainMsg = "";
+        if (!r.isCoachActive) {
+          lineCls += " info";
+          mainMsg = `ตั้งสไลเดอร์เริ่มต้นด้านล่าง แล้วกด "▶ เริ่มเทรนแล้ว (Gen 0)" ฝั่งซ้าย`;
+        } else if (fb.worstSev === "crit") {
+          lineCls += " crit";
+          mainMsg = `🔴 Brain Audit พบปัญหาสมอง (ดูกรอบเตือนด้านล่าง)`;
+        } else if (r.phaseKey === "shock") {
+          lineCls += " crit";
+          mainMsg = `⚡ Mini Shock${fb.shockLevel >= 2 ? " Lv.2" : ""} — เขย่าถึง Gen ${coachTargetGen || r.coachSched.targetGen} แล้วดึงกลับ Phase 3`;
+        } else if (fb.worstSev === "warn") {
+          lineCls += " warn";
+          mainMsg = `🟡 Brain Audit แนะนำให้เช็กสมอง • นัดตรวจถัดไป Gen ${coachTargetGen || r.coachSched.targetGen}`;
+        } else if (r.momentumHeldP1 && r.phaseKey === "p1") {
+          lineCls += " info";
+          mainMsg = `🚀 โมเมนตัมเวลายังลงแรง — ชะลอ Phase 2 ไว้ก่อน ปล่อยรันต่อถึง Gen ${coachTargetGen || r.coachSched.targetGen}`;
+        } else {
+          mainMsg = `🟢 สมองเหมาะสมดี • ${changedCount === 0 ? "ไม่ต้องเลื่อนสไลเดอร์" : (changedCount > 0 ? `ขยับ ${changedCount} ตัวที่เรืองแสง` : "ตั้งค่าตามด้านล่าง")} แล้วปล่อยรันถึง Gen ${coachTargetGen || r.coachSched.targetGen}`;
+        }
+        statusLine.className = lineCls;
+        statusTxt.textContent = mainMsg;
+        statusMet.textContent = [velStr, fb.shockCyclesSincePB > 0 ? `Shock ${fb.shockCyclesSincePB} รอบ` : null].filter(Boolean).join(" • ");
       }
 
-      // Render Live On-Site Adjustment Banner (supports Lv.2, Back-off & Post-Log Carryover)
+      // Conditional Brain Audit Card (ONLY shown when warn/crit — SILENT when green!)
+      const auditEl = document.getElementById("brainAuditCard");
+      if (auditEl) {
+        if (fb.auditIssues && fb.auditIssues.length > 0 && fb.worstSev !== "ok") {
+          auditEl.style.display = "flex";
+          auditEl.className = fb.worstSev === "crit" ? "audit-card crit" : "audit-card warn";
+          const headLbl = fb.worstSev === "crit"
+            ? "🔴 Brain Audit: สมองอาจชนเพดาน / ขาดเซ็นเซอร์"
+            : "🟡 Brain Audit: ข้อเสนอแนะเพิ่มเติมสำหรับสมอง";
+          auditEl.innerHTML = `
+            <div class="audit-head">
+              <strong style="color:var(--text);">${headLbl}</strong>
+              <span style="font-size:0.7rem;color:var(--muted);">สมองจริง: ${r.actualBrain.weights}w</span>
+            </div>
+            <ul class="audit-list">${fb.auditIssues.map(it => `<li>${escapeHtml(it.text)}</li>`).join("")}</ul>
+          `;
+        } else {
+          auditEl.style.display = "none";
+          auditEl.innerHTML = "";
+        }
+      }
+
+      // Conditional Mini Shock Action Strip (ONLY shown in Shock mode!)
+      const shockEl = document.getElementById("shockActionStrip");
+      if (shockEl) {
+        if (r.phaseKey === "shock") {
+          const p3 = r.p3Preview;
+          const p3Summary = `Progress 0 | Finish 2 | Lap 10 | Speed 0 | Wall ${fmtHalf(p3.penalties[2].val)} • Elites ${p3.elites} | Rate ${p3.rate}% | Str ${p3.strength.toFixed(2)} | Cross ${p3.crossover}%`;
+          shockEl.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong>⚡ โหมด Mini Shock: ปล่อยรันถึง Gen ${coachTargetGen || r.coachSched.targetGen} แล้วรีบดึงกลับ Phase 3</strong>
+              <button type="button" class="primary" style="padding:5px 11px;font-size:0.74rem;" onclick="finishShockToPhase3()">✅ จบ Shock → ดึงกลับ Phase 3</button>
+            </div>
+            <div class="preview-strip" style="padding:6px 9px;font-size:0.73rem;">ค่า Phase 3 เตรียมดึงกลับ: ${p3Summary}</div>
+          `;
+          shockEl.classList.add("show");
+        } else {
+          shockEl.classList.remove("show");
+          shockEl.innerHTML = "";
+        }
+      }
+
+      // Conditional Field Fix Banner (ONLY shown if symptoms active)
       const fixBanner = document.getElementById("fieldFixBanner");
       if (fixBanner) {
         if (r.fieldNotes && r.fieldNotes.length > 0) {
           const hintHtml = (r.brainHints && r.brainHints.length > 0)
-            ? `<div style="margin-top:4px;padding-top:5px;border-top:1px dashed rgba(192,132,252,0.35);color:#BAE6FD;font-size:0.75rem;">💡 ${r.brainHints.map(h => escapeHtml(h)).join(" • ")}</div>`
+            ? `<div style="margin-top:4px;padding-top:5px;border-top:1px dashed rgba(192,132,252,0.35);color:#BAE6FD;font-size:0.74rem;">💡 ${r.brainHints.map(h => escapeHtml(h)).join(" • ")}</div>`
             : "";
           const titleTxt = r.usingLoggedCarryover
-            ? `🔧 ค่าปรับแก้จาก Log Gen ${r.gen} (ล้างช่องอาการรอ Gen ถัดไปแล้ว • พิมพ์ Gen ใหม่เพื่อเริ่มรอบหน้า)`
-            : `🔧 ปรับแก้หน้างานสด (${r.activeObs.length} อาการ — สไลเดอร์ด้านล่างปรับให้แล้ว)`;
+            ? `🔧 ปรับแก้จากอาการรอบ Gen ${r.evalGen} (ล้างช่องอาการรอ Gen ถัดไปแล้ว)`
+            : `🔧 ปรับแก้หน้างานสด (${r.activeObs.length} อาการ)`;
           const clearBtnHtml = r.usingLoggedCarryover
-            ? `<button type="button" class="secondary" style="padding:3px 9px;font-size:0.7rem;" onclick="clearLoggedFixCarryover()">ล้างทันที</button>`
+            ? `<button type="button" class="secondary" style="padding:3px 9px;font-size:0.7rem;" onclick="clearLoggedFixCarryover()">ล้าง</button>`
             : `<button type="button" class="secondary" style="padding:3px 9px;font-size:0.7rem;" onclick="clearObservations()">ล้างอาการ</button>`;
           const listHtml = r.fieldNotes.map(item => {
             const obj = typeof item === "string" ? { type: "normal", text: item } : item;
@@ -6116,100 +6863,69 @@
         }
       }
 
-      document.getElementById("nextStepBox").innerHTML = buildNextStepHtml(r);
+      // 5. Diff Summary Pill & Hero Slider Rendering
+      const diffPill = document.getElementById("diffCountPill");
+      const diffHint = document.getElementById("diffHintText");
+      if (diffPill && diffHint) {
+        if (r.isLivePreview) {
+          diffPill.className = "diff-count-pill preview";
+          diffPill.textContent = changedCount >= 0
+            ? `👁️ พรีวิวค่าใหม่ (จะเปลี่ยน ${changedCount} ตัวจากรอบก่อน)`
+            : `👁️ พรีวิวค่าใหม่ (กด Enter เพื่อยืนยันบันทึก)`;
+          diffHint.textContent = "กด Enter หรือปุ่มบันทึกฝั่งซ้ายเพื่อยืนยัน";
+        } else if (diffRefSnap) {
+          if (changedCount === 0) {
+            diffPill.className = "diff-count-pill no-changes";
+            diffPill.textContent = "✅ ค่าเดิมทุกตัว (ไม่ต้องเลื่อนสไลเดอร์)";
+            diffHint.textContent = "เอาเมาส์ชี้เพื่อดูค่าชัดๆ ได้ตลอด";
+          } else {
+            diffPill.className = "diff-count-pill has-changes";
+            diffPill.textContent = `✨ เปลี่ยน ${changedCount} ตัวจากรอบก่อน`;
+            diffHint.textContent = "ปรับเฉพาะกรอบที่เรืองแสง • ตัวสีจางคือค่าเดิม";
+          }
+        } else {
+          diffPill.className = "diff-count-pill has-changes";
+          diffPill.textContent = "✨ ค่าตั้งต้น Gen 0 (ตั้งตาม 3 คอลัมน์นี้)";
+          diffHint.textContent = "รอบถัดไปจะไฮไลต์เฉพาะตัวที่ต้องเลื่อนเปลี่ยน";
+        }
+      }
 
-      const gapDisplay = r.gapGoldPct !== null ? `${r.gapGoldPct >= 0 ? "+" : ""}${(r.gapGoldPct * 100).toFixed(1)}%` : "-";
-      const fastDiff = r.timeSec > 0 ? `${(r.timeSec - r.targetSec) >= 0 ? "+" : ""}${(r.timeSec - r.targetSec).toFixed(2)}s` : "-";
-
-      document.getElementById("trackMeta").innerHTML = `
-        <div style="font-size:0.84rem;font-weight:800;color:var(--text);display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <span>🗺️ ${escapeHtml(r.track.name)}</span>
-          <span class="badge ${r.track.hasGrid ? "green" : "neutral"}">${r.track.hasGrid ? r.track.archetype.label : "กริดว่าง"}</span>
-        </div>
-        <div class="track-meta-row" style="padding-top:6px;border-top:1px solid var(--border-soft);">
-          <div><span>โหมด</span><strong>${r.track.mode}</strong></div>
-          <div><span>ระยะทาง</span><strong>${r.track.dist}</strong></div>
-          <div><span>Gap vs Gold</span><strong>${gapDisplay}</strong></div>
-          <div><span>ห่างเป้าเร็วสุด</span><strong style="color:${r.timeSec > 0 && r.timeSec <= r.targetSec ? "var(--green)" : "var(--accent)"};">${fastDiff}</strong></div>
-        </div>
-        <div class="medals-strip-4">
-          <div><span>🥉 Bronze</span><div class="m-bronze">${fmtTime(r.track.bronze)}</div></div>
-          <div><span>🥈 Silver</span><div class="m-silver">${fmtTime(r.track.silver)}</div></div>
-          <div><span>🥇 Gold</span><div class="m-gold">${r.track.isUserGold ? "" : "~"}${fmtTime(r.refGold)}</div></div>
-          <div><span>⚡ คาดว่าจะทำได้</span><div class="m-fast">${r.fastestCustom > 0 ? "" : "~"}${fmtTime(r.targetSec)}</div></div>
-        </div>
-      `;
-
-      const v = r.track.vSpec;
-      const virgilSpecHtml = `
-        <div class="spec-list">
-          <div><strong>Rays / FOV / Range:</strong> <span>${v.rays}</span></div>
-          <div><strong>Extra Senses:</strong> <span>${v.senses}</span></div>
-          <div><strong>Hidden Layers:</strong> <span>${v.layers}</span></div>
-          <div><strong>จุดโฟกัส:</strong> <span>${v.focus}</span></div>
-        </div>
-      `;
-      document.getElementById("brainSpecBox").innerHTML =
-        `<strong>สเปกสมองที่แนะนำ (${currentModel}):</strong>` + (currentModel === "Virgil" ? virgilSpecHtml : DANTE_SPEC_HTML);
-
-      const deltaTag = (d, fmtFn, suffix = "") => {
-        if (!d || Math.abs(d) < 0.0001) return "";
-        const sign = d > 0 ? "+" : "";
-        return `<span class="delta-pill ${d > 0 ? "up" : "down"}">${sign}${fmtFn(d)}${suffix}</span>`;
+      const renderParamRow = (name, sub, val, key, fmtFn, suffix, valClsExtra) => {
+        const hasDiff = !!diffRefSnap;
+        const prevVal = hasDiff ? diffRefSnap[key] : val;
+        const isChanged = hasDiff && Math.abs((Number(val) || 0) - (Number(prevVal) || 0)) > 0.0001;
+        const rowCls = hasDiff ? (isChanged ? "param-row changed" : "param-row unchanged") : "param-row";
+        const prevBadge = isChanged
+          ? `<span class="prev-arrow"><s>${fmtFn(prevVal)}${suffix}</s> →</span>`
+          : "";
+        return `
+          <div class="${rowCls}">
+            <div class="p-name">${name}${sub ? `<span class="p-sub">${sub}</span>` : ""}</div>
+            <div class="p-val-wrap">
+              ${prevBadge}
+              <div class="p-val ${valClsExtra}">${fmtFn(val)}${suffix}</div>
+            </div>
+          </div>
+        `;
       };
 
-      document.getElementById("rewardsList").innerHTML = r.rewards.map(item => `
-        <div class="param-row">
-          <div class="p-name">${item.name}</div>
-          <div class="p-val-wrap">
-            ${deltaTag(item.delta, fmtHalf)}
-            <div class="p-val ${item.val === 0 ? "zero" : (item.val >= 10 ? "hi" : "")}">${fmtHalf(item.val)}</div>
-          </div>
-        </div>
-      `).join("");
+      const rewardKeyMap = { "Progress": "progress", "Finish bonus": "finish", "Lap time": "lap", "Speed": "speed", "Survival": "survival" };
+      const penaltyKeyMap = { "Smooth steering": "smooth", "Stay centered": "center", "Wall penalty": "wall", "Stay on the road": "road" };
 
-      document.getElementById("penaltiesList").innerHTML = r.penalties.map(item => `
-        <div class="param-row">
-          <div class="p-name">${item.name}</div>
-          <div class="p-val-wrap">
-            ${deltaTag(item.delta, fmtHalf)}
-            <div class="p-val ${item.val === 0 ? "zero" : ""}">${fmtHalf(item.val)}</div>
-          </div>
-        </div>
-      `).join("");
+      document.getElementById("rewardsList").innerHTML = r.rewards.map(item =>
+        renderParamRow(item.name, "", item.val, rewardKeyMap[item.name], fmtHalf, "", item.val === 0 ? "zero" : (item.val >= 10 ? "hi" : ""))
+      ).join("");
 
-      const ed = r.evoDeltas || {};
-      document.getElementById("evolutionList").innerHTML = `
-        <div class="param-row">
-          <div class="p-name">Elites<span class="p-sub">step: 1 (กันแชมป์หาย)</span></div>
-          <div class="p-val-wrap">
-            ${deltaTag(ed.elites, x => String(Math.round(x)))}
-            <div class="p-val hi">${r.elites}</div>
-          </div>
-        </div>
-        <div class="param-subhead">CHILDREN</div>
-        <div class="param-row">
-          <div class="p-name">Mutation rate<span class="p-sub">step: 1%</span></div>
-          <div class="p-val-wrap">
-            ${deltaTag(ed.rate, x => String(Math.round(x)), "%")}
-            <div class="p-val hi">${r.rate}%</div>
-          </div>
-        </div>
-        <div class="param-row">
-          <div class="p-name">Mutation strength<span class="p-sub">step: 0.01</span></div>
-          <div class="p-val-wrap">
-            ${deltaTag(ed.strength, x => x.toFixed(2))}
-            <div class="p-val hi">${r.strength.toFixed(2)}</div>
-          </div>
-        </div>
-        <div class="param-row">
-          <div class="p-name">Crossover<span class="p-sub">step: 5%</span></div>
-          <div class="p-val-wrap">
-            ${deltaTag(ed.crossover, x => String(Math.round(x)), "%")}
-            <div class="p-val ${r.crossover === 0 ? "zero" : ""}">${r.crossover}%</div>
-          </div>
-        </div>
-      `;
+      document.getElementById("penaltiesList").innerHTML = r.penalties.map(item =>
+        renderParamRow(item.name, "", item.val, penaltyKeyMap[item.name], fmtHalf, "", item.val === 0 ? "zero" : "")
+      ).join("");
+
+      document.getElementById("evolutionList").innerHTML =
+        renderParamRow("Elites", "step: 1", r.elites, "elites", x => String(Math.round(x)), "", "hi") +
+        `<div class="param-subhead">CHILDREN</div>` +
+        renderParamRow("Mutation rate", "step: 1%", r.rate, "rate", x => String(Math.round(x)), "%", "hi") +
+        renderParamRow("Mutation strength", "step: 0.01", r.strength, "strength", x => Number(x).toFixed(2), "", "hi") +
+        renderParamRow("Crossover", "step: 5%", r.crossover, "crossover", x => String(Math.round(x)), "%", r.crossover === 0 ? "zero" : "");
 
       document.getElementById("mathBox").textContent = r.mathText;
       renderLogs(r);
@@ -6231,28 +6947,36 @@
     }
 
     function logRun() {
-      let r = computeRecommendation();
+      // Force evaluation of the current user inputs (Gen + Finished/DNF + Time + Obs)
+      let r = computeRecommendation({ forceEvalInput: true });
       const loggedComment = String(obsCommentText || "").trim();
       const isDnf = (runStatus === "dnf") || (r.timeSec <= 0);
+
       if (runStatus === "finished" && r.timeSec <= 0) {
-        showToast("กรุณากรอก Best Lap Time หรือกดปุ่ม 🚧 ไม่จบ (DNF)");
+        showToast("กรุณากรอกเวลาต่อรอบ หรือกดปุ่ม 🚧 ไม่จบ (DNF)");
         const tEl = document.getElementById("timeInput");
         if (tEl) tEl.focus();
         return;
       }
       if (r.gen <= 0 && isDnf) {
-        showToast("กรุณาระบุเลข Gen ที่วิ่ง (หรือกดปุ่ม ⏭️ ไปรอบ Gen 10)");
+        showToast("กรุณาระบุเลข Gen ที่วิ่ง (เช่น 10)");
         document.getElementById("genInput").focus();
         return;
       }
+
       const tid = r.track.id;
       const logs = loadLogsForId(tid);
 
       const isNewPB = !isDnf && r.stagInfo && r.stagInfo.status === "pb";
       if (isNewPB && r.stag > 0) {
         document.getElementById("stagInput").value = 0;
-        r = computeRecommendation();
+        r = computeRecommendation({ forceEvalInput: true });
       }
+
+      // Snapshot slider diff: compare new recommended params against what was previously applied
+      const oldApplied = lastAppliedParams ? { ...lastAppliedParams } : extractParamsSnapshot(computeRecommendation({ forceGen0: true }));
+      const newApplied = extractParamsSnapshot(r);
+      const changedCnt = countChangedParams(newApplied, oldApplied);
 
       const loggedTags = [...r.activeObs];
       const escalatedTags = r.feedback ? [...r.feedback.escalatedTags] : [];
@@ -6267,10 +6991,11 @@
         tags: loggedTags,
         escalatedTags,
         comment: loggedComment,
+        recParams: newApplied,
+        prevParams: oldApplied,
         summary: `${r.phase.split("—")[0].trim()} | E:${r.elites} R:${r.rate}% S:${r.strength.toFixed(2)} C:${r.crossover}%`
       };
 
-      // If same Gen & Model already exists, update that row cleanly instead of duplicating
       const dupIdx = logs.findIndex(l => l.gen === entry.gen && (l.model || "Virgil") === entry.model);
       if (dupIdx !== -1) logs[dupIdx] = entry;
       else logs.push(entry);
@@ -6278,8 +7003,31 @@
       logs.sort((a, b) => a.gen - b.gen);
       saveLogsForId(tid, logs);
 
-      // Auto-clear observation chips & comment immediately so UI is clean for the next Gen (#3)
-      // while keeping a temporary carryover for the exact Gen just logged until Gen changes!
+      // Advance Coach State to the next auto-calculated target Gen!
+      const nextSched = computeCoachNextSchedule({
+        lastGen: entry.gen,
+        phaseKey: r.phaseKey,
+        isDnf,
+        stag: entry.stag,
+        effectiveW: r.effectiveW,
+        model: currentModel,
+        p1EndGen: r.p1EndGen
+      });
+
+      trainingStarted = true;
+      waitingForCheckpoint = true;
+      prevAppliedParams = oldApplied;
+      lastAppliedParams = newApplied;
+      coachTargetGen = nextSched.targetGen;
+      coachTargetReason = nextSched.reason;
+
+      // Prepare clean inputs for the upcoming scheduled Gen
+      document.getElementById("genInput").value = nextSched.targetGen;
+      document.getElementById("timeInput").value = "";
+      runStatus = "finished";
+      syncRunStatusUi();
+
+      // Auto-clear observation chips & comment for the next Gen (carryover displayed on right panel while waiting)
       if (loggedTags.length > 0) {
         lastLoggedFix = { trackId: tid, model: currentModel, gen: entry.gen, tags: loggedTags, comment: loggedComment };
       } else {
@@ -6291,12 +7039,15 @@
       if (cEl) cEl.value = "";
       renderObsUi();
 
+      // If Manual phase override was used, keep it only if user wants; reset to Auto when Shock is triggered naturally
       saveDraftState();
       updateConsole();
-      const toastMsg = isDnf
-        ? `บันทึก Log Gen ${entry.gen} (🚧 DNF วิ่งไม่จบ • ค้าง ${entry.stag} Gen) แล้ว`
-        : (isNewPB ? "🔥 NEW BEST! บันทึก Log & ล้างอาการรอ Gen ถัดไปแล้ว" : `บันทึก Log Gen ${entry.gen} (ค้าง ${entry.stag} Gen) & ล้างอาการรอของใหม่แล้ว`);
-      showToast(toastMsg);
+
+      const chgMsg = changedCnt === 0
+        ? `ค่าเดิมทุกตัว รันต่อถึง Gen ${nextSched.targetGen}`
+        : `ขยับ ${changedCnt} ตัวที่เรืองแสง แล้วรันถึง Gen ${nextSched.targetGen}`;
+      const prefix = isDnf ? `🚧 บันทึก DNF Gen ${entry.gen}` : (isNewPB ? `🔥 NEW BEST Gen ${entry.gen}` : `✅ บันทึก Gen ${entry.gen}`);
+      showToast(`${prefix} • ${chgMsg}`);
       scheduleGistAutoSync();
     }
 
@@ -6307,6 +7058,8 @@
       if (idx < 0 || idx >= logs.length) return;
       const removed = logs.splice(idx, 1)[0];
       saveLogsForId(tid, logs);
+      hydrateCoachFromModelLogs(tid, currentModel);
+      saveDraftState();
       updateConsole();
       showToast(`ลบ Log Gen ${removed.gen} แล้ว`);
       scheduleGistAutoSync();
@@ -6315,6 +7068,8 @@
     function clearLogs() {
       const r = lastRec || computeRecommendation();
       safeRemoveStorage(getLogKeyForId(r.track.id));
+      hydrateCoachFromModelLogs(r.track.id, currentModel);
+      saveDraftState();
       updateConsole();
       showToast("ล้าง Log ของสนามนี้แล้ว");
       scheduleGistAutoSync();
@@ -6323,6 +7078,16 @@
     function renderLogs(r) {
       const logs = loadLogsForId(r.track.id);
       const tbody = document.getElementById("logTableBody");
+      const sumEl = document.getElementById("logDrawerSummary");
+      if (sumEl) {
+        if (logs.length === 0) {
+          sumEl.textContent = `📜 ประวัติ Run Log (0 รอบ)`;
+        } else {
+          const last = logs[logs.length - 1];
+          const lastVal = (last.dnf || !last.time || last.time <= 0) ? "DNF" : fmtTime(last.time);
+          sumEl.textContent = `📜 ประวัติ Run Log (${logs.length} รอบ • ล่าสุด Gen ${last.gen}: ${lastVal}) — คลิกเพื่อกางดู`;
+        }
+      }
       if (logs.length === 0) {
         tbody.innerHTML = `<tr><td colspan="8" style="color:var(--muted);text-align:center;">ยังไม่มี Run Log ของ "${escapeHtml(r.track.name)}"</td></tr>`;
       } else {
@@ -6356,9 +7121,9 @@
 
     function renderChart(r, logs) {
       const svg = document.getElementById("progressChart");
-      const W = 800, H = 135, pad = 18;
+      const W = 800, H = 116, pad = 16;
       if (logs.length === 0) {
-        svg.innerHTML = `<text x="400" y="72" fill="#64748B" font-size="14" text-anchor="middle">กรอก Gen (ใส่เวลาหรือ 0/DNF) แล้วกด "บันทึก Run Log" เพื่อแสดงกราฟ</text>`;
+        svg.innerHTML = `<text x="400" y="62" fill="#64748B" font-size="13" text-anchor="middle">กรอก Gen (ใส่เวลาหรือ 0/DNF) แล้วกด "บันทึก Run Log" เพื่อแสดงกราฟ</text>`;
         return;
       }
       const timedLogs = logs.filter(l => l.time > 0 && !l.dnf);
@@ -6376,8 +7141,8 @@
 
       if (timedLogs.length === 0) {
         svg.innerHTML = `
-          <text x="400" y="62" fill="#94A3B8" font-size="13" text-anchor="middle">บันทึก DNF แล้ว ${dnfLogs.length} รอบ — กราฟเส้นเวลาจะเริ่มวาดเมื่อมี Gen ที่วิ่งเข้าเส้นชัย</text>
-          <text x="400" y="82" fill="#64748B" font-size="11" text-anchor="middle">(กากบาทสีแดงด้านล่าง = Gen ที่วิ่งไม่จบ)</text>
+          <text x="400" y="52" fill="#94A3B8" font-size="13" text-anchor="middle">บันทึก DNF แล้ว ${dnfLogs.length} รอบ — กราฟเส้นเวลาจะเริ่มวาดเมื่อมี Gen ที่วิ่งเข้าเส้นชัย</text>
+          <text x="400" y="72" fill="#64748B" font-size="11" text-anchor="middle">(กากบาทสีแดงด้านล่าง = Gen ที่วิ่งไม่จบ)</text>
           ${dnfMarkers}
         `;
         return;
