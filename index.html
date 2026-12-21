@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v22</title>
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v23</title>
   <style>
     :root {
       --bg: #0F172A;
@@ -2123,7 +2123,7 @@
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v22</h1>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v23</h1>
         <p>กริด 16×16 • โค้ชนัด Gen อัตโนมัติ • Dante Hub วิเคราะห์คลังสนาม + สเปกสมอง Dante อัตโนมัติ &amp; Anti-Forgetting</p>
       </div>
       <div class="header-actions">
@@ -2817,6 +2817,12 @@
       const rounded10 = Math.round(exactMeters / 10) * 10;
       if (rounded10 >= 1000) return `${(rounded10 / 1000).toFixed(2)} km`;
       return `${rounded10} m`;
+    }
+
+    function calcDefaultWrTarget(goldSec) {
+      if (!goldSec || goldSec <= 0) return 0;
+      const mult = goldSec < 10 ? 0.98 : (goldSec < 20 ? 0.97 : 0.96);
+      return Number((goldSec * mult).toFixed(2));
     }
 
     // =========================================================================
@@ -3625,7 +3631,7 @@
       estWeights += (prevNodes + 1) * 2;
 
       const estGold = phys.estTime;
-      const estWr = Number((estGold * 0.96).toFixed(2));
+      const estWr = calcDefaultWrTarget(estGold);
 
       // =======================================================================
       // 5. TRACK-ADAPTIVE TUNING MODIFIERS (PHASE 1, 2, 3 & MINI SHOCK)
@@ -4582,7 +4588,7 @@
           if (l.length > 0) logsMap[t.id] = l;
         });
         const bundle = {
-          version: 22,
+          version: 23,
           exportedAt: new Date().toISOString(),
           tracks,
           logs: logsMap
@@ -4591,7 +4597,7 @@
       } else {
         lbl.textContent = "โค้ด JSON เฉพาะสนามปัจจุบัน (รวมชิ้นส่วน 16×16 + เวลาเหรียญ + เป้าเร็วสุด)";
         const data = {
-          version: 22,
+          version: 23,
           name: customTrackName,
           cols: GRID_COLS,
           rows: GRID_ROWS,
@@ -4878,7 +4884,7 @@
       const draftLogs = loadLogsForId("draft");
       if (draftLogs.length > 0) logsMap["draft"] = draftLogs;
       return {
-        version: 22,
+        version: 23,
         exportedAt: new Date().toISOString(),
         tracks,
         logs: logsMap
@@ -5406,7 +5412,7 @@
         const goldUser = parseTime(m.gold);
         const fastUser = parseTime(m.fastest);
         const refGold = goldUser > 0 ? goldUser : (a.valid ? a.estGold : 10.0);
-        const targetSec = fastUser > 0 ? fastUser : Number((refGold * 0.96).toFixed(2));
+        const targetSec = fastUser > 0 ? fastUser : calcDefaultWrTarget(refGold);
         const virgilStats = summarizeModelLogsForTrack(t.id, "Virgil", refGold, targetSec);
         const danteStats = summarizeModelLogsForTrack(t.id, "Dante", refGold, targetSec);
         const suit = evaluateVirgilVsDante(a);
@@ -6529,6 +6535,7 @@
         }
       }
       const shockLevel = (shockCyclesSincePB >= 1 || stag >= 35) ? 2 : 1;
+      const shockExhausted = !justBrokePB && stag >= 20 && shockCyclesSincePB >= 2;
 
       // 3. Observation Escalation (Lv.2) & Over-correction Back-off
       const recent2Logs = priorLogs.slice(-2);
@@ -6570,27 +6577,57 @@
       const is1Layer = actualBrain.hiddenLayers.length === 1;
       const trackComp = (lastGridAnalysis && lastGridAnalysis.valid) ? lastGridAnalysis.brain.complexity : 0;
 
-      // 4a. Underfitting / Brain Ceiling (ONLY fires when ACTUALLY stuck: stag >= 20 and NOT right after a PB!)
+      // 4a. Underfitting / Brain Ceiling & Saturation (v23: no blind 1.5% gap hole & handles all tiers!)
       const stillSlowerThanGold = (gapGoldPct !== null && gapGoldPct > 0.005);
-      const stillFarFromTarget = (gapTargetPct !== null && gapTargetPct > 0.015);
+      const stillNotAtTarget = (gapTargetPct === null || gapTargetPct > 0.002);
+      const ceilingStuck = !justBrokePB && (shockExhausted || stag >= 35);
+      const upgradeRays = Math.max(7, actualBrain.rays);
+
       if (isDirect && !(track.tuneMods && track.tuneMods.isPureStraight) && stag >= 20) {
-        if (stillSlowerThanGold && (shockCyclesSincePB >= 2 || (stag >= 35 && gapGoldPct > 0.015) || (gen >= 120 && gapGoldPct > 0.008))) {
-          const gapSecTxt = timeSec > 0 ? `+${(timeSec - track.gold).toFixed(2)}s` : "";
+        if (stillSlowerThanGold && (shockExhausted || stag >= 35 || (gen >= 120 && gapGoldPct > 0.008))) {
+          const gapSecTxt = timeSec > 0 ? ` +${(timeSec - track.gold).toFixed(2)}s` : "";
           auditIssues.push({
             sev: "crit",
-            text: `สมอง Direct (${effectiveW}w) น่าจะชนเพดานสมการเส้นตรงแล้ว (Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen ยังช้ากว่า Gold ${gapSecTxt}) → หยุดเขย่าแล้วอัปเกรดเป็น 1 Layer (4 โหนด)`
+            text: `สมอง Direct (${effectiveW}w) ชนเพดานสมการเส้นตรงแล้ว (Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen ยังช้ากว่า Gold${gapSecTxt}) → หยุดเขย่าแล้วอัปเกรดเป็น ${upgradeRays} Rays + 1 Layer (4 โหนด)`
           });
-        } else if (!stillSlowerThanGold && shockCyclesSincePB >= 2 && stag >= 25 && stillFarFromTarget) {
+        } else if (!stillSlowerThanGold && ceilingStuck) {
+          if (stillNotAtTarget) {
+            const curStr = timeSec > 0 ? fmtTime(timeSec) : "-";
+            auditIssues.push({
+              sev: "warn",
+              text: `ผ่าน Gold แล้ว แต่สมอง Direct (${effectiveW}w) ชนเพดานแล้ว (Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen) → หยุดเขย่า! ปิดจ๊อบที่ ${curStr} หรืออัปเกรดเป็น ${upgradeRays} Rays + 1 Layer (4 โหนด) เพื่อล่าเป้าต่อ`
+            });
+          } else {
+            auditIssues.push({
+              sev: "warn",
+              text: `🏆 ทะลุเป้าเร็วสุดแล้วและนิ่งมา ${stag} Gen (Shock ${shockCyclesSincePB} รอบ) → สุดทางของสมอง Direct (${effectiveW}w) แล้ว ปิดจ๊อบสนามนี้ได้เลย!`
+            });
+          }
+        }
+      } else if (is1Layer && ceilingStuck) {
+        const curH = actualBrain.hiddenLayers[0] || 4;
+        if (stillSlowerThanGold) {
+          auditIssues.push({
+            sev: "crit",
+            text: `สมอง 1 Layer (${curH} โหนด, ${effectiveW}w) ยังไม่ผ่าน Gold หลัง Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen → หยุดเขย่าแล้วขยายเป็น ${Math.min(12, curH + 2)}–${Math.min(12, curH + 4)} โหนด หรือเช็กเซ็นเซอร์ที่ขาด`
+          });
+        } else if (stillNotAtTarget) {
           auditIssues.push({
             sev: "warn",
-            text: `ผ่าน Gold แล้ว แต่สมอง Direct (${effectiveW}w) ตันหลัง Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen → ถ้าอยากรีด WR เข้าใกล้เป้าต่อ ลองอัปเกรดเป็น 1 Layer (4 โหนด)`
+            text: `ผ่าน Gold แล้ว แต่สมอง 1 Layer (${curH} โหนด, ${effectiveW}w) อิ่มตัวหลัง Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen → ปิดจ๊อบเวลานี้ หรือขยายเป็น ${Math.min(12, curH + 2)} โหนดเพื่อรีด WR ต่อ`
+          });
+        } else {
+          auditIssues.push({
+            sev: "warn",
+            text: `🏆 ทะลุเป้าแล้วและอิ่มตัว (Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen) → ปิดจ๊อบสนามนี้ได้เลย!`
           });
         }
-      } else if (is1Layer && stag >= 20 && shockCyclesSincePB >= 2 && gapGoldPct !== null && gapGoldPct > 0.03 && trackComp >= 6) {
-        const curH = actualBrain.hiddenLayers[0] || 4;
+      } else if (!isDirect && !is1Layer && (shockExhausted || stag >= 45)) {
         auditIssues.push({
           sev: "warn",
-          text: `สมอง 1 Layer (${curH} โหนด, ${effectiveW}w) ยังไม่หลุดหลัง Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen → ลองขยายเป็น ${Math.min(12, curH + 2)}–${Math.min(12, curH + 4)} โหนด หรือเช็กเซ็นเซอร์ที่อาจขาด`
+          text: model === "Dante"
+            ? `Dante (${effectiveW}w) อิ่มตัวหลัง Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen → หยุดเขย่า (คงเวลาปัจจุบันหรือสลับไปฝึก/ทวนสนามอื่นใน Dante Hub)`
+            : `สมองขนาดใหญ่ (${effectiveW}w) อิ่มตัวหลัง Shock ${shockCyclesSincePB} รอบ / ค้าง ${stag} Gen → หยุดเขย่า (ปิดจ๊อบสนามนี้ หรือเพิ่ม Pop เป็น ${Math.max(60, effectivePop + 20)})`
         });
       }
 
@@ -6675,6 +6712,7 @@
         holdPhase1ForMomentum,
         shockCyclesSincePB,
         shockLevel,
+        shockExhausted,
         escalatedTags,
         backoffs,
         auditIssues,
@@ -6733,7 +6771,7 @@
           isUserGold: goldSec > 0,
           estGold: a.estGold,
           fastest: fastestSec > 0 ? fastestSec : null,
-          wr: fastestSec > 0 ? fastestSec : Number(((goldSec > 0 ? goldSec : a.estGold) * 0.96).toFixed(2)),
+          wr: fastestSec > 0 ? fastestSec : calcDefaultWrTarget(goldSec > 0 ? goldSec : a.estGold),
           defaultW: b.estWeights,
           isSlip: a.tuneMods.isSlip,
           tuneMods: a.tuneMods,
@@ -6760,7 +6798,7 @@
         isUserGold: goldSec > 0,
         estGold: 10.0,
         fastest: fastestSec > 0 ? fastestSec : null,
-        wr: fastestSec > 0 ? fastestSec : Number(((goldSec > 0 ? goldSec : 10.0) * 0.96).toFixed(2)),
+        wr: fastestSec > 0 ? fastestSec : calcDefaultWrTarget(goldSec > 0 ? goldSec : 10.0),
         defaultW: 16,
         isSlip: false,
         tuneMods: null,
@@ -7407,7 +7445,7 @@
       }
       else if (effectiveObsTags.includes("stuck_cant_finish") || (isDnfEval && feedback.neverFinishedYet)) autoPhaseKey = "p1";
       else if (effectiveObsTags.includes("almost_perfect") && evalTimeSec > 0) autoPhaseKey = "p3";
-      else if (stag >= 20 && (evalTimeSec > 0 || (stagInfo && stagInfo.bestTime))) autoPhaseKey = "shock";
+      else if (stag >= 20 && !feedback.shockExhausted && (evalTimeSec > 0 || (stagInfo && stagInfo.bestTime))) autoPhaseKey = "shock";
       else if (gapGoldPct !== null && gapGoldPct <= 0.005) autoPhaseKey = "p3";
       else if (gapGoldPct !== null && gapGoldPct <= 0.06) autoPhaseKey = "p2";
       else if (evalGen >= p1EndGen) {
@@ -7437,6 +7475,8 @@
       const res = calcForPhase(ctx, activePhaseKey);
       if (isDnfEval && feedback.neverFinishedYet && activePhaseKey === "p1") {
         res.note = `🚧 ยังวิ่งไม่จบ (DNF @ Gen ${evalGen}) → คง Phase 1 เพื่อหาทางเข้าเส้นชัยให้ได้ก่อน`;
+      } else if (feedback.shockExhausted && phaseOverride === "auto") {
+        res.note = `🛑 ครบโควตา Mini Shock 2 รอบแล้วยังนิ่ง (ค้าง ${stag} Gen) → หยุดเขย่าและดึงกลับ ${activePhaseKey === "p3" ? "Phase 3" : "Phase 2"} แล้ว (ดูคำแนะนำปิดจ๊อบ/อัปเกรดสมองใน Brain Audit)`;
       } else if (momentumHeldP1 && activePhaseKey === "p1") {
         res.note = `🚀 เวลายังไหลลงแรง (-${feedback.dropPer10Gen.toFixed(2)}s / 10 Gen) → ชะลอ Phase 2 ไว้ก่อน ปล่อยรัน Phase 1 ต่อ`;
       }
@@ -7469,7 +7509,7 @@
         ? `On-Site Fix: ${effectiveObsTags.map(id => (OBSERVATIONS.find(o => o.id === id) || {}).short || id).join(", ")}${obsCommentText.trim() ? ` ("${obsCommentText.trim()}")` : ""}\n`
         : "";
       const goldSourceLbl = track.isUserGold ? "Gold จริง" : (fastestCustom > 0 ? "คำนวณจากเป้าเร็วสุด" : "est. จากกริด");
-      const targetSourceLbl = fastestCustom > 0 ? "เป้าที่กรอก" : "est. 96% Gold";
+      const targetSourceLbl = fastestCustom > 0 ? "เป้าที่กรอก" : (refGold < 10 ? "est. 98% Gold" : (refGold < 20 ? "est. 97% Gold" : "est. 96% Gold"));
       const mathText =
         `Track: ${track.name} [${track.archetype.label}] (${track.mode} • ${track.dist} [จริง ${track.exactDist.toFixed(1)}m])\n` +
         physLine +
@@ -7656,9 +7696,12 @@
         if (r.isLivePreview) {
           dirBox.className = "coach-directive";
           dirBox.innerHTML = `👁️ กำลังพรีวิวผล <strong>Gen ${r.inputGen}</strong> — กด <strong>Enter</strong> เพื่อบันทึกและรับรอบนัดถัดไป`;
+        } else if (r.feedback && r.feedback.shockExhausted && phaseOverride === "auto") {
+          dirBox.className = "coach-directive shock";
+          dirBox.innerHTML = `🛑 <strong>หยุดเขย่าแล้ว (Shock ครบ ${r.feedback.shockCyclesSincePB} รอบ • ค้าง ${r.stag} Gen)</strong> — แนะนำปิดจ๊อบหรืออัปเกรดสมองตามกรอบ Brain Audit (หรือลองขัดต่อเบาๆ ถึง Gen ${nextG})`;
         } else if (r.phaseKey === "shock") {
           dirBox.className = "coach-directive shock";
-          dirBox.innerHTML = `⚡ <strong>เข้าโหมด Mini Shock!</strong> ปรับตัวที่เรืองแสงฝั่งขวา แล้วปล่อยรันถึง <strong>Gen ${nextG}</strong> ค่อยกลับมากรอก`;
+          dirBox.innerHTML = `⚡ <strong>เข้าโหมด Mini Shock${r.feedback && r.feedback.shockLevel >= 2 ? " Lv.2 (รอบสุดท้าย)" : ""}!</strong> ปรับตัวที่เรืองแสงฝั่งขวา แล้วปล่อยรันถึง <strong>Gen ${nextG}</strong> ค่อยกลับมากรอก`;
         } else if (!r.lastLog) {
           dirBox.className = "coach-directive ready";
           dirBox.innerHTML = `🚀 ตั้งสไลเดอร์เริ่มต้นฝั่งขวา แล้วปล่อยรันถึง <strong>Gen ${nextG}</strong> ค่อยกลับมากรอก`;
@@ -7690,13 +7733,17 @@
           mainMsg = `ตั้งสไลเดอร์เริ่มต้นด้านล่าง แล้วกด "▶ เริ่มเทรนแล้ว (Gen 0)" ฝั่งซ้าย`;
         } else if (fb.worstSev === "crit") {
           lineCls += " crit";
-          mainMsg = `🔴 Brain Audit พบปัญหาสมอง (ดูกรอบเตือนด้านล่าง)`;
+          mainMsg = fb.shockExhausted
+            ? `🛑 หยุดเขย่า (Shock ครบ ${fb.shockCyclesSincePB} รอบ) — สมองชนเพดานแล้ว ดูคำแนะนำอัปเกรดด้านล่าง`
+            : `🔴 Brain Audit พบปัญหาสมอง (ดูกรอบเตือนด้านล่าง)`;
         } else if (r.phaseKey === "shock") {
           lineCls += " crit";
-          mainMsg = `⚡ Mini Shock${fb.shockLevel >= 2 ? " Lv.2" : ""} — เขย่าถึง Gen ${coachTargetGen || r.coachSched.targetGen} แล้วดึงกลับ Phase 3`;
+          mainMsg = `⚡ Mini Shock${fb.shockLevel >= 2 ? " Lv.2 (รอบสุดท้ายก่อนตัดสินเพดาน)" : " (รอบ 1/2)"} — เขย่าถึง Gen ${coachTargetGen || r.coachSched.targetGen} แล้วดึงกลับ Phase 3`;
         } else if (fb.worstSev === "warn") {
           lineCls += " warn";
-          mainMsg = `🟡 Brain Audit แนะนำให้เช็กสมอง • นัดตรวจถัดไป Gen ${coachTargetGen || r.coachSched.targetGen}`;
+          mainMsg = fb.shockExhausted
+            ? `🛑 หยุดเขย่าแล้ว (Shock ${fb.shockCyclesSincePB} รอบ / ค้าง ${r.stag} Gen) — ดูคำแนะนำปิดจ๊อบหรืออัปเกรดสมองด้านล่าง`
+            : `🟡 Brain Audit แนะนำให้เช็กสมอง • นัดตรวจถัดไป Gen ${coachTargetGen || r.coachSched.targetGen}`;
         } else if (r.momentumHeldP1 && r.phaseKey === "p1") {
           lineCls += " info";
           mainMsg = `🚀 โมเมนตัมเวลายังลงแรง — ชะลอ Phase 2 ไว้ก่อน ปล่อยรันต่อถึง Gen ${coachTargetGen || r.coachSched.targetGen}`;
@@ -8181,7 +8228,7 @@
         physStr ? `- ${physStr}` : null,
         `- Brain Recommended: ${formatBrainLine(recBrain)}`,
         `- Brain Actual (${actBrain.isCustom ? "Custom" : "Auto"}): ${formatBrainLine(actBrain)}`,
-        `- State: ${r.phase} [${phaseOverride.toUpperCase()}] | W: ${r.effectiveW} | Pop: ${r.effectivePop} | Gen: ${r.evalGen} | Time: ${r.timeSec > 0 ? fmtTime(r.timeSec) : (r.evalGen > 0 ? "DNF" : "-")} | Stag: ${r.stag} | Vel: ${velStr} | ShockSincePB: ${fb.shockCyclesSincePB} | NextCoachGen: ${coachTargetGen || r.coachSched.targetGen}`,
+        `- State: ${r.phase} [${phaseOverride.toUpperCase()}] | W: ${r.effectiveW} | Pop: ${r.effectivePop} | Gen: ${r.evalGen} | Time: ${r.timeSec > 0 ? fmtTime(r.timeSec) : (r.evalGen > 0 ? "DNF" : "-")} | Stag: ${r.stag} | Vel: ${velStr} | ShockSincePB: ${fb.shockCyclesSincePB}${fb.shockExhausted ? " [EXHAUSTED→STOP]" : ""} | NextCoachGen: ${coachTargetGen || r.coachSched.targetGen}`,
         danteLine ? `- ${danteLine}` : null,
         obsSummary ? `- ${obsSummary}` : null,
         `- Brain Audit (${auditTitle}):`,
