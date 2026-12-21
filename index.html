@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v24</title>
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v26.1</title>
   <style>
     :root {
       --bg: #0F172A;
@@ -2112,6 +2112,167 @@
     .mini-launch-btn.dante { border-color: rgba(56, 189, 248, 0.5); color: #7DD3FC; background: rgba(56, 189, 248, 0.12); }
     .mini-launch-btn.virgil { border-color: rgba(245, 158, 11, 0.45); color: #FDE68A; background: rgba(245, 158, 11, 0.10); }
 
+    /* v25 Parameter Explanations, Glossary & Saved Actual Brain / Share Card */
+    .param-desc {
+      display: none;
+      font-size: 0.67rem;
+      color: #94A3B8;
+      font-weight: 500;
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+
+    .param-columns.show-desc .param-desc,
+    .param-row.tip-open .param-desc {
+      display: block;
+    }
+
+    .param-row.changed .param-desc {
+      color: #BAE6FD;
+    }
+
+    .p-info-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      margin-left: 4px;
+      border-radius: 50%;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      background: rgba(15, 23, 42, 0.65);
+      color: #94A3B8;
+      font-size: 0.6rem;
+      font-weight: 800;
+      cursor: pointer;
+      vertical-align: middle;
+      line-height: 1;
+    }
+
+    .p-info-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .desc-toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-dark);
+      color: #CBD5E1;
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .desc-toggle-pill:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .desc-toggle-pill.on {
+      border-color: rgba(56, 189, 248, 0.55);
+      background: rgba(56, 189, 248, 0.16);
+      color: #7DD3FC;
+    }
+
+    .glossary-grid {
+      margin-top: 8px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 760px) {
+      .glossary-grid { grid-template-columns: 1fr; }
+    }
+
+    .glossary-card {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .glossary-card h4 {
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: 0.03em;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .glossary-item {
+      font-size: 0.72rem;
+      color: #CBD5E1;
+      line-height: 1.42;
+    }
+
+    .glossary-item strong {
+      color: var(--text);
+    }
+
+    .saved-brain-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 6px 9px;
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    .saved-brain-strip.has-saved {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.08);
+      color: #A7F3D0;
+    }
+
+    .saved-brain-strip-text {
+      flex: 1;
+      min-width: 140px;
+      line-height: 1.35;
+    }
+
+    .saved-brain-mini-line {
+      font-size: 0.67rem;
+      color: #6EE7B7;
+      background: rgba(16, 185, 129, 0.10);
+      border: 1px solid rgba(16, 185, 129, 0.30);
+      border-radius: 7px;
+      padding: 3px 7px;
+      line-height: 1.35;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .share-mini {
+      background: rgba(56, 189, 248, 0.14);
+      color: #7DD3FC;
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .share-mini:hover {
+      background: rgba(56, 189, 248, 0.28);
+    }
+
     .io-tab.active {
       background: var(--accent);
       color: #0B1220;
@@ -2123,8 +2284,8 @@
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v24</h1>
-        <p>กริด 16×16 • โค้ชนัด Gen อัตโนมัติ • Dante Hub วิเคราะห์คลังสนาม + สเปกสมอง Dante อัตโนมัติ &amp; Anti-Forgetting</p>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console v26.1</h1>
+        <p>กริด 16×16 • ฟิสิกส์ 1D ใหม่ (Drift/Scrub &amp; Multi-Speed) • คู่มือความหมายทุกค่า • เมมสมอง &amp; แชร์บิลด์</p>
       </div>
       <div class="header-actions">
         <button type="button" id="syncPillBtn" class="sync-pill" onclick="toggleSyncPanel()" title="ตั้งค่าซิงก์ข้อมูลส่วนตัวขึ้น GitHub Secret Gist">
@@ -2409,6 +2570,15 @@
             </div>
           </div>
 
+          <!-- Saved Actual Brain Quick Bar (Save & Share Build Card) -->
+          <div id="savedBrainStrip" class="saved-brain-strip">
+            <span id="savedBrainStripText" class="saved-brain-strip-text">🧠 ยังไม่ได้เมมสมองใช้จริงลงสนามนี้</span>
+            <div class="btn-row" style="gap:4px;">
+              <button type="button" class="success" style="padding:3px 8px;font-size:0.68rem;" onclick="saveActualBrainToTrack()" title="บันทึกสเปกสมองที่ใช้จริง + Pop + สถิติเวลาลงในสนามนี้">💾 เมมสมอง</button>
+              <button type="button" class="secondary" style="padding:3px 8px;font-size:0.68rem;" onclick="copyShareBuildCard()" title="คัดลอกการ์ดบิลด์สมอง + สถิติเวลาเพื่อแชร์">📤 แชร์บิลด์</button>
+            </div>
+          </div>
+
           <!-- HERO CARD: AI COACH CHECKPOINT FLOW -->
           <div class="checkpoint-card">
             <!-- State A: Pre-start (Gen 0) -->
@@ -2490,19 +2660,19 @@
             <div class="setup-divider">🧠 สมองที่ใช้จริงในเกม (แก้เฉพาะตอนตั้งไม่ตรงกับแนะนำ)</div>
             <div id="actualBrainSummary" style="font-size:0.72rem;color:#BAE6FD;margin-bottom:6px;">-</div>
             <div class="actual-brain-grid" style="margin-top:0;">
-              <div>
+              <div title="จำนวนเส้นเลเซอร์ส่องวัดระยะกำแพงข้างหน้า ยิ่งเยอะยิ่งเห็นรายละเอียดโค้งดี แต่ Weights เพิ่ม">
                 <label for="abRays">Distance Rays</label>
                 <input id="abRays" type="number" min="1" max="21" step="1" value="7" oninput="onActualBrainEdit()" />
               </div>
-              <div>
+              <div title="มุมกว้างของเส้นเลเซอร์ทั้งหมด (องศา) โค้งแคบ/พื้นลื่นต้องเปิดกว้างเพื่อให้เห็นผนังด้านข้าง">
                 <label for="abFov">FOV (°)</label>
                 <input id="abFov" type="number" min="30" max="360" step="5" value="105" oninput="onActualBrainEdit()" />
               </div>
-              <div>
+              <div title="ระยะส่องไกลสุดของเส้นเลเซอร์ สนามความเร็วสูงหรือต้องเบรกล่วงหน้าควรส่องไกล (260–300)">
                 <label for="abRange">Ray Range</label>
                 <input id="abRange" type="number" min="50" max="500" step="10" value="280" oninput="onActualBrainEdit()" />
               </div>
-              <div>
+              <div title="จำนวนจุดล่วงหน้าที่บอกความโค้งของสนามข้างหน้า ช่วยให้รถเริ่มเบรกหรือวางไลน์ก่อนถึงโค้ง">
                 <label for="abCurve">Curve Preview</label>
                 <select id="abCurve" onchange="onActualBrainEdit()">
                   <option value="0">0 (ปิด)</option>
@@ -2511,7 +2681,7 @@
                   <option value="3">3</option>
                 </select>
               </div>
-              <div style="grid-column:1 / -1;">
+              <div style="grid-column:1 / -1;" title="ชั้นประมวลผลกลาง: Direct เทรนไวสุดเหมาะกับทางไหลง่าย ส่วน 1–2 Layer ทำท่า Non-linear (เปิดกว้าง→ตัดใน→คลายออก) และจำหลายสนามได้">
                 <label for="abHidden">Hidden Layers</label>
                 <select id="abHidden" onchange="onActualBrainEdit()">
                   <option value="direct">None (Direct)</option>
@@ -2526,17 +2696,22 @@
               </div>
             </div>
             <div class="sense-toggle-row">
-              <button type="button" id="abSpeedBtn" class="sense-toggle-btn" onclick="toggleActualSense('speed')">Speed</button>
-              <button type="button" id="abSteerBtn" class="sense-toggle-btn" onclick="toggleActualSense('steering')">Steering</button>
-              <button type="button" id="abSlipBtn" class="sense-toggle-btn" onclick="toggleActualSense('slip')">Slip</button>
-              <button type="button" id="abPosBtn" class="sense-toggle-btn" onclick="toggleActualSense('trackPos')">Track pos</button>
+              <button type="button" id="abSpeedBtn" class="sense-toggle-btn" onclick="toggleActualSense('speed')" title="รับรู้ความเร็วรถปัจจุบัน จำเป็นสำหรับสนามที่ต้องเบรกหรือเข้า Loop">Speed</button>
+              <button type="button" id="abSteerBtn" class="sense-toggle-btn" onclick="toggleActualSense('steering')" title="รับรู้มุมพวงมาลัยที่หักอยู่ ช่วยลดอาการส่ายและสลับโค้งซ้าย-ขวาได้นิ่งขึ้น">Steering</button>
+              <button type="button" id="abSlipBtn" class="sense-toggle-btn" onclick="toggleActualSense('slip')" title="รับรู้มุมสไลด์/ล้อปัด จำเป็นมากสำหรับสนามพื้นน้ำแข็ง (Ice) และดิน (Dirt)">Slip</button>
+              <button type="button" id="abPosBtn" class="sense-toggle-btn" onclick="toggleActualSense('trackPos')" title="รับรู้ตำแหน่งซ้าย-ขวาบนถนน (ระวัง: ปิดไว้สำหรับ Dante เพื่อกันจำตำแหน่งเฉพาะสนาม)">Track pos</button>
             </div>
             <div class="btn-row" style="margin-top:8px;justify-content:space-between;">
               <span id="abCalcWeights" style="font-size:0.71rem;color:var(--accent);font-weight:700;">≈ 0 weights</span>
-              <div class="btn-row">
+              <div class="btn-row" style="gap:5px;">
                 <button type="button" class="secondary" style="padding:4px 8px;font-size:0.69rem;" onclick="applyActualWeightsToInput()">ใส่เลข Weights</button>
-                <button type="button" class="secondary" style="padding:4px 8px;font-size:0.69rem;" onclick="resetActualBrainToRec()">🔄 รีเซ็ตสมอง</button>
+                <button type="button" class="secondary" style="padding:4px 8px;font-size:0.69rem;" onclick="resetActualBrainToRec()">🔄 รีเซ็ต</button>
               </div>
+            </div>
+            <div class="btn-row" style="margin-top:7px;justify-content:space-between;padding-top:7px;border-top:1px dashed var(--border-soft);">
+              <button type="button" class="success" style="padding:5px 10px;font-size:0.72rem;flex:1;" onclick="saveActualBrainToTrack()">💾 เมมสมองใช้จริงลงสนามนี้</button>
+              <button type="button" class="secondary" style="padding:5px 9px;font-size:0.72rem;" onclick="copyShareBuildCard()">📤 แชร์บิลด์</button>
+              <button type="button" id="btnClearSavedBrain" class="danger" style="padding:5px 8px;font-size:0.72rem;display:none;" onclick="clearSavedBrainFromTrack()" title="ลบสมองที่เมมไว้ของโมเดลนี้">🗑️</button>
             </div>
 
             <div id="brainSpecBox" class="alert-box info" style="margin-top:10px;font-size:0.76rem;padding:9px 11px;"></div>
@@ -2602,11 +2777,14 @@
           <!-- Diff Summary Strip -->
           <div class="diff-summary-row">
             <span id="diffCountPill" class="diff-count-pill has-changes">✨ ค่าตั้งต้น Gen 0 (ตั้งตามตารางนี้)</span>
-            <span id="diffHintText" style="font-size:0.71rem;color:var(--muted);">ตัวที่ต้องปรับจะเรืองแสง • ตัวที่สีจางคือค่าเดิม</span>
+            <div class="btn-row" style="gap:7px;">
+              <span id="diffHintText" style="font-size:0.71rem;color:var(--muted);">ตัวที่ต้องปรับจะเรืองแสง • ตัวที่สีจางคือค่าเดิม</span>
+              <button type="button" id="toggleParamDescBtn" class="desc-toggle-pill" onclick="toggleParamDescriptions()" title="แสดง/ซ่อนคำอธิบายความหมายใต้สไลเดอร์ทุกตัว">📖 คำอธิบายค่า</button>
+            </div>
           </div>
 
           <!-- HERO SLIDERS (3 Columns Directly Matching In-Game Order) -->
-          <div class="param-columns">
+          <div id="paramColumnsWrap" class="param-columns">
             <div class="param-group">
               <div class="param-group-title"><span>REWARDS</span><span class="step-tag">step: 0.5</span></div>
               <div id="rewardsList" style="display:flex;flex-direction:column;gap:6px;"></div>
@@ -2620,6 +2798,11 @@
               <div id="evolutionList" style="display:flex;flex-direction:column;gap:6px;"></div>
             </div>
           </div>
+
+          <details id="paramGlossaryDetails" class="sync-help" style="padding:7px 11px;">
+            <summary>📖 คู่มือความหมายทุกค่า (Rewards / Penalties / Evolution / สมอง AI)</summary>
+            <div id="paramGlossaryGrid" class="glossary-grid"></div>
+          </details>
 
           <details class="sync-help" style="padding:7px 11px;">
             <summary>🧮 Math Breakdown (ดูสูตรคำนวณละเอียด)</summary>
@@ -2753,6 +2936,7 @@
     // =========================================================================
     // 1. CONSTANTS: 6 SURFACES & 21 TRACK PIECES (EXACT ARC LENGTHS + FINISH)
     // =========================================================================
+    const APP_VERSION = "v26.1";
     const GRID_COLS = 16;
     const GRID_ROWS = 16;
     const CELL = 40;
@@ -2839,6 +3023,37 @@
     let customTrackName = "";
     let activeSavedTrackId = null;
     let trackMedals = { bronze: "", silver: "", gold: "", fastest: "" };
+    let trackSavedBrains = {}; // { Virgil?: SavedBrainObj, Dante?: SavedBrainObj }
+    let showParamDescriptions = false;
+    const DESC_PREF_KEY = "dv_console_show_param_desc";
+
+    const PARAM_INFO = {
+      // REWARDS
+      progress:  { label: "Progress",         short: "คะแนนตามระยะทางที่วิ่งไปข้างหน้า", detail: "ให้คะแนนตามระยะทางที่วิ่งคืบหน้า ช่วยจูงมือรถตอน Phase 1 ให้วิ่งไปข้างหน้าไม่หยุดนิ่ง พอเข้า Phase 3 ต้องปิดเป็น 0 เพื่อไม่ให้รถเอาแต่พุ่งตรงจนลืมตัดไลน์โค้ง" },
+      finish:    { label: "Finish bonus",     short: "โบนัสก้อนใหญ่เมื่อเข้าเส้นชัย", detail: "รางวัลพิเศษทันทีที่วิ่งจบครบรอบ/เข้าเส้นชัย ช่วยแยกคันที่จบออกจากคันที่ตก/ชนกลางทาง (มักคงไว้ที่ 2 ตลอด)" },
+      lap:       { label: "Lap time",         short: "รางวัลความเร็วเวลาต่อรอบ (ตัวหลัก)", detail: "หัวใจสำคัญสุดของการล่าสถิติ ยิ่งทำเวลาต่อรอบเร็ว ยิ่งได้คะแนนพุ่งสูง (ตั้งไว้ 10 เสมอเพื่อให้เป็นเป้าหมายหลัก)" },
+      speed:     { label: "Speed",            short: "คะแนนตามความเร็วเฉลี่ยขณะวิ่ง", detail: "กระตุ้นให้รถกล้าเหยียบคันเร่งเต็มหลอดช่วงเปิดหัวหรือเข้า Loop แต่พอเข้าช่วงบีบโค้ง/Phase 3 ต้องลดหรือปิดเป็น 0 เพื่อไม่ให้รถพุ่งชนกำแพงแทนที่จะเบรก" },
+      survival:  { label: "Survival",         short: "คะแนนตามเวลาที่รอดอยู่บนถนน", detail: "ให้คะแนนตามจำนวนวินาทีที่ยังไม่ชน — ควรปิดเป็น 0 แทบทุกกรณี เพราะถ้าเปิดไว้ AI จะฉลาดแกมโกงด้วยการขับคลานช้าๆ เพื่อปั๊มคะแนนเวลา" },
+      // PENALTIES
+      smooth:    { label: "Smooth steering",  short: "หักคะแนนเมื่อหักพวงมาลัยสะบัดแรง", detail: "ลดอาการพวงมาลัยส่าย/โยกแก้โค้ง และจำเป็นบนพื้นลื่น (Ice) หรือทางขรุขระ แต่ถ้าเปิดสูงไปในสนามทางเรียบรถจะหักหลบโค้งช้าลง" },
+      center:    { label: "Stay centered",    short: "หักคะแนนเมื่อวิ่งห่างเส้นกลางถนน", detail: "ช่วยดัดรถให้ตรงในสนามทางตรงล้วนช่วงแรก แต่ในสนามมีโค้งต้องปิดเป็น 0 เพราะไลน์ที่เร็วที่สุดต้องชิดขอบใน (Apex) ไม่ใช่วิ่งกลางถนน" },
+      wall:      { label: "Wall penalty",     short: "หักคะแนนเมื่อเฉียดหรือชนกำแพง", detail: "ตั้งสูง (1.0–1.5) ช่วงเปิดหัว/สนามเบรกหนักเพื่อกันแหกโค้ง แล้วค่อยลดเหลือ 0.5 ใน Phase 3 เพื่อให้รถกล้าเลียเคิร์บในได้เฉียดที่สุด" },
+      road:      { label: "Stay on the road", short: "หักคะแนนเมื่อล้อหลุดขอบแพลตฟอร์ม", detail: "ใช้เฉพาะสนามที่มี Platform ไร้กำแพงเพื่อดัดไม่ให้ตกเหว ส่วนสนามที่มีกำแพงปกติปิดเป็น 0 ได้เลย" },
+      // EVOLUTION
+      elites:    { label: "Elites",           short: "จำนวนคันแชมป์ที่เก็บไว้เหมือนเดิม 100%", detail: "คัดรถที่เก่งสุดกี่คันไปรุ่นถัดไปโดยไม่สุ่มเปลี่ยนน้ำหนัก (Virgil ใช้ 1 เพื่อทุ่มพื้นที่ให้ลูกหลานลองสูตรใหม่ ส่วน Dante ใช้ 2–3 เพื่อกันลืมสนามเก่า)" },
+      rate:      { label: "Mutation rate",    short: "โอกาส % ที่แต่ละ Weight จะถูกสุ่มแก้", detail: "ยิ่งสูงยิ่งแก้หลายเส้นพร้อมกัน (Phase 1 สูงเพื่อหาทางรอด, Phase 3 ต่ำให้ขยับเฉลี่ยแค่ ~1–2 เส้น/คัน เพื่อไม่ให้ไลน์เดิมพัง)" },
+      strength:  { label: "Mutation strength",short: "ความแรงในการปรับค่าของ Weight ที่ถูกสุ่ม", detail: "ก้าวกระโดดของการปรับค่า (0.14–0.16 = กระโดดแรงหาไลน์ใหม่, 0.03–0.05 = ขยับแผ่วๆ รีดเสี้ยววินาที, Shock = เร่งชั่วคราวเพื่อหลุดหลุม)" },
+      crossover: { label: "Crossover",        short: "โอกาส % ผสมสมองพ่อแม่ 2 คันเข้าด้วยกัน", detail: "ช่วยรวมจุดเด่นช่วงเปิดหัว (10–15%) แต่ใน Phase 3 ของสมองเล็กควรปิดเป็น 0% เพราะการผ่าผสมสมองที่จูนเป๊ะแล้วมักทำให้ไลน์พัง" }
+    };
+
+    const BRAIN_GLOSSARY = [
+      { name: "Distance Rays", desc: "จำนวนเส้นเลเซอร์ส่องวัดระยะกำแพงข้างหน้า สนามโค้งเดียวใช้ 5 เส้น โค้งซับซ้อน/สลับซ้ายขวาใช้ 7–9 เส้น" },
+      { name: "FOV (°)", desc: "มุมกว้างรวมของเส้นเลเซอร์ (องศา) โค้งหักศอกหรือพื้นน้ำแข็ง/ดินควรเปิด 120°–135° เพื่อเห็นผนังตอนรถขวางลำ" },
+      { name: "Ray Range", desc: "ระยะส่องไกลสุดของเลเซอร์ สนามความเร็วสูงหรือต้องเบรกล่วงหน้าใช้ 260–300" },
+      { name: "Curve Preview", desc: "จำนวนจุดล่วงหน้าที่บอกความโค้งข้างหน้า (0–3) ช่วยให้รถเตรียมเบรกและตั้งลำก่อนถึงโค้ง" },
+      { name: "Speed / Steering / Slip / Track pos", desc: "เซ็นเซอร์เสริม: Speed ไว้กะระยะเบรก • Steering ไว้คุมพวงมาลัยนิ่งไม่ส่าย • Slip ไว้แก้อาการท้ายปัดบน Ice/Dirt • Track pos บอกตำแหน่งบนถนน (ปิดไว้สำหรับ Dante กันจำเฉพาะสนาม)" },
+      { name: "Hidden Layers & Weights", desc: "ชั้นประมวลผลกลาง: Direct (0 Layer) เทรนไวสุดเหมาะกับทางไหลง่าย ส่วน 1–2 Layer ทำไลน์โค้งแบบ Non-linear และจำหลายสนามพร้อมกันได้ แต่ยิ่ง Weights เยอะยิ่งต้องใช้ Pop เยอะตาม" }
+    ];
     let ioMode = "single"; // 'single' | 'library'
     // Permanent patch-proof keys (never change across future updates!)
     const SAVED_TRACKS_KEY = "dv_console_saved_tracks";
@@ -3044,12 +3259,13 @@
     // 3. CHANNEL-BY-CHANNEL PHYSICS & GEOMETRY TRACK ANALYZER ENGINE (v11)
     // =========================================================================
     function simulateTrackPhysics(steps, startPiece, isCircuit) {
-      // Calibrated against in-game Gold benchmarks:
-      // Rookie Arch (308.5m Sprint ~6.5s), Breeze Oval (1028m Circuit ~16.0s), Frost Rink (948m Ice ~19.3s)
-      const V_TOP = 64.0;   // m/s asphalt top speed
-      const A_BASE = 18.0;  // m/s^2 base launch/accel
-      const B_BASE = 36.0;  // m/s^2 base braking decel
-      const LAT_G = 75.0;   // m/s^2 lateral grip limit
+      // Telemetry-calibrated 1D physics (v26):
+      // Calibrated against real video telemetry of Rookie Arch (308.5m Sprint -> ~6.56s, 242 km/h finish,
+      // visible asphalt drift & cornering scrub on R=60m corners) + Circuit/Ice benchmarks.
+      const V_TOP = 74.0;     // m/s (~266 km/h asymptotic asphalt top speed)
+      const A_LAUNCH = 24.0;  // m/s^2 low-speed launch accel (tapers down smoothly as speed approaches V_TOP)
+      const B_BASE = 36.0;    // m/s^2 base braking decel
+      const LAT_G = 80.0;     // m/s^2 lateral grip limit (above 30% load, tire slip scrubs forward accel)
 
       const segList = [];
       for (let i = 0; i < steps.length; i++) {
@@ -3088,8 +3304,8 @@
         let vLim = vSurfTop;
         if (seg.radius < 900) {
           let vCorner = Math.sqrt(LAT_G * s.grip * seg.radius);
-          if (seg.kind === "hairpin") vCorner *= 0.90;
-          else if (seg.kind === "plat_crn") vCorner *= 0.82;
+          if (seg.kind === "hairpin") vCorner *= 0.88;
+          else if (seg.kind === "plat_crn") vCorner *= 0.80;
           else if (seg.kind === "sbend") vCorner *= 0.94;
           vLim = Math.min(vSurfTop, vCorner);
         }
@@ -3098,7 +3314,9 @@
             stepIdx: seg.stepIdx,
             dl,
             vLim,
-            a: A_BASE * s.accel,
+            vSurfTop,
+            accelMult: s.accel,
+            grip: s.grip,
             b: B_BASE * s.brake,
             radius: seg.radius,
             surf: seg.surf,
@@ -3110,7 +3328,12 @@
 
       const m = nodes.length;
       if (m === 0) {
-        return { estTime: 0, maxV: 0, minV: 0, minCornerV: 0, brakeZones: 0, maxBrakeDrop: 0, maxBrakeDist: 0, brakingStepIndices: new Set() };
+        return {
+          estTime: 0, maxV: 0, maxVKmh: 0, minV: 0, minCornerV: 0, minCornerVKmh: 0,
+          brakeZones: 0, maxBrakeDrop: 0, maxBrakeDist: 0, brakingStepIndices: new Set(),
+          highSlipCornerCount: 0, highSlipStepIndices: new Set(), maxLatRatio: 0,
+          cornerSpeedSpread: 0, cornerSpeedSpreadKmh: 0
+        };
       }
 
       const v = nodes.map(nd => nd.vLim);
@@ -3127,12 +3350,23 @@
         }
       }
 
-      // Forward pass (acceleration constraints)
+      // Forward pass (speed-dependent tapered acceleration + cornering slip scrub!)
       let vCur = isCircuit ? v[m - 1] : 2.0;
       for (let pass = 0; pass < passes; pass++) {
         if (!isCircuit) vCur = 2.0;
         for (let i = 0; i < m; i++) {
-          const vAcc = Math.sqrt(vCur * vCur + 2 * nodes[i].a * nodes[i].dl);
+          const nd = nodes[i];
+          const vRatio = Math.min(0.98, vCur / Math.max(10.0, nd.vSurfTop));
+          let aEff = A_LAUNCH * nd.accelMult * Math.max(0.08, 1.0 - 0.88 * vRatio);
+          if (nd.radius < 900) {
+            const latReq = (vCur * vCur) / nd.radius;
+            const slipRatio = latReq / Math.max(1.0, LAT_G * nd.grip);
+            if (slipRatio > 0.30) {
+              const scrub = Math.min(0.75, (slipRatio - 0.30) * 0.90);
+              aEff *= (1.0 - scrub);
+            }
+          }
+          const vAcc = Math.sqrt(vCur * vCur + 2 * aEff * nd.dl);
           if (vAcc < v[i]) v[i] = vAcc;
           vCur = v[i];
         }
@@ -3158,14 +3392,27 @@
       let curBDist = 0;
       let inBrake = false;
       const brakingStepIndices = new Set();
+      const cornerEntryMap = new Map();
+      const highSlipStepIndices = new Set();
+      let maxLatRatio = 0;
 
       for (let i = 0; i < m; i++) {
+        const nd = nodes[i];
         const vPrev = isCircuit ? v[(i - 1 + m) % m] : (i === 0 ? 2.0 : v[i - 1]);
         const vAvg = Math.max(4.0, 0.5 * (vPrev + v[i]));
-        estTime += nodes[i].dl / vAvg;
+        estTime += nd.dl / vAvg;
         if (v[i] > maxV) maxV = v[i];
         if (v[i] < minV) minV = v[i];
-        if (nodes[i].radius < 900 && v[i] < minCornerV) minCornerV = v[i];
+        if (nd.radius < 900) {
+          if (v[i] < minCornerV) minCornerV = v[i];
+          if (!cornerEntryMap.has(nd.stepIdx)) cornerEntryMap.set(nd.stepIdx, vPrev);
+          const latRatio = ((v[i] * v[i]) / nd.radius) / Math.max(1.0, LAT_G * nd.grip);
+          if (latRatio > maxLatRatio) maxLatRatio = latRatio;
+          // High-speed drift/scrub threshold (e.g., Asphalt R<=60m at >=158 km/h)
+          if (latRatio >= 0.45 && v[i] >= 44.0 && nd.radius <= 60) {
+            highSlipStepIndices.add(nd.stepIdx);
+          }
+        }
 
         const dv = vPrev - v[i];
         if (dv > 0.8) {
@@ -3174,7 +3421,7 @@
             brakeZones++;
           }
           curDrop += dv;
-          curBDist += nodes[i].dl;
+          curBDist += nd.dl;
           if (curDrop > maxBrakeDrop) maxBrakeDrop = curDrop;
           if (curBDist > maxBrakeDist) maxBrakeDist = curBDist;
           const nxtIdx = isCircuit ? (i + 1) % m : Math.min(m - 1, i + 1);
@@ -3186,15 +3433,28 @@
         }
       }
 
+      const entrySpeeds = Array.from(cornerEntryMap.values());
+      const cornerSpeedSpread = entrySpeeds.length >= 2
+        ? (Math.max(...entrySpeeds) - Math.min(...entrySpeeds))
+        : 0;
+      const finalMinCornerV = minCornerV < 999 ? Number(minCornerV.toFixed(1)) : Number(maxV.toFixed(1));
+
       return {
         estTime: Math.max(0.5, Number(estTime.toFixed(2))),
         maxV: Number(maxV.toFixed(1)),
+        maxVKmh: Math.round(maxV * 3.6),
         minV: minV < 999 ? Number(minV.toFixed(1)) : 0,
-        minCornerV: minCornerV < 999 ? Number(minCornerV.toFixed(1)) : Number(maxV.toFixed(1)),
+        minCornerV: finalMinCornerV,
+        minCornerVKmh: Math.round(finalMinCornerV * 3.6),
         brakeZones,
         maxBrakeDrop: Number(maxBrakeDrop.toFixed(1)),
         maxBrakeDist: Math.round(maxBrakeDist),
-        brakingStepIndices
+        brakingStepIndices,
+        highSlipCornerCount: highSlipStepIndices.size,
+        highSlipStepIndices,
+        maxLatRatio: Number(maxLatRatio.toFixed(2)),
+        cornerSpeedSpread: Number(cornerSpeedSpread.toFixed(1)),
+        cornerSpeedSpreadKmh: Math.round(cornerSpeedSpread * 3.6)
       };
     }
 
@@ -3442,6 +3702,8 @@
       const isPureStraight = (totalCorners === 0 && loopCount === 0);
       const needBraking = (phys.maxBrakeDrop >= 5.0);
       const hasHardBraking = (phys.maxBrakeDrop >= 14.0) || hairpinCount > 0;
+      const hasHighSpeedSlip = (phys.highSlipCornerCount > 0 && minRadius <= 60);
+      const hasMultiSpeedCorners = (totalCorners >= 2 && phys.cornerSpeedSpread >= 12.0);
 
       // Global hazards & contextual guidance
       if (trackState === "open") {
@@ -3456,8 +3718,14 @@
       if (hasRubberCorner) hazards.push({ sev: "good", text: `มีพื้นยางเหนียวบนโค้ง (Rubber): แรงยึดเกาะสูง เข้าโค้งได้คมขึ้นโดยไม่บานง่าย แต่ความเร็วปลายจะถูกจำกัด` });
       if (roughCount > 0) hazards.push({ sev: "warn", text: `มีทางขรุขระ/ลูกระนาด (${roughCount} ชิ้น): เสี่ยงพวงมาลัยสะบัดตอนล้อกระเด้ง → เพิ่ม Smooth steering 0.5 ใน Phase 1–2` });
       if (hasIce && !hasIceCorner) hazards.push({ sev: "warn", text: `มีทางตรงน้ำแข็ง (Ice ${Math.round(surfDist.ice)}m): แรงยึดเกาะต่ำมาก หากหักพวงมาลัยแรงจะเสียอาการ → เพิ่ม Smooth steering 0.5` });
+      if (hasHighSpeedSlip && !hasIceCorner && !hasDirtCorner) {
+        hazards.push({ sev: "info", text: `โค้งความเร็วสูงเกิดแรงสไลด์/กินความเร็ว (Cornering Scrub • โหลดข้าง ${Math.round(phys.maxLatRatio * 100)}% ใน ${phys.highSlipCornerCount} โค้ง) → เปิด Slip + Steering และถ่าง FOV ≥ 115° เพื่อคุมมุมดริฟต์ไม่ให้เสียความเร็วปลาย` });
+      }
+      if (hasMultiSpeedCorners) {
+        hazards.push({ sev: "info", text: `ความเร็วเข้าโค้งแต่ละจุดต่างกันมาก (ต่างกัน ~${phys.cornerSpeedSpreadKmh} km/h) → เปิด Speed + ใช้ Hidden Layer เพื่อแยกน้ำหนักพวงมาลัยระหว่างโค้งช้ากับโค้งเร็ว` });
+      }
       if (hazards.length === 0) {
-        hazards.push({ sev: "good", text: `สนามทางเรียบอัดคันเร่งเต็มหลอดได้ตลอด (0 จุดเบรก) เหมาะกับสมอง Direct ขนาดเล็กสุดเพื่อให้คอนเวิร์จเข้า WR ไวสุด` });
+        hazards.push({ sev: "good", text: `สนามทางเรียบอัดคันเร่งเต็มหลอดได้ตลอด (0 จุดเบรก • โหลดโค้งต่ำ) เหมาะกับสมอง Direct ขนาดเล็กสุดเพื่อให้คอนเวิร์จเข้า WR ไวสุด` });
       }
 
       // =======================================================================
@@ -3514,11 +3782,14 @@
         reasons.push(`ทางตรงไร้กำแพง (Platform) → ปิด Curve = 0 แต่ใช้ ${rays} เส้น / FOV ${fov}° เพื่อจับขอบเหวซ้าย-ขวา`);
         reasons.push(`เปิด Penalty "Stay on the road" แทน Wall penalty เพื่อดัดรถให้อยู่กลางแผ่น`);
       } else {
-        // CASE C: Tracks with Corners / Loops
-        needSpeed = needBraking || loopCount > 0 || hairpinCount > 0 || platCornerCount > 0 || hasJumpIntoCorner || (sbendCount > 0 && phys.maxV > 45);
-        needSlip = hasIceCorner || hasDirtCorner || (hasIce && (totalCorners > 0 || platformCount > 0));
-        needSteering = (hasBothDirs && (totalCorners >= 3 || sbendCount > 0 || needBraking || platCornerCount > 0)) || hairpinCount > 0;
-        if (totalCorners <= 2 && hairpinCount === 0 && platCornerCount === 0 && sbendCount === 0) {
+        // CASE C: Tracks with Corners / Loops (v26 WR-Calibrated High-Speed Drift & Multi-Speed Engine)
+        needSpeed = needBraking || loopCount > 0 || hairpinCount > 0 || platCornerCount > 0 || hasJumpIntoCorner || hasMultiSpeedCorners || (sbendCount > 0 && phys.maxV > 45);
+        needSlip = hasIceCorner || hasDirtCorner || (hasIce && (totalCorners > 0 || platformCount > 0)) || hasHighSpeedSlip;
+        needSteering = (hasBothDirs && (totalCorners >= 3 || sbendCount > 0 || needBraking || platCornerCount > 0))
+          || hairpinCount > 0
+          || (hasHighSpeedSlip && totalCorners >= 2)
+          || hasMultiSpeedCorners;
+        if (totalCorners <= 1 && hairpinCount === 0 && platCornerCount === 0 && sbendCount === 0) {
           needSteering = false;
         }
         needTrackPos = (surfaceTransitions >= 4 && (hasIce || hasDirt || hasBoost)) || (platformCount >= 3 && hasBothDirs);
@@ -3530,6 +3801,7 @@
         else if (hasHardBraking || (hasBothDirs && needBraking)) archetype = { id: "tech", label: "🛑 Technical Braking", badgeClass: "badge red" };
         else if (hasBothDirs) archetype = { id: "alt", label: "🔀 Alternating Flow", badgeClass: "badge amber" };
         else if (needBraking) archetype = { id: "tight", label: "↩️ Tight Cornering", badgeClass: "badge amber" };
+        else if (hasHighSpeedSlip) archetype = { id: "hs_flow", label: "🔥 High-Speed Drift Flow", badgeClass: "badge green" };
         else archetype = { id: "flow", label: "🏎️ Full-Throttle Flow", badgeClass: "badge green" };
 
         // Curve Preview driven by braking distance & alternating corners
@@ -3543,24 +3815,24 @@
           curvePreview = 0;
         }
 
-        // Rays driven by corner tightness, direction switching & no-wall platforms
+        // Rays driven by corner tightness, direction switching, high-speed drift & multi-speed lines
         if (platCornerCount > 0 || hairpinCount > 0 || (hasIceCorner && hasBothDirs) || (minRadius <= 20 && hasBothDirs)) {
           rays = 9;
-        } else if (hasBothDirs || hasIceCorner || hasDirtCorner || minRadius <= 20 || platformCount > 0 || loopCount > 0) {
+        } else if (hasBothDirs || hasIceCorner || hasDirtCorner || minRadius <= 20 || platformCount > 0 || loopCount > 0 || hasHighSpeedSlip || hasMultiSpeedCorners) {
           rays = 7;
         } else {
           rays = 5;
         }
 
-        // FOV driven by sharpest turn angle & slip angle
+        // FOV driven by sharpest turn angle & drift/slip angle (widened to >=115° when high-speed asphalt drift occurs)
         if (hairpinCount > 0 || hasIceCorner) fov = 130;
         else if (minRadius <= 20 || platCornerCount > 0 || hasDirtCorner) fov = 120;
-        else if (hasBothDirs) fov = 115;
+        else if (hasBothDirs || hasHighSpeedSlip) fov = 115;
         else if (totalCorners > 0) fov = 100;
         else fov = 80;
 
         // Range driven by physics speed + actual braking distance
-        let lookahead = phys.maxV * 4.0 + phys.maxBrakeDist * 1.6;
+        let lookahead = phys.maxV * 3.8 + phys.maxBrakeDist * 1.6;
         if (totalDistExact < 260 && !hasIce && !hasBoostIntoCorner) {
           lookahead = Math.min(lookahead, Math.max(160, totalDistExact * 0.95));
         }
@@ -3577,6 +3849,9 @@
         if (hasIceCorner) complexity += 3;
         else if (hasIce) complexity += 1;
         if (hasDirtCorner) complexity += 2;
+        if (hasHighSpeedSlip && !hasIceCorner && !hasDirtCorner) complexity += 2;
+        if (hasMultiSpeedCorners) complexity += 2;
+        if (hasHighSpeedSlip && hasMultiSpeedCorners) complexity += 1;
         if (loopCount > 0) complexity += 2;
         if (platformCount > 0) complexity += 2;
         if (platCornerCount > 0) complexity += 2;
@@ -3598,26 +3873,30 @@
         // Build transparent per-parameter explanations
         if (needBraking) {
           reasons.push(`ฟิสิกส์พบ ${phys.brakeZones} จุดเบรก (ลดความเร็วสูงสุด -${phys.maxBrakeDrop} m/s, ระยะเบรก ~${phys.maxBrakeDist}m) → เปิด Speed = ON, Range ${range}, Curve = ${curvePreview}`);
+        } else if (hasMultiSpeedCorners) {
+          reasons.push(`กดคันเร่งมิดได้ (0 จุดเบรก) แต่ความเร็วเข้าโค้งแต่ละจุดต่างกันถึง ~${phys.cornerSpeedSpreadKmh} km/h → เปิด Speed = ON เพื่อแยกน้ำหนักพวงมาลัยระหว่างโค้งช้ากับโค้งเร็ว`);
         } else if (loopCount > 0) {
           reasons.push(`มีทางม้วนตีลังกา (Loop) → เปิด Speed = ON เพื่อคุมความเร็วเข้าลูปไม่ให้ร่วง`);
         } else {
-          reasons.push(`ฟิสิกส์ยืนยันว่ากดคันเร่งมิดได้ทุกโค้ง (0 จุดเบรก) → ปิด Speed = OFF เพื่อประหยัด Weight และรีดเวลาเร็วขึ้น`);
+          reasons.push(`ฟิสิกส์ยืนยันว่ากดคันเร่งมิดได้ทุกโค้งและเข้าโค้งที่ความเร็วใกล้เคียงกัน → ปิด Speed = OFF เพื่อประหยัด Weight`);
         }
 
-        if (needSlip && !needSteering) {
+        if (hasHighSpeedSlip && !hasIceCorner && !hasDirtCorner) {
+          reasons.push(`โค้งความเร็วสูง (R ≤ 60m) เกิดแรงสไลด์/กินความเร็ว (โหลดข้าง ${Math.round(phys.maxLatRatio * 100)}%) → เปิด Slip = ON${needSteering ? " + Steering = ON" : ""} พร้อม ${rays} Rays / FOV ${fov}° เพื่อคุมไลน์ดริฟต์ให้นิ่งไม่โยกแก้โค้ง`);
+        } else if (needSlip && !needSteering) {
           reasons.push(`มีโค้งพื้นลื่นแต่เลี้ยวทิศทางเดียว → เปิด Slip = ON และปิด Steering = OFF (เหมือนสูตร Frost Rink)`);
         } else if (needSlip && needSteering) {
-          reasons.push(`มีทั้งโค้งพื้นลื่นและโค้งสลับซ้าย-ขวา → เปิดทั้ง Slip และ Steering พร้อมถ่าง FOV ${fov}° เผื่อมุมสไลด์`);
+          reasons.push(`มีทั้งโค้งพื้นลื่นและโค้งสลับซ้าย-ขวา/หลายความเร็ว → เปิดทั้ง Slip และ Steering พร้อมถ่าง FOV ${fov}° เผื่อมุมสไลด์`);
         } else if (needSteering) {
           reasons.push(`มีโค้งสลับซ้าย-ขวาหรือหักศอกต่อเนื่อง → เปิด Steering = ON + ใช้ ${rays} Rays / FOV ${fov}°`);
         } else {
-          reasons.push(`เลี้ยวทิศทางเดียวตลอดสนาม → ปิด Steering & Slip, ใช้ ${rays} Rays / FOV ${fov}° โฟกัสเส้น Apex ข้างหน้า`);
+          reasons.push(`เลี้ยวทิศทางเดียวและแรงเหวี่ยงโค้งต่ำ → ปิด Steering & Slip, ใช้ ${rays} Rays / FOV ${fov}° โฟกัสเส้น Apex ข้างหน้า`);
         }
 
         if (hiddenLayers.length === 0) {
           reasons.push(`ความซับซ้อนต่ำ (${complexity}) → ใช้ None (Direct) เพื่อลดจำนวน Weights ให้เล็กสุดและเข้า WR ไวสุด`);
         } else {
-          reasons.push(`ความซับซ้อนระดับ ${complexity} → แนะนำ ${hiddenLabel} เพื่อให้แยกจังหวะโค้ง/การเบรกได้ขาดโดยไม่ชนเพดานสมการเส้นตรง`);
+          reasons.push(`ความซับซ้อนระดับ ${complexity} → แนะนำ ${hiddenLabel} เพื่อให้ทำไลน์ Non-linear (เปิดกว้าง→ตัดใน→เลี้ยงมุมสไลด์→คลายออก) ได้เนียนโดยไม่ชนเพดานสมการเส้นตรง`);
         }
       }
 
@@ -3714,7 +3993,7 @@
           jumpCount, roughCount, slopeCount, loopCount, platformCount, platCornerCount,
           surfaceTransitions, minRadius, hasBoostIntoCorner, hasJumpIntoCorner,
           hasIce, hasDirt, hasBoost, hasSand, hasIceCorner, hasDirtCorner,
-          isPureStraight, needBraking, hasHardBraking
+          isPureStraight, needBraking, hasHardBraking, hasHighSpeedSlip, hasMultiSpeedCorners
         }
       };
     }
@@ -3948,11 +4227,16 @@
       `;
 
       const p = a.phys;
+      const latPct = Math.round((p.maxLatRatio || 0) * 100);
+      const cell4Label = p.maxBrakeDist > 0 ? "ระยะเบรกสูงสุด" : "โหลดสไลด์ / ต่างความเร็ว";
+      const cell4Val = p.maxBrakeDist > 0
+        ? `${p.maxBrakeDist} m`
+        : `${latPct}%${p.cornerSpeedSpreadKmh >= 20 ? ` • Δ${p.cornerSpeedSpreadKmh} km/h` : ""}`;
       physStrip.innerHTML = `
-        <div><span>Top Speed</span><strong>${p.maxV} m/s</strong></div>
-        <div><span>Min Corner</span><strong>${p.minCornerV} m/s</strong></div>
+        <div title="${p.maxV} m/s"><span>Top Speed</span><strong>${p.maxVKmh} km/h</strong></div>
+        <div title="${p.minCornerV} m/s"><span>Min Corner</span><strong>${p.minCornerVKmh} km/h</strong></div>
         <div><span>จุดเบรกจริง</span><strong style="color:${p.brakeZones > 0 ? "var(--amber)" : "var(--green)"};">${p.brakeZones} จุด</strong></div>
-        <div><span>ระยะเบรกสูงสุด</span><strong>${p.maxBrakeDist > 0 ? p.maxBrakeDist + " m" : "0 m (เต็มหลอด)"}</strong></div>
+        <div title="โหลดแรงเหวี่ยงสูงสุดในโค้ง / ผลต่างความเร็วเข้าโค้ง"><span>${cell4Label}</span><strong style="color:${latPct >= 65 && p.maxBrakeDist === 0 ? "var(--amber)" : "var(--accent)"};">${cell4Val}</strong></div>
       `;
 
       const barSegs = [];
@@ -4213,6 +4497,7 @@
         updatedAt: new Date().toISOString(),
         pieces: placedPieces.map(({ t, x, y, r, s }) => ({ t, x, y, r, s })),
         medals: { ...trackMedals },
+        savedBrains: { ...trackSavedBrains },
         consoleState: getConsoleInputsObj(),
         summary: {
           mode: a.valid ? a.mode : "Draft",
@@ -4234,6 +4519,7 @@
         activeSavedTrackId,
         name: customTrackName,
         medals: trackMedals,
+        savedBrains: { ...trackSavedBrains },
         consoleState: getConsoleInputsObj(),
         pieces: placedPieces.map(({ t, x, y, r, s }) => ({ t, x, y, r, s }))
       };
@@ -4274,6 +4560,11 @@
             r: ((Number(it.r) || 0) % 4 + 4) % 4,
             s: SURFACES[it.s] ? it.s : "asphalt"
           }));
+
+        const savedMatchForBrains = activeSavedTrackId ? savedList.find(t => t.id === activeSavedTrackId) : null;
+        trackSavedBrains = (d.savedBrains && typeof d.savedBrains === "object")
+          ? { ...d.savedBrains }
+          : ((savedMatchForBrains && savedMatchForBrains.savedBrains) ? { ...savedMatchForBrains.savedBrains } : {});
 
         // Always restore console inputs if saved in draft (even when using Console without drawing a track)
         if (d.consoleState) {
@@ -4329,6 +4620,7 @@
         updatedAt: new Date().toISOString(),
         pieces: placedPieces.map(({ t, x, y, r, s }) => ({ t, x, y, r, s })),
         medals: { ...trackMedals },
+        savedBrains: { ...trackSavedBrains },
         consoleState: getConsoleInputsObj(),
         summary: {
           mode: a.valid ? a.mode : "Draft",
@@ -4372,7 +4664,11 @@
       customTrackName = found.name || "";
       document.getElementById("trackNameInput").value = customTrackName;
       setMedalInputsUI(found.medals || {});
+      trackSavedBrains = (found.savedBrains && typeof found.savedBrains === "object") ? { ...found.savedBrains } : {};
       applyConsoleInputsUI(found.consoleState || fallbackConsoleStateFromLogs(found.id) || null);
+      if (!actualBrainCustom && trackSavedBrains[currentModel]) {
+        applySavedBrainToInputs(trackSavedBrains[currentModel], false);
+      }
       placedPieces = (found.pieces || [])
         .filter(it => PIECES[it.t] && it.x >= 0 && it.y >= 0)
         .slice(0, MAX_PIECES)
@@ -4415,6 +4711,7 @@
           // No saved tracks left: completely clear workspace so no ghost draft name remains
           activeSavedTrackId = null;
           customTrackName = "";
+          trackSavedBrains = {};
           document.getElementById("trackNameInput").value = "";
           setMedalInputsUI({ bronze: "", silver: "", gold: "", fastest: "" });
           applyConsoleInputsUI(null);
@@ -4434,6 +4731,7 @@
     function newBlankTrack() {
       activeSavedTrackId = null;
       customTrackName = "";
+      trackSavedBrains = {};
       document.getElementById("trackNameInput").value = "";
       setMedalInputsUI({ bronze: "", silver: "", gold: "", fastest: "" });
       applyConsoleInputsUI(null);
@@ -4485,11 +4783,21 @@
         const s = t.summary || {};
         const gSec = parseTime(m.gold);
         const fSec = parseTime(m.fastest);
+        const sb = t.savedBrains || {};
+        const sbParts = [];
+        if (sb.Virgil) sbParts.push(`V: ${sb.Virgil.hiddenLabel || sb.Virgil.hiddenKey} ${sb.Virgil.weights}w${sb.Virgil.bestTime ? " (" + fmtTime(sb.Virgil.bestTime) + ")" : ""}`);
+        if (sb.Dante) sbParts.push(`D: ${sb.Dante.hiddenLabel || sb.Dante.hiddenKey} ${sb.Dante.weights}w${sb.Dante.bestTime ? " (" + fmtTime(sb.Dante.bestTime) + ")" : ""}`);
+        const sbLineHtml = sbParts.length > 0
+          ? `<div class="saved-brain-mini-line" title="สมองใช้จริงที่เมมไว้กับสนามนี้">💾 ${escapeHtml(sbParts.join(" • "))}</div>`
+          : "";
         return `
           <div class="saved-item ${isAct ? "active" : ""}" onclick="loadSavedTrackById('${t.id}')">
             <div class="saved-item-top">
               <div class="saved-item-name">${isAct ? "★ " : ""}${escapeHtml(t.name)}</div>
-              <button type="button" class="del-mini" title="ลบสนามนี้" onclick="deleteSavedTrack('${t.id}', event)">✕</button>
+              <div style="display:inline-flex;gap:4px;flex-shrink:0;">
+                <button type="button" class="share-mini" title="แชร์บิลด์สมอง + สถิติของสนามนี้" onclick="copyShareBuildCard('${t.id}', null, event)">📤</button>
+                <button type="button" class="del-mini" title="ลบสนามนี้" onclick="deleteSavedTrack('${t.id}', event)">✕</button>
+              </div>
             </div>
             <div class="saved-item-meta">
               <span>${escapeHtml(s.mode || "-")}</span>
@@ -4497,6 +4805,7 @@
               <span>• ${s.pieceCount || (t.pieces ? t.pieces.length : 0)} ชิ้น</span>
               ${s.estWeights ? `<span>• ~${s.estWeights}w</span>` : ""}
             </div>
+            ${sbLineHtml}
             <div class="saved-item-medals">
               <span>🥇 ${gSec > 0 ? fmtTime(gSec) : "-"}</span>
               <span style="color:#22D3EE;">⚡ ${fSec > 0 ? fmtTime(fSec) : "-"}</span>
@@ -4588,7 +4897,7 @@
           if (l.length > 0) logsMap[t.id] = l;
         });
         const bundle = {
-          version: 24,
+          version: "26.1",
           exportedAt: new Date().toISOString(),
           tracks,
           logs: logsMap
@@ -4597,11 +4906,12 @@
       } else {
         lbl.textContent = "โค้ด JSON เฉพาะสนามปัจจุบัน (รวมชิ้นส่วน 16×16 + เวลาเหรียญ + เป้าเร็วสุด)";
         const data = {
-          version: 24,
+          version: "26.1",
           name: customTrackName,
           cols: GRID_COLS,
           rows: GRID_ROWS,
           medals: { ...trackMedals },
+          savedBrains: { ...trackSavedBrains },
           consoleState: getConsoleInputsObj(),
           pieces: placedPieces.map(({ t, x, y, r, s }) => ({ t, x, y, r, s }))
         };
@@ -4672,6 +4982,7 @@
             gold: (t.medals && t.medals.gold) || "",
             fastest: (t.medals && t.medals.fastest) || ""
           },
+          savedBrains: (t.savedBrains && typeof t.savedBrains === "object") ? { ...t.savedBrains } : {},
           consoleState: t.consoleState || null,
           summary: t.summary || {}
         });
@@ -4711,7 +5022,11 @@
           document.getElementById("trackNameInput").value = parsed.name;
         }
         setMedalInputsUI(parsed.medals || {});
+        trackSavedBrains = (parsed.savedBrains && typeof parsed.savedBrains === "object") ? { ...parsed.savedBrains } : {};
         if (parsed.consoleState) applyConsoleInputsUI(parsed.consoleState);
+        if (!actualBrainCustom && trackSavedBrains[currentModel]) {
+          applySavedBrainToInputs(trackSavedBrains[currentModel], false);
+        }
         placedPieces = parsed.pieces
           .filter(it => PIECES[it.t] && it.x >= 0 && it.y >= 0)
           .slice(0, MAX_PIECES)
@@ -4884,7 +5199,7 @@
       const draftLogs = loadLogsForId("draft");
       if (draftLogs.length > 0) logsMap["draft"] = draftLogs;
       return {
-        version: 24,
+        version: "26.1",
         exportedAt: new Date().toISOString(),
         tracks,
         logs: logsMap
@@ -5057,6 +5372,7 @@
                 gold: (t.medals && t.medals.gold) || "",
                 fastest: (t.medals && t.medals.fastest) || ""
               },
+              savedBrains: (t.savedBrains && typeof t.savedBrains === "object") ? { ...t.savedBrains } : {},
               consoleState: t.consoleState || null,
               summary: t.summary || {}
             });
@@ -5141,6 +5457,7 @@
 
       activeSavedTrackId = null;
       customTrackName = "";
+      trackSavedBrains = {};
       placedPieces = [];
       document.getElementById("trackNameInput").value = "";
       setMedalInputsUI({ bronze: "", silver: "", gold: "", fastest: "" });
@@ -5359,7 +5676,7 @@
       if (b.estWeights <= 24) vScore += 3;
       else if (b.estWeights <= 48) vScore += 1;
       if (!g.hasBothDirs && (g.totalCorners || 0) > 0) vScore += 2;
-      if (analysis.totalDistExact < 400 && b.complexity <= 3) vScore += 1;
+      if (analysis.totalDistExact < 400 && b.complexity <= 6 && !g.hasBothDirs) vScore += 2;
 
       const diff = dScore - vScore;
       if (diff >= 2) {
@@ -5433,6 +5750,7 @@
           id: t.id,
           name: t.name || "Untitled Track",
           isDraftFallback: !!t.isDraftFallback,
+          savedBrains: (t.savedBrains && typeof t.savedBrains === "object") ? t.savedBrains : {},
           analysis: a,
           refGold,
           isUserGold: goldUser > 0,
@@ -5547,7 +5865,7 @@
         danteReasons.push(`ระยะมอง ${rays} Rays / FOV ${fov}° / Range ${range} / Curve ${curvePreview}${curveTriggers.length ? ` (รองรับจุดเบรกไกลสุดของ ${sampleList(curveTriggers)})` : ""}`);
         if (anySpeed) danteReasons.push(`Speed = ON (จำเป็นสำหรับ ${sampleList(speedTriggers)})`);
         else danteReasons.push(`Speed = OFF (ทุกสนามในคลังกดคันเร่งมิดได้หมด ปิดไว้ช่วยให้ Dante เทรนไวขึ้น)`);
-        if (anySlip) danteReasons.push(`Slip = ON (เพราะมีพื้นลื่น/ดริฟต์ใน ${sampleList(slipTriggers)})`);
+        if (anySlip) danteReasons.push(`Slip = ON (เพราะมีพื้นลื่นหรือโค้งดริฟต์ความเร็วสูงใน ${sampleList(slipTriggers)})`);
         else danteReasons.push(`Slip = OFF (คลังสนามยังไม่มี Ice/Dirt — ถ้าเพิ่มสนามน้ำแข็งภายหลังค่อยเปิด)`);
         if (anySteer) danteReasons.push(`Steering = ON (คุมการสลับโค้งซ้าย-ขวาได้นิ่งข้ามสนาม)`);
         if (trackPos) danteReasons.push(`Track pos = ON (จำเป็นสำหรับรอยต่อหลายพื้นผิว/แพลตฟอร์มใน ${sampleList(posTriggers)})`);
@@ -5670,7 +5988,7 @@
         `Track pos ${b.trackPos ? "ON" : "OFF"}`
       ].join(" | ");
       const txt = [
-        `[Dante Master Brain — คำนวณจาก ${p.entries.length} สนาม]`,
+        `[Dante Master Brain — คำนวณจาก ${p.entries.length} สนาม • Console ${APP_VERSION}]`,
         `Distance Rays: ${b.rays} | FOV: ${b.fov}° | Ray Range: ${b.range} | Curve Preview: ${b.curvePreview}`,
         `Extra Senses: ${senses}`,
         `Hidden Layers: ${b.hiddenLabel} (≈ ${b.weights} weights) | แนะนำ Pop: ${b.recPop} คัน/Gen`
@@ -5785,7 +6103,14 @@
           dCell = `<span class="dnf-badge">DNF (${dS.maxGen}G)</span>`;
         }
 
-        const vSpecMini = a.valid ? `<div style="font-size:0.69rem;color:var(--muted);">${a.brain.hiddenLabel} (~${a.brain.estWeights}w)</div>` : "";
+        const sbV = e.savedBrains && e.savedBrains.Virgil;
+        const sbD = e.savedBrains && e.savedBrains.Dante;
+        const vSpecMini = sbV
+          ? `<div style="font-size:0.69rem;color:#6EE7B7;" title="สมองใช้จริงที่เมมไว้">💾 ${escapeHtml(sbV.hiddenLabel || sbV.hiddenKey)} (${sbV.weights}w)</div>`
+          : (a.valid ? `<div style="font-size:0.69rem;color:var(--muted);">${a.brain.hiddenLabel} (~${a.brain.estWeights}w)</div>` : "");
+        const dSpecMini = sbD
+          ? `<div style="font-size:0.69rem;color:#7DD3FC;" title="สมอง Dante ที่เมมไว้">💾 ${escapeHtml(sbD.hiddenLabel || sbD.hiddenKey)} (${sbD.weights}w)</div>`
+          : "";
         const trackMetaLine = a.valid
           ? `${escapeHtml(a.mode)} • ${escapeHtml(a.distStr)} • ${escapeHtml(a.archetype.label)} • Comp ${a.brain.complexity}`
           : "ยังไม่มีจุด Start";
@@ -5808,12 +6133,13 @@
               ${vCell}${vSpecMini}
             </td>
             <td style="font-variant-numeric:tabular-nums;">
-              ${dCell}
+              ${dCell}${dSpecMini}
             </td>
             <td>
               <div class="hub-action-btns">
                 <button type="button" class="mini-launch-btn dante" onclick="openTrackInConsoleWithModel('${e.id}', 'Dante')">🔥 Dante</button>
                 <button type="button" class="mini-launch-btn virgil" onclick="openTrackInConsoleWithModel('${e.id}', 'Virgil')">Virgil</button>
+                <button type="button" class="mini-launch-btn" title="แชร์บิลด์สมอง + สถิติ" onclick="copyShareBuildCard('${e.id}', null, event)">📤</button>
               </div>
             </td>
           </tr>
@@ -6412,9 +6738,32 @@
       if (sumEl) {
         sumEl.textContent = `🧠 สมองที่ใช้จริง: ${ab.rays}R / ${ab.fov}° / Rng ${ab.range} / Crv ${ab.curvePreview} (${senseStr} • ${ab.weights}w)`;
       }
+      const savedForModel = trackSavedBrains[model] || null;
       if (tagEl) {
-        tagEl.textContent = ab.isCustom ? "ปรับเอง" : "ตามแนะนำ";
-        tagEl.className = ab.isCustom ? "badge amber" : "badge neutral";
+        if (savedForModel) {
+          tagEl.textContent = "💾 เมมไว้แล้ว";
+          tagEl.className = "badge green";
+        } else {
+          tagEl.textContent = ab.isCustom ? "ปรับเอง" : "ตามแนะนำ";
+          tagEl.className = ab.isCustom ? "badge amber" : "badge neutral";
+        }
+      }
+      const clearBtn = document.getElementById("btnClearSavedBrain");
+      if (clearBtn) clearBtn.style.display = savedForModel ? "inline-block" : "none";
+
+      const strip = document.getElementById("savedBrainStrip");
+      const stripTxt = document.getElementById("savedBrainStripText");
+      if (strip && stripTxt) {
+        if (savedForModel) {
+          const s = savedForModel;
+          const sSense = [s.speed ? "Spd" : null, s.steering ? "Str" : null, s.slip ? "Slp" : null, s.trackPos ? "Pos" : null].filter(Boolean);
+          const pbPart = s.bestTime ? ` • ⏱️ ${fmtTime(s.bestTime)}` : "";
+          strip.className = "saved-brain-strip has-saved";
+          stripTxt.textContent = `💾 สมอง ${model} ที่เมม: ${s.rays}R/${s.fov}°/${s.range}/C${s.curvePreview} • ${s.hiddenLabel || hiddenKeyToLabel(s.hiddenKey)} (${s.weights}w${sSense.length ? " " + sSense.join("+") : ""})${pbPart}`;
+        } else {
+          strip.className = "saved-brain-strip";
+          stripTxt.textContent = `🧠 สมอง ${model} ตอนนี้: ${ab.rays}R/${ab.fov}°/${ab.range}/C${ab.curvePreview} (${ab.weights}w) — ยังไม่ได้เมมลงสนาม`;
+        }
       }
     }
 
@@ -6457,11 +6806,239 @@
       showToast(`ใส่ค่า Weights = ${ab.weights}w จากสมองที่ใช้จริงแล้ว`);
     }
 
+    function hiddenKeyToLabel(key) {
+      if (!key || key === "direct") return "None (Direct)";
+      const parts = String(key).split(",").filter(Boolean);
+      if (parts.length === 1) return `1 layer (${parts[0]})`;
+      return `${parts.length} layers (${parts.join(" → ")})`;
+    }
+
+    function applySavedBrainToInputs(sb, updatePopAndW) {
+      if (!sb) return;
+      actualBrainCustom = {
+        rays: sb.rays,
+        fov: sb.fov,
+        range: sb.range,
+        curvePreview: sb.curvePreview,
+        speed: !!sb.speed,
+        steering: !!sb.steering,
+        slip: !!sb.slip,
+        trackPos: !!sb.trackPos,
+        hiddenKey: sb.hiddenKey || "direct"
+      };
+      if (updatePopAndW) {
+        const wEl = document.getElementById("weightsInput");
+        const pEl = document.getElementById("popInput");
+        if (wEl && sb.weights > 0) wEl.value = String(sb.weights);
+        if (pEl && sb.pop > 0) pEl.value = String(sb.pop);
+      }
+    }
+
+    function saveActualBrainToTrack() {
+      const r = computeRecommendation();
+      const ab = getEffectiveActualBrain(r.track, currentModel);
+
+      // If grid has pieces but track isn't saved yet, auto-save the track first!
+      if (!activeSavedTrackId && placedPieces.length > 0) {
+        saveCurrentTrack(false);
+      }
+
+      const tid = activeSavedTrackId || "draft";
+      const stats = summarizeModelLogsForTrack(tid, currentModel, r.refGold, r.targetSec);
+      const bestTime = stats.pb !== null ? stats.pb : (r.timeSec > 0 ? r.timeSec : null);
+      const bestGen = stats.pbGen !== null ? stats.pbGen : (r.evalGen > 0 ? r.evalGen : null);
+
+      const snapshot = {
+        rays: ab.rays,
+        fov: ab.fov,
+        range: ab.range,
+        curvePreview: ab.curvePreview,
+        speed: !!ab.speed,
+        steering: !!ab.steering,
+        slip: !!ab.slip,
+        trackPos: !!ab.trackPos,
+        hiddenKey: ab.hiddenKey || "direct",
+        hiddenLabel: hiddenKeyToLabel(ab.hiddenKey),
+        weights: ab.weights,
+        pop: r.effectivePop,
+        bestTime,
+        bestGen,
+        savedAt: new Date().toISOString()
+      };
+
+      trackSavedBrains[currentModel] = snapshot;
+      applySavedBrainToInputs(snapshot, true);
+
+      if (activeSavedTrackId) {
+        syncActiveTrackInLibrary();
+      }
+      saveDraftState(true);
+      updateConsole();
+
+      const pbTxt = bestTime ? ` • PB ${fmtTime(bestTime)}` : "";
+      const trkName = customTrackName || (activeSavedTrackId ? "สนามนี้" : "ร่างปัจจุบัน");
+      showToast(`💾 เมมสมอง ${currentModel} (${snapshot.hiddenLabel} ${snapshot.weights}w${pbTxt}) ลง "${trkName}" แล้ว!`);
+    }
+
+    function clearSavedBrainFromTrack() {
+      if (!trackSavedBrains[currentModel]) return;
+      delete trackSavedBrains[currentModel];
+      actualBrainCustom = null;
+      if (activeSavedTrackId) {
+        syncActiveTrackInLibrary();
+      }
+      saveDraftState(true);
+      updateConsole();
+      showToast(`ลบสมองที่เมมไว้ของ ${currentModel} แล้ว (กลับสู่สเปกแนะนำอัตโนมัติ)`);
+    }
+
     function resetActualBrainToRec() {
       actualBrainCustom = null;
       updateConsole();
       saveDraftState();
       showToast("ซิงก์สมองที่ใช้จริงกลับตามสเปกที่แนะนำแล้ว");
+    }
+
+    function buildShareCardForModel(trackName, modeStr, distStr, refGold, isUserGold, modelName, brainObj, popVal, bestTime, bestGen) {
+      const senses = [
+        `Speed ${brainObj.speed ? "ON" : "OFF"}`,
+        `Steering ${brainObj.steering ? "ON" : "OFF"}`,
+        `Slip ${brainObj.slip ? "ON" : "OFF"}`,
+        `Track pos ${brainObj.trackPos ? "ON" : "OFF"}`
+      ].join(" | ");
+      const hLbl = brainObj.hiddenLabel || hiddenKeyToLabel(brainObj.hiddenKey);
+      const timeTxt = bestTime && bestTime > 0
+        ? `${fmtTime(bestTime)}${bestGen ? ` (Gen ${bestGen})` : ""}`
+        : "ยังไม่มีสถิติเวลา";
+      const lines = [
+        `🏁 สนาม: ${trackName}${modeStr && modeStr !== "-" ? ` (${modeStr} • ${distStr})` : ""}`,
+        `🤖 โมเดล: ${modelName} | ⏱️ สถิติที่ทำได้: ${timeTxt} | 🥇 Gold: ${isUserGold ? "" : "~"}${fmtTime(refGold)}`,
+        `🧠 การตั้งค่าสมอง (Brain Setup):`,
+        `• Distance Rays: ${brainObj.rays} เส้น | FOV: ${brainObj.fov}° | Ray Range: ${brainObj.range} | Curve Preview: ${brainObj.curvePreview}`,
+        `• Extra Senses: ${senses}`,
+        `• Hidden Layers: ${hLbl} (≈ ${brainObj.weights} weights) | Pop: ${popVal || 40} คัน/Gen`,
+        `🛠️ Tuning Console ${APP_VERSION}`
+      ];
+      return lines.join("\n");
+    }
+
+    function copyShareBuildCard(trackId, preferredModel, evt) {
+      if (evt) evt.stopPropagation();
+
+      // Case A: Share directly from current active Console state
+      if (!trackId) {
+        const r = lastRec || computeRecommendation();
+        const tid = r.track.id;
+        const stats = summarizeModelLogsForTrack(tid, currentModel, r.refGold, r.targetSec);
+        const sb = trackSavedBrains[currentModel] || null;
+        const brainObj = getEffectiveActualBrain(r.track, currentModel);
+        const bestTime = stats.pb !== null ? stats.pb : (sb && sb.bestTime ? sb.bestTime : (r.timeSec > 0 ? r.timeSec : null));
+        const bestGen = stats.pbGen !== null ? stats.pbGen : (sb && sb.bestGen ? sb.bestGen : (r.evalGen > 0 ? r.evalGen : null));
+        const popVal = r.effectivePop || (sb && sb.pop) || 40;
+        const txt = buildShareCardForModel(
+          r.track.name, r.track.mode, r.track.dist, r.refGold, r.track.isUserGold,
+          currentModel, brainObj, popVal, bestTime, bestGen
+        );
+        copyText(txt, `📤 คัดลอกการ์ดแชร์บิลด์ ${currentModel} (${brainObj.weights}w) แล้ว!`);
+        return;
+      }
+
+      // Case B: Share from Saved Track Shelf or Dante Hub by trackId
+      const list = loadSavedTracks();
+      const found = list.find(t => t.id === trackId);
+      if (!found) {
+        copyShareBuildCard(null, preferredModel);
+        return;
+      }
+      const a = analyzePiecesArray(found.pieces || []);
+      const m = found.medals || {};
+      const goldUser = parseTime(m.gold);
+      const fastUser = parseTime(m.fastest);
+      const refGold = goldUser > 0 ? goldUser : (a.valid ? a.estGold : 10.0);
+      const targetSec = fastUser > 0 ? fastUser : calcDefaultWrTarget(refGold);
+      const sb = found.savedBrains || {};
+      const modeStr = a.valid ? a.mode : (found.summary && found.summary.mode) || "-";
+      const distStr = a.valid ? a.distStr : (found.summary && found.summary.distStr) || "-";
+
+      const modelsToInclude = [];
+      if (preferredModel) {
+        modelsToInclude.push(preferredModel);
+      } else {
+        if (sb.Virgil) modelsToInclude.push("Virgil");
+        if (sb.Dante) modelsToInclude.push("Dante");
+        if (modelsToInclude.length === 0) modelsToInclude.push("Virgil");
+      }
+
+      const blocks = modelsToInclude.map(mdl => {
+        const stats = summarizeModelLogsForTrack(found.id, mdl, refGold, targetSec);
+        let brainObj = sb[mdl];
+        let popVal = (brainObj && brainObj.pop) || 40;
+        if (!brainObj) {
+          if (mdl === "Dante") {
+            const p = analyzeTrackPortfolio();
+            brainObj = p.danteBrain;
+            popVal = p.danteBrain.recPop || 60;
+          } else if (a.valid) {
+            const b = a.brain;
+            brainObj = {
+              rays: b.rays, fov: b.fov, range: b.range, curvePreview: b.curvePreview,
+              speed: b.needSpeed, steering: b.needSteering, slip: b.needSlip, trackPos: b.needTrackPos,
+              hiddenKey: hiddenLayersToKey(b.hiddenLayers), hiddenLabel: b.hiddenLabel, weights: b.estWeights
+            };
+          } else {
+            brainObj = { rays: 7, fov: 105, range: 280, curvePreview: 1, speed: false, steering: false, slip: false, trackPos: false, hiddenKey: "direct", hiddenLabel: "None (Direct)", weights: 18 };
+          }
+        }
+        const bestTime = stats.pb !== null ? stats.pb : (brainObj.bestTime || null);
+        const bestGen = stats.pbGen !== null ? stats.pbGen : (brainObj.bestGen || null);
+        return buildShareCardForModel(found.name, modeStr, distStr, refGold, goldUser > 0, mdl, brainObj, popVal, bestTime, bestGen);
+      });
+
+      copyText(blocks.join("\n\n"), `📤 คัดลอกการ์ดแชร์บิลด์ "${found.name}" แล้ว!`);
+    }
+
+    function renderParamGlossary() {
+      const el = document.getElementById("paramGlossaryGrid");
+      if (!el) return;
+      const makeCard = (title, keys) => `
+        <div class="glossary-card">
+          <h4>${title}</h4>
+          ${keys.map(k => `<div class="glossary-item"><strong>${PARAM_INFO[k].label}:</strong> ${PARAM_INFO[k].detail}</div>`).join("")}
+        </div>
+      `;
+      const brainCard = `
+        <div class="glossary-card">
+          <h4>🧠 BRAIN &amp; SENSORS (ค่าสมอง AI)</h4>
+          ${BRAIN_GLOSSARY.map(it => `<div class="glossary-item"><strong>${it.name}:</strong> ${it.desc}</div>`).join("")}
+        </div>
+      `;
+      el.innerHTML =
+        makeCard("🏆 REWARDS (รางวัลให้คะแนน)", ["progress", "finish", "lap", "speed", "survival"]) +
+        makeCard("⚠️ PENALTIES (บทลงโทษหักคะแนน)", ["smooth", "center", "wall", "road"]) +
+        makeCard("🧬 EVOLUTION (พันธุกรรม & การกลายพันธุ์)", ["elites", "rate", "strength", "crossover"]) +
+        brainCard;
+    }
+
+    function applyParamDescUi() {
+      const wrap = document.getElementById("paramColumnsWrap");
+      const btn = document.getElementById("toggleParamDescBtn");
+      if (wrap) wrap.classList.toggle("show-desc", !!showParamDescriptions);
+      if (btn) {
+        btn.classList.toggle("on", !!showParamDescriptions);
+        btn.textContent = showParamDescriptions ? "📖 ซ่อนคำอธิบาย" : "📖 คำอธิบายค่า";
+      }
+    }
+
+    function toggleParamDescriptions() {
+      showParamDescriptions = !showParamDescriptions;
+      safeSetStorage(DESC_PREF_KEY, showParamDescriptions ? "1" : "0");
+      applyParamDescUi();
+    }
+
+    function toggleSingleParamTip(btn, evt) {
+      if (evt) evt.stopPropagation();
+      const row = btn && btn.closest ? btn.closest(".param-row") : null;
+      if (row) row.classList.toggle("tip-open");
     }
 
     function clearLoggedFixCarryover() {
@@ -6521,23 +7098,29 @@
       }
       const holdPhase1ForMomentum = (dropPer10Gen >= 0.25 && lastStepDrop >= 0.05) || (lastStepDrop >= 0.12 && lastStepGens <= 5);
 
-      // 1b. Micro-Creep Detector (tracks last SIGNIFICANT progress anchor independent of 0.01s PBs)
+      // 1b. Micro-Creep Detector (v26.1: resets anchor immediately on real breakout steps, e.g. -0.02s in 15G after Shock!)
       const stillNotAtTarget = (gapTargetPct === null || gapTargetPct > 0.002);
       let anchorGen = series.length > 0 ? series[0].gen : 0;
       let anchorTime = series.length > 0 ? series[0].time : 0;
+      let runningBestTime = series.length > 0 ? series[0].time : Infinity;
       for (let i = 1; i < series.length; i++) {
         const pt = series[i];
         const prevPt = series[i - 1];
         const spanG = Math.max(1, pt.gen - anchorGen);
+        const stepG = Math.max(1, pt.gen - prevPt.gen);
         const totalDrop = anchorTime - pt.time;
+        const pbDrop = runningBestTime - pt.time;
         const stepDrop = prevPt.time - pt.time;
         const minR = Math.max(0.008, anchorTime * 0.0012);
-        const sigStep = Math.max(0.025, anchorTime * 0.003);
+        const sigStep = Math.max(0.02, anchorTime * 0.0025);
         const spanRate = (totalDrop / spanG) * 10;
-        if (stepDrop >= sigStep || (pt.time < anchorTime - 0.005 && spanRate >= minR && spanG <= 30)) {
+        const stepRate = (Math.max(0, pbDrop) / stepG) * 10;
+        const isBreakoutPB = (pbDrop >= sigStep - 0.0001) || (pbDrop >= 0.015 && stepRate >= minR * 1.25);
+        if (isBreakoutPB || (pt.time < runningBestTime - 0.005 && spanRate >= minR && spanG <= 30)) {
           anchorGen = pt.gen;
           anchorTime = pt.time;
         }
+        if (pt.time < runningBestTime) runningBestTime = pt.time;
       }
       const creepGens = (series.length >= 2 && timeSec > 0) ? Math.max(0, gen - anchorGen) : 0;
       const creepDrop = (series.length >= 2 && timeSec > 0) ? Math.max(0, anchorTime - timeSec) : 0;
@@ -6916,6 +7499,13 @@
       document.getElementById("btnVirgil").classList.toggle("active", m === "Virgil");
       document.getElementById("btnDante").classList.toggle("active", m === "Dante");
       const track = getActiveTrackFromGrid();
+      if (trackSavedBrains[m]) {
+        applySavedBrainToInputs(trackSavedBrains[m], true);
+      } else {
+        actualBrainCustom = null;
+        const wEl = document.getElementById("weightsInput");
+        if (wEl) wEl.value = "0";
+      }
       hydrateCoachFromModelLogs(track.id, m);
       updateConsole();
       saveDraftState();
@@ -7545,7 +8135,7 @@
       const gapGoldStr = gapGoldPct !== null ? `${gapGoldPct >= 0 ? "+" : ""}${(gapGoldPct * 100).toFixed(2)}%` : "-";
       const gapTargetSecStr = evalTimeSec > 0 ? `${(evalTimeSec - targetSec) >= 0 ? "+" : ""}${(evalTimeSec - targetSec).toFixed(2)}s` : "-";
       const physLine = track.phys
-        ? `Physics 1D: Top ${track.phys.maxV} m/s | Min Corner ${track.phys.minCornerV} m/s | Brake Zones ${track.phys.brakeZones} (Max Brake ${track.phys.maxBrakeDist}m)\n`
+        ? `Physics 1D: Top ${track.phys.maxVKmh} km/h (${track.phys.maxV} m/s) | Min Corner ${track.phys.minCornerVKmh} km/h | Brake ${track.phys.brakeZones} (${track.phys.maxBrakeDist}m) | LatLoad ${Math.round((track.phys.maxLatRatio || 0) * 100)}% | CornerSpread Δ${track.phys.cornerSpeedSpreadKmh || 0} km/h\n`
         : "";
       const dgNote = danteGuard
         ? ` | Dante Guard Lv.${danteGuard.level} (จำสนามอื่น ${danteGuard.otherMastered} สนาม${danteGuard.isRehearsal ? ", Rehearsal" : ""})`
@@ -7558,7 +8148,7 @@
       const goldSourceLbl = track.isUserGold ? "Gold จริง" : (fastestCustom > 0 ? "คำนวณจากเป้าเร็วสุด" : "est. จากกริด");
       const targetSourceLbl = fastestCustom > 0 ? "เป้าที่กรอก" : (refGold < 10 ? "est. 98% Gold" : (refGold < 20 ? "est. 97% Gold" : "est. 96% Gold"));
       const mathText =
-        `Track: ${track.name} [${track.archetype.label}] (${track.mode} • ${track.dist} [จริง ${track.exactDist.toFixed(1)}m])\n` +
+        `Console: ${APP_VERSION} | Track: ${track.name} [${track.archetype.label}] (${track.mode} • ${track.dist} [จริง ${track.exactDist.toFixed(1)}m])\n` +
         physLine +
         fbLine +
         obsLine +
@@ -7934,9 +8524,13 @@
         const prevBadge = isChanged
           ? `<span class="prev-arrow"><s>${fmtFn(prevVal)}${suffix}</s> →</span>`
           : "";
+        const info = PARAM_INFO[key];
+        const tipAttr = info ? ` title="${escapeHtml(info.detail)}"` : "";
+        const infoBtn = info ? `<button type="button" class="p-info-btn" onclick="toggleSingleParamTip(this, event)" title="${escapeHtml(info.detail)}">?</button>` : "";
+        const descLine = info ? `<span class="param-desc">${escapeHtml(info.short)}</span>` : "";
         return `
-          <div class="${rowCls}">
-            <div class="p-name">${name}${sub ? `<span class="p-sub">${sub}</span>` : ""}</div>
+          <div class="${rowCls}"${tipAttr}>
+            <div class="p-name">${name}${infoBtn}${sub ? `<span class="p-sub">${sub}</span>` : ""}${descLine}</div>
             <div class="p-val-wrap">
               ${prevBadge}
               <div class="p-val ${valClsExtra}">${fmtFn(val)}${suffix}</div>
@@ -8280,7 +8874,7 @@
       const penaltiesStr = r.penalties.map(x => `${x.name} ${fmtHalf(x.val)}`).join(" | ");
       const medalsStr = `Bronze ${fmtTime(r.track.bronze)} | Silver ${fmtTime(r.track.silver)} | Gold ${r.track.isUserGold ? "" : "~"}${fmtTime(r.refGold)} | Target ${r.fastestCustom > 0 ? "" : "~"}${fmtTime(r.targetSec)}`;
       const physStr = r.track.phys
-        ? `Physics 1D: Top ${r.track.phys.maxV} m/s | MinCorner ${r.track.phys.minCornerV} m/s | BrakeZones ${r.track.phys.brakeZones} (MaxDrop -${r.track.phys.maxBrakeDrop} m/s, MaxBrake ${r.track.phys.maxBrakeDist}m)`
+        ? `Physics 1D: Top ${r.track.phys.maxVKmh} km/h (${r.track.phys.maxV} m/s) | MinCorner ${r.track.phys.minCornerVKmh} km/h | BrakeZones ${r.track.phys.brakeZones} (MaxBrake ${r.track.phys.maxBrakeDist}m) | MaxLatLoad ${Math.round((r.track.phys.maxLatRatio || 0) * 100)}% | CornerSpread Δ${r.track.phys.cornerSpeedSpreadKmh || 0} km/h`
         : null;
       const velStr = fb.priorCount > 0 ? `${fb.dropPer10Gen >= 0 ? "-" : "+"}${Math.abs(fb.dropPer10Gen).toFixed(2)}s/10Gen` : "-";
       const obsSummary = r.activeObs && r.activeObs.length > 0
@@ -8291,7 +8885,7 @@
         : null;
 
       return [
-        `### [${currentModel}] ${r.track.name} (${r.track.mode} • ${r.track.dist} • ${r.track.archetype.label})`,
+        `### [${currentModel}] ${r.track.name} (${r.track.mode} • ${r.track.dist} • ${r.track.archetype.label}) • Console ${APP_VERSION}`,
         `- Medals: ${medalsStr}`,
         physStr ? `- ${physStr}` : null,
         `- Brain Recommended: ${formatBrainLine(recBrain)}`,
@@ -8316,7 +8910,7 @@
       const r = lastRec || computeRecommendation();
       const logs = loadLogsForId(r.track.id);
       const txt = [
-        `### Run Log: ${r.track.name} (${currentModel} • Gold ${r.track.isUserGold ? "" : "~"}${fmtTime(r.refGold)} • Target ${r.fastestCustom > 0 ? "" : "~"}${fmtTime(r.targetSec)}) [${logs.length} รอบ]`,
+        `### Run Log: ${r.track.name} (${currentModel} • Gold ${r.track.isUserGold ? "" : "~"}${fmtTime(r.refGold)} • Target ${r.fastestCustom > 0 ? "" : "~"}${fmtTime(r.targetSec)}) [${logs.length} รอบ] • Console ${APP_VERSION}`,
         formatRunLogsAsMarkdown(r.track.id)
       ].join("\n");
       copyText(txt, `คัดลอก Run Log (${logs.length} รอบ) แล้ว`);
@@ -8345,9 +8939,9 @@
       const m = a.tuneMods;
       const name = customTrackName || "Custom Grid 16×16";
       const txt = [
-        `### 16×16 Grid Analysis: ${name}`,
+        `### 16×16 Grid Analysis: ${name} • Console ${APP_VERSION}`,
         `- Mode: ${a.mode} | Dist: ${a.distStr} (${a.totalDistExact.toFixed(1)}m) | Pieces: ${a.connectedCount}/${a.totalPlaced} | Archetype: ${a.archetype.label}`,
-        `- Physics 1D: Est.Gold ~${fmtTime(a.estGold)} | Top ${p.maxV} m/s | MinCorner ${p.minCornerV} m/s | BrakeZones ${p.brakeZones} (MaxDrop -${p.maxBrakeDrop} m/s, MaxBrake ${p.maxBrakeDist}m)`,
+        `- Physics 1D: Est.Gold ~${fmtTime(a.estGold)} | Top ${p.maxVKmh} km/h (${p.maxV} m/s) | MinCorner ${p.minCornerVKmh} km/h | BrakeZones ${p.brakeZones} (MaxBrake ${p.maxBrakeDist}m) | MaxLatLoad ${Math.round((p.maxLatRatio || 0) * 100)}% | CornerSpread Δ${p.cornerSpeedSpreadKmh || 0} km/h`,
         `- Medals Set: Bronze ${trackMedals.bronze || "-"} | Silver ${trackMedals.silver || "-"} | Gold ${trackMedals.gold || "-"} | Target ${trackMedals.fastest || "-"}`,
         `- Virgil Brain (Comp ${b.complexity}): ${b.rays} Rays | FOV ${b.fov}° | Range ${b.range} | Curve ${b.curvePreview} | ${b.sensesText} | ${b.hiddenLabel} (~${b.estWeights}w)`,
         `- Reasons:`,
@@ -8370,7 +8964,7 @@
         return `| #${e.currStep} | ${e.name} | ${arch} | ${e.suit.label} | ${fmtTime(e.refGold)} | ${vPb} | ${dPb} |`;
       });
       const txt = [
-        `### Dante Hub Portfolio Report (${p.entries.length} สนาม | Dante Gold ${p.danteGoldCount}/${p.entries.length} | Guard Lv.${p.globalGuardLevel})`,
+        `### Dante Hub Portfolio Report (${p.entries.length} สนาม | Dante Gold ${p.danteGoldCount}/${p.entries.length} | Guard Lv.${p.globalGuardLevel}) • Console ${APP_VERSION}`,
         `- Dante Master Brain: ${formatBrainLine(b)} | Pop ${b.recPop}`,
         ...p.danteReasons.map(x => `  - ${x}`),
         "",
@@ -8390,6 +8984,9 @@
 
     // Boot: migrate legacy v12 keys -> permanent keys, restore local data, & check personal Secret Gist if connected
     migrateLegacyStorage();
+    showParamDescriptions = safeGetStorage(DESC_PREF_KEY) === "1";
+    renderParamGlossary();
+    applyParamDescUi();
     renderBuilderUi();
     renderObsUi();
     setupGridEvents();
