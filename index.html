@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 1.1</title>
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 1.3</title>
   <style>
     :root {
       --bg: #0F172A;
@@ -2364,8 +2364,8 @@
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 1.1</h1>
-        <p>กริด 16×16 (ย้าย/ตีกรอบกลุ่ม) • 1–24 Neurons ทั้ง 2 ชั้น • ฝูงรถตามเลเวลเกม • Apex Engine Release 1.1</p>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 1.3</h1>
+        <p>กริด 16×16 (ย้าย/ตีกรอบกลุ่ม) • All-Track Brain Engine (1–24 Neurons) • 3-Stage WR Polish • Release 1.3</p>
       </div>
       <div class="header-actions">
         <button type="button" id="syncPillBtn" class="sync-pill" onclick="toggleSyncPanel()" title="ตั้งค่าซิงก์ข้อมูลส่วนตัวขึ้น GitHub Secret Gist">
@@ -3029,7 +3029,7 @@
     // =========================================================================
     // 1. CONSTANTS: 6 SURFACES & 21 TRACK PIECES (EXACT ARC LENGTHS + FINISH)
     // =========================================================================
-    const APP_VERSION = "Release 1.1";
+    const APP_VERSION = "Release 1.3";
     const GRID_COLS = 16;
     const GRID_ROWS = 16;
     const CELL = 40;
@@ -3189,7 +3189,7 @@
 
     const BRAIN_GLOSSARY = [
       { name: "Rays (Distance Rays)", desc: "“Distance sensors that measure how far away the wall is.” — จำนวนเส้นเลเซอร์วัดระยะห่างกำแพงข้างหน้า โค้งเดียวใช้ 5 เส้น โค้งซับซ้อน/ความเร็วสูง/สลับซ้ายขวาใช้ 7–9 เส้น" },
-      { name: "Field of view (°)", desc: "“How wide the rays fan out in front of the car.” — มุมแผ่ของเส้นเลเซอร์หน้ารถ โค้งดริฟต์ความเร็วสูงใช้ 115° ส่วนหักศอกหรือพื้นน้ำแข็ง/ดินเปิด 120°–135° เพื่อเห็นผนังตอนรถขวางลำ" },
+      { name: "Field of view (°)", desc: "“How wide the rays fan out in front of the car.” — มุมแผ่ของเส้นเลเซอร์หน้ารถ โค้ง 90° ความเร็วสูงหรือสลับซ้าย-ขวาใช้ 115° เพื่อให้เห็นขอบในตอนพับเข้า Apex ส่วนหักศอกหรือพื้นน้ำแข็ง/ดินเปิด 120°–135°" },
       { name: "Range (studs)", desc: "“How far each ray can see, in studs.” — ระยะมองเห็นไกลสุดของแต่ละเส้น (1 stud = 0.28 m • 1 ช่องกริด 40m ≈ 143 studs) เช่น 260 studs ≈ 73m (~1.8 ช่อง), 300 studs ≈ 84m (~2.1 ช่อง) หากระยะเบรก+ตั้งลำเกิน 84m ให้ดัน Range สุดที่ 300 และใช้ Curve Preview ช่วยมองไกลกว่า Ray" },
       { name: "Curve Preview", desc: "จำนวนจุดล่วงหน้าที่บอกความโค้งของสนามข้างหน้า (0–3) ช่วยให้รถเตรียมเบรกและวางไลน์ก่อนถึงโค้ง" },
       { name: "Speed (1 input)", desc: "“The car knows how fast it is going.” — รับรู้ความเร็วปัจจุบันของรถ จำเป็นสำหรับจุดเบรก, ทางม้วน (Loop), และสนามที่มีหลายโค้งความเร็วต่างกัน" },
@@ -3928,25 +3928,25 @@
         reasons.push(`ทางตรงไร้กำแพง (Platform) → เปิด Track position = ON (ระยะห่างเส้นกลาง + มุมรถเทียบถนน) เพื่อเกาะกลางแผ่นไม่ให้ตกเหว`);
         reasons.push(`ปิด Curve = 0 และใช้ ${rays} Rays / FOV ${fov}° พร้อมเปิด Penalty "Stay on the road" ช่วยประคอง`);
       } else {
-        // CASE C: Tracks with Corners / Loops (Release 1.1: Slip ONLY on Ice/Dirt; Asphalt never slips!)
+        // CASE C: Tracks with Corners / Loops (Release 1.3 All-Track Optimal: zero wasted inputs!)
         needSpeed = needBraking || loopCount > 0 || hairpinCount > 0 || platCornerCount > 0 || hasJumpIntoCorner || hasMultiSpeedCorners || (sbendCount > 0 && phys.maxV > 45);
         needSlip = hasIceCorner || hasDirtCorner || (hasIce && (totalCorners > 0 || platformCount > 0));
-        needSteering = (hasBothDirs && (totalCorners >= 3 || sbendCount > 0 || needBraking || platCornerCount > 0))
+        // Steering: only when alternating turns, hairpins, platform corners, or multi-speed cornering (keep OFF on 1-dir uniform Ice oval like Frost Rink!)
+        needSteering = (hasBothDirs && (totalCorners >= 3 || sbendCount > 0 || needBraking || platCornerCount > 0 || hasIceCorner || hasDirtCorner))
           || hairpinCount > 0
-          || (hasHighSpeedSlip && totalCorners >= 2)
+          || platCornerCount > 0
           || hasMultiSpeedCorners;
         if (totalCorners <= 1 && hairpinCount === 0 && platCornerCount === 0 && sbendCount === 0) {
           needSteering = false;
         }
-        // Track position = Distance to center line + Angle to road (2 inputs):
-        // Essential on no-wall platforms, low-grip drift recovery, jumps into corners, and hairpins!
+        // Track position (2 in = Distance to center line + Angle to road) for Virgil single-track:
+        // Enable ONLY where wall rays alone are insufficient (no-wall platforms, jumps with corners, 180° hairpins, or alternating L+R ice/dirt spins)
         needTrackPos = (platformCount > 0)
-          || hasIceCorner
-          || hasDirtCorner
           || hasJumpIntoCorner
           || (jumpCount > 0 && totalCorners > 0)
           || hairpinCount > 0
-          || (surfaceTransitions >= 3 && (hasIce || hasDirt || hasBoost));
+          || (hasIceCorner && hasBothDirs)
+          || (hasDirtCorner && hasBothDirs && needBraking);
 
         // Archetype classification
         if (platformCount > 0) archetype = { id: "platform", label: "🧱 No-Wall Platform", badgeClass: "badge red" };
@@ -3969,19 +3969,20 @@
           curvePreview = 0;
         }
 
-        // Rays driven by corner tightness, direction switching, high-speed drift & multi-speed lines
-        if (platCornerCount > 0 || hairpinCount > 0 || (hasIceCorner && hasBothDirs) || (minRadius <= 20 && hasBothDirs)) {
+        // Rays driven by genuine angular resolution needs (9 Rays only on dense tight L+R braking/hairpin/ice-tech; avoid bloat on 2-corner tracks)
+        if (hairpinCount > 0 || (hasIceCorner && hasBothDirs) || (minRadius <= 20 && hasBothDirs && (needBraking || totalCorners >= 3))) {
           rays = 9;
-        } else if (hasBothDirs || hasIceCorner || hasDirtCorner || minRadius <= 20 || platformCount > 0 || loopCount > 0 || hasHighSpeedSlip || hasMultiSpeedCorners) {
+        } else if (hasBothDirs || hasIceCorner || hasDirtCorner || minRadius <= 20 || platformCount > 0 || loopCount > 0 || hasMultiSpeedCorners) {
           rays = 7;
         } else {
           rays = 5;
         }
 
-        // FOV driven by sharpest turn angle & low-grip drift angle (Asphalt does not slip -> keep clean focused FOV)
+        // FOV driven by sharpest turn angle, high-speed 90° apex visibility (even on Asphalt!), and low-grip drift angle
+        const hasFastCornerApex = (minRadius <= 60 && (phys.maxV >= 50.0 || phys.maxLatRatio >= 0.60));
         if (hairpinCount > 0 || hasIceCorner) fov = 130;
         else if (minRadius <= 20 || platCornerCount > 0 || hasDirtCorner) fov = 120;
-        else if (hasBothDirs) fov = 115;
+        else if (hasBothDirs || hasFastCornerApex) fov = 115;
         else if (totalCorners > 0) fov = 100;
         else fov = 80;
 
@@ -4016,7 +4017,10 @@
         if (hasJumpIntoCorner) complexity += 2;
         if (surfaceTransitions >= 3) complexity += 1;
 
-        // v27 Virgil Single-Track Sweet-Spot: 1-Layer (4/6/8/10/12) converges ~2x faster & cleaner on single tracks than bloated 2-Layer!
+        // Release 1.2 Virgil Sweet-Spot + Anti-Bottleneck Floor:
+        // Never crush >= 9 inputs into only 4 neurons (causes severe underfitting bottleneck on multi-speed corners!)
+        const activeInputsC = rays + (needSpeed ? 1 : 0) + (needSteering ? 1 : 0) + (needSlip ? 1 : 0) + (needTrackPos ? 2 : 0) + curvePreview;
+        let bottleneckBumped = false;
         if (complexity <= 1 && !needSpeed && !needSlip && !needSteering) {
           hiddenLayers = []; hiddenLabel = "None (Direct)";
         } else if (complexity <= 4) {
@@ -4031,6 +4035,14 @@
           hiddenLayers = [12]; hiddenLabel = "1 layer (12)";
         } else {
           hiddenLayers = [12, 8]; hiddenLabel = "2 layers (12 → 8)";
+        }
+        if (hiddenLayers.length === 1) {
+          const minSafeH = activeInputsC >= 13 ? 8 : (activeInputsC >= 9 ? 6 : 4);
+          if (hiddenLayers[0] < minSafeH) {
+            hiddenLayers = [minSafeH];
+            hiddenLabel = `1 layer (${minSafeH})`;
+            bottleneckBumped = true;
+          }
         }
 
         // Build transparent per-parameter explanations
@@ -4069,8 +4081,10 @@
 
         if (hiddenLayers.length === 0) {
           reasons.push(`ความซับซ้อนต่ำ (${complexity}) → ใช้ None (Direct) เพื่อลดจำนวน Weights ให้เล็กสุดและเข้า WR ไวสุด`);
+        } else if (bottleneckBumped) {
+          reasons.push(`มี Input ${activeInputsC} เส้น → ดันขั้นต่ำเป็น ${hiddenLabel} (กันคอขวดนิวรอนหากบีบเหลือ 4 โหนด) เพื่อให้แยกจังหวะโค้งและทำไลน์ Non-linear ได้คม`);
         } else {
-          reasons.push(`ความซับซ้อนระดับ ${complexity} → แนะนำ ${hiddenLabel} เพื่อให้ทำไลน์ Non-linear (เปิดกว้าง→ตัดใน→เลี้ยงมุมสไลด์→คลายออก) ได้เนียนโดยไม่ชนเพดานสมการเส้นตรง`);
+          reasons.push(`ความซับซ้อนระดับ ${complexity} → แนะนำ ${hiddenLabel} เพื่อให้ทำไลน์ Non-linear (เปิดกว้าง→ตัดใน→คลายออก) ได้เนียนโดยไม่ชนเพดานสมการเส้นตรง`);
         }
       }
 
@@ -5124,7 +5138,7 @@
           if (l.length > 0) logsMap[t.id] = l;
         });
         const bundle = {
-          version: "1.1",
+          version: "1.3",
           exportedAt: new Date().toISOString(),
           tracks,
           logs: logsMap
@@ -5133,7 +5147,7 @@
       } else {
         lbl.textContent = "โค้ด JSON เฉพาะสนามปัจจุบัน (รวมชิ้นส่วน 16×16 + เวลาเหรียญ + เป้าเร็วสุด)";
         const data = {
-          version: "1.1",
+          version: "1.3",
           name: customTrackName,
           cols: GRID_COLS,
           rows: GRID_ROWS,
@@ -5426,7 +5440,7 @@
       const draftLogs = loadLogsForId("draft");
       if (draftLogs.length > 0) logsMap["draft"] = draftLogs;
       return {
-        version: "1.1",
+        version: "1.3",
         exportedAt: new Date().toISOString(),
         userLevelPop: getUserLevelPop(),
         tracks,
@@ -7809,6 +7823,13 @@
 
       const isDirect = actualBrain.hiddenLayers.length === 0 && effectiveW <= 28;
       const is1Layer = actualBrain.hiddenLayers.length === 1;
+      const abInputCount = (Number(actualBrain.rays) || 0)
+        + (actualBrain.speed ? 1 : 0)
+        + (actualBrain.steering ? 1 : 0)
+        + (actualBrain.slip ? 1 : 0)
+        + (actualBrain.trackPos ? 2 : 0)
+        + (Number(actualBrain.curvePreview) || 0);
+      const upgrade1LNodes = abInputCount >= 9 ? 6 : 4;
       const trackComp = (lastGridAnalysis && lastGridAnalysis.valid) ? lastGridAnalysis.brain.complexity : 0;
 
       // 4a. Underfitting / Brain Ceiling & Saturation (v24: handles both Stagnation & Micro-Creep!)
@@ -7824,14 +7845,14 @@
           const gapSecTxt = timeSec > 0 ? ` +${(timeSec - track.gold).toFixed(2)}s` : "";
           auditIssues.push({
             sev: "crit",
-            text: `สมอง Direct (${effectiveW}w) ชนเพดานสมการเส้นตรงแล้ว (Shock ${shockCyclesSincePB} รอบ / ${stuckDesc} ยังช้ากว่า Gold${gapSecTxt}) → หยุดเขย่าแล้วอัปเกรดเป็น ${upgradeRays} Rays + 1 Layer (4 โหนด)`
+            text: `สมอง Direct (${effectiveW}w) ชนเพดานสมการเส้นตรงแล้ว (Shock ${shockCyclesSincePB} รอบ / ${stuckDesc} ยังช้ากว่า Gold${gapSecTxt}) → หยุดเขย่าแล้วอัปเกรดเป็น ${upgradeRays} Rays + 1 Layer (${upgrade1LNodes} โหนด)`
           });
         } else if (!stillSlowerThanGold && ceilingStuck) {
           if (stillNotAtTarget) {
             const curStr = timeSec > 0 ? fmtTime(timeSec) : "-";
             auditIssues.push({
               sev: "warn",
-              text: `ผ่าน Gold แล้ว แต่สมอง Direct (${effectiveW}w) ชนเพดานแล้ว (Shock ${shockCyclesSincePB} รอบ / ${stuckDesc}) → หยุดเขย่า! ปิดจ๊อบที่ ${curStr} หรืออัปเกรดเป็น ${upgradeRays} Rays + 1 Layer (4 โหนด) เพื่อล่าเป้าต่อ`
+              text: `ผ่าน Gold แล้ว แต่สมอง Direct (${effectiveW}w) ชนเพดานแล้ว (Shock ${shockCyclesSincePB} รอบ / ${stuckDesc}) → หยุดเขย่า! ปิดจ๊อบที่ ${curStr} หรืออัปเกรดเป็น ${upgradeRays} Rays + 1 Layer (${upgrade1LNodes} โหนด) เพื่อล่าเป้าต่อ`
             });
           } else {
             auditIssues.push({
@@ -7868,6 +7889,17 @@
             ? `Dante (${effectiveW}w) อิ่มตัวหลัง Shock ${shockCyclesSincePB} รอบ / ${stuckDesc} → หยุดเขย่า (คงเวลาปัจจุบันหรือสลับไปฝึก/ทวนสนามอื่นใน Dante Hub)`
             : `สมอง 2 Layers (${effectiveW}w) อิ่มตัวหลัง Shock ${shockCyclesSincePB} รอบ / ${stuckDesc} → หยุดเขย่าแล้วปิดจ๊อบสนามนี้ หรือลองลดโหนดลงให้สมองคอนเวิร์จคมขึ้นกับฝูงปัจจุบัน (${effectivePop} คัน/Gen)`
         });
+      }
+
+      // 4a-extra. Neuron Bottleneck Detector (Release 1.2: e.g. 10 inputs crushed into 4 hidden neurons!)
+      if (is1Layer && actualBrain.hiddenLayers[0] <= 4 && abInputCount >= 9 && stillSlowerThanGold && (gen >= 35 || shockCyclesSincePB >= 1)) {
+        const alreadyCrit1L = auditIssues.some(x => x.text.includes("สมอง 1 Layer"));
+        if (!alreadyCrit1L) {
+          auditIssues.push({
+            sev: "crit",
+            text: `คอขวดนิวรอน (Underfitting): มี Input ถึง ${abInputCount} เส้นแต่บีบลงเหลือแค่ ${actualBrain.hiddenLayers[0]} โหนด ทำให้แยกจังหวะโค้งไม่ทัน (Gen ${gen} ยังไม่ผ่าน Gold) → ขยายเป็น 1 Layer (6 โหนด)`
+          });
+        }
       }
 
       // 4b. Over-parameterized / Brain vs Current Level Max Pop mismatch
@@ -7924,6 +7956,8 @@
       if ((tagFreq["bad_line"] || 0) >= 2 && !(track.tuneMods && track.tuneMods.isPureStraight)) {
         if (actualBrain.rays < 7) {
           auditIssues.push({ sev: "warn", text: `ไลน์โค้งบานซ้ำ ${tagFreq["bad_line"]} รอบ (ใช้แค่ ${actualBrain.rays} Rays) → ลองเพิ่ม Distance Rays เป็น ${actualBrain.rays + 2} เส้น` });
+        } else if (actualBrain.fov < 115) {
+          auditIssues.push({ sev: "warn", text: `มุมมองแคบตอนพับเข้า Apex: ไลน์โค้งไม่สวยซ้ำ ${tagFreq["bad_line"]} รอบ (FOV ${actualBrain.fov}°) → ขยาย FOV เป็น 115° เพื่อให้เลเซอร์ข้างเห็นขอบในตอนหักเลี้ยว` });
         } else if (actualBrain.curvePreview < 2) {
           auditIssues.push({ sev: "warn", text: `ตัด Apex ช้าซ้ำ ${tagFreq["bad_line"]} รอบ → ลองเพิ่ม Curve Preview เป็น ${actualBrain.curvePreview + 1} เพื่อวางไลน์ล่วงหน้า` });
         }
@@ -8279,16 +8313,27 @@
           ? `โหมดเขย่าหลุม Lv.2${inWrZone ? " (WR-Zone: ล็อก Progress=0 โฟกัสเวลาล้วน)" : ""} — เพิ่มแรง Rate/Strength/Crossover แต่ล็อก Elites = 1 ปล่อยรัน 10–15 Gen ถ้ารอบนี้ยังไม่หลุดให้ดูคำแนะนำอัปเกรดสมองใน Brain Audit`
           : `โหมดเขย่าหลุมรอบที่ 1${inWrZone ? " (WR-Zone: ล็อก Progress=0 ล่าไลน์เร็วกว่าเดิม)" : ""} — ล็อก Elites = 1 กันแชมป์เดิมหาย ปล่อยรัน 10–15 Gen เพื่อโยนลูกหลานอีก ${Math.max(1, effectivePop - 1)} คันออกไปหาไลน์ใหม่`;
       } else if (phaseKey === "p3") {
-        const effTargetGap = gapTargetPct !== null ? gapTargetPct : 0.012;
-        const isUltraFine = (gapTargetPct !== null && gapTargetPct <= 0.008 && stag < 15);
-        phase = isUltraFine ? "Phase 3b — WR Micro-Polish (0.02)" : "Phase 3 — WR Polish (รีดเสี้ยววิ)";
+        // Release 1.3: 3-Stage WR Polish (3a Fast Push >1.2% -> 3 Fine Polish 0.6–1.2% -> 3b Micro-Polish <=0.6%)
+        const effTargetGap = gapTargetPct !== null ? gapTargetPct : 0.010;
+        const isFastPush  = (gapTargetPct !== null && gapTargetPct > 0.012);
+        const isUltraFine = (gapTargetPct !== null && gapTargetPct <= 0.006 && stag < 15);
+        phase = isUltraFine
+          ? "Phase 3b — WR Micro-Polish (0.02)"
+          : (isFastPush ? "Phase 3a — Fast WR Push (กดเวลาไว)" : "Phase 3 — WR Polish (รีดเสี้ยววิ)");
         badgeClass = "badge green";
         alertClass = "alert-box green";
         const baseK3 = currentModel === "Dante" ? 0.25 : (tier.id === "direct" ? 0.34 : 0.28);
-        kScale = baseK3 * (isUltraFine ? 0.85 : 1.0);
-        rawStrength = isUltraFine ? 0.02 : (effTargetGap <= 0.015 ? 0.03 : 0.03 + Math.min(0.03, effTargetGap * 1.1));
-        if (currentModel === "Dante") { rawCrossover = isUltraFine ? 0 : 5; elites = 2; }
-        else { rawCrossover = 0; elites = 1; }
+        kScale = isUltraFine ? (baseK3 * 0.85) : (isFastPush ? (baseK3 * 1.20) : baseK3);
+        rawStrength = isUltraFine
+          ? 0.02
+          : (isFastPush ? (0.035 + Math.min(0.03, effTargetGap * 1.4)) : 0.03);
+        if (currentModel === "Dante") {
+          rawCrossover = isUltraFine ? 0 : 5;
+          elites = 2;
+        } else {
+          rawCrossover = (isFastPush && effTargetGap > 0.015 && tier.id !== "direct") ? 5 : 0;
+          elites = 1;
+        }
         progressReward = 0.0;
         finishReward = mods ? mods.finishP3 : 2.0;
         speedReward = 0.0;
@@ -8299,8 +8344,10 @@
         roadPenalty = mods ? mods.roadP3 : 0.0;
         const dispSt = snap(rawStrength, 0.01, 0.02, 0.30).toFixed(2);
         note = isUltraFine
-          ? `Phase 3b (รีด WR ระดับเสี้ยววิสุดท้าย!): ใกล้เป้า ≤0.8% → กด Strength เหลือ ${dispSt} + Crossover 0% + ปิด Progress/Speed/Road เพื่อขัดน้ำหนักทีละ ~1–2 เส้นแบบไม่พังไลน์`
-          : `Phase 3 (รีดเสี้ยววิ WR): ปิด Progress / Speed / Survival${roadPenalty === 0 ? " / Stay on road" : ""} = 0 และกด Strength ${dispSt} + Crossover ${rawCrossover}% เพื่อรีดเวลาต่อรอบล้วนๆ`;
+          ? `Phase 3b (รีด WR ระดับเสี้ยววิสุดท้าย!): ใกล้เป้า ≤0.6% → กด Strength เหลือ ${dispSt} + Crossover 0% + ปิด Progress/Speed/Road เพื่อขัดน้ำหนักทีละ ~1–2 เส้นแบบไม่พังไลน์`
+          : (isFastPush
+            ? `Phase 3a (เพิ่งผ่าน Gold แต่ยังห่างเป้า >1.2%): ใช้แรงสุ่มคล่องตัว (${dispSt}) เพื่อให้เวลาไหลลงไว ไม่คืบช้าทีละ 0.01s`
+            : `Phase 3 (รีดเสี้ยววิ WR): ปิด Progress / Speed / Survival${roadPenalty === 0 ? " / Stay on road" : ""} = 0 และกด Strength ${dispSt} + Crossover ${rawCrossover}% เพื่อรีดเวลาต่อรอบล้วนๆ`);
       } else if (phaseKey === "p2") {
         phase = "Phase 2 — Apex Tune (บีบไลน์)";
         badgeClass = "badge amber";
@@ -8312,9 +8359,10 @@
         elites = 1;
         progressReward = mods ? mods.progressP2 : 0.5;
         finishReward = mods ? mods.finishP2 : 2.5;
+        // Keep Speed = 0.5 until very close to Gold (<=1.5%) so the car locks in full-throttle before cutting Speed reward!
         speedReward = mods
-          ? (gapGoldPct !== null && gapGoldPct <= 0.035 && !mods.hasLoop ? 0.0 : mods.speedP2)
-          : ((gapGoldPct !== null && gapGoldPct <= 0.035) ? 0.0 : 0.5);
+          ? (gapGoldPct !== null && gapGoldPct <= 0.015 && !mods.hasLoop ? 0.0 : mods.speedP2)
+          : ((gapGoldPct !== null && gapGoldPct <= 0.015) ? 0.0 : 0.5);
         survivalReward = 0.0;
         wallPenalty = mods ? mods.wallP2 : (isSlipTrack ? 1.0 : 0.5);
         smoothPenalty = mods ? mods.smoothP2 : 0.0;
@@ -8534,8 +8582,12 @@
             type: lv2 ? "lv2" : "normal",
             text: `❄️ ท้ายปัด/ดริฟต์หลุด${lv2 ? " (ซ้ำรอบ 2 → ปิด Crossover = 0 + Smooth สูง)" : ""} → Smooth (${fmtHalf(adj.smooth)}) + Wall (${fmtHalf(adj.wall)}) + ลด Crossover`
           });
-          if (ab && (!ab.slip || ab.fov < 120)) {
-            brainHints.push(`เช็กสมองจริง: ตอนนี้ ${!ab.slip ? "Slip = OFF" : ""}${!ab.slip && ab.fov < 120 ? ", " : ""}${ab.fov < 120 ? `FOV = ${ab.fov}°` : ""} — ควรเปิด Slip และขยาย FOV เป็น 125°–135°`);
+          if (ab) {
+            if (isSlipTrack && (!ab.slip || ab.fov < 120)) {
+              brainHints.push(`เช็กสมองจริง: ตอนนี้ ${!ab.slip ? "Slip = OFF" : ""}${!ab.slip && ab.fov < 120 ? ", " : ""}${ab.fov < 120 ? `FOV = ${ab.fov}°` : ""} — พื้นลื่นควรเปิด Slip และขยาย FOV เป็น 125°–135°`);
+            } else if (!isSlipTrack && !ab.steering) {
+              brainHints.push(`เช็กสมองจริง: พื้น Asphalt ไม่สไลด์ (ไม่ต้องเปิด Slip) แต่ Steering = OFF — ลองเปิด Steering = ON เพื่อลดอาการสะบัด`);
+            }
           }
         }
 
