@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 1.0</title>
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 1.1</title>
   <style>
     :root {
       --bg: #0F172A;
@@ -2364,8 +2364,8 @@
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 1.0</h1>
-        <p>กริด 16×16 (ย้าย/ตีกรอบกลุ่ม) • 1–24 Neurons ทั้ง 2 ชั้น • ฝูงรถตามเลเวลเกม • Apex Engine Release 1.0</p>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 1.1</h1>
+        <p>กริด 16×16 (ย้าย/ตีกรอบกลุ่ม) • 1–24 Neurons ทั้ง 2 ชั้น • ฝูงรถตามเลเวลเกม • Apex Engine Release 1.1</p>
       </div>
       <div class="header-actions">
         <button type="button" id="syncPillBtn" class="sync-pill" onclick="toggleSyncPanel()" title="ตั้งค่าซิงก์ข้อมูลส่วนตัวขึ้น GitHub Secret Gist">
@@ -2791,7 +2791,7 @@
             <div class="sense-help-box">
               <div><strong>Speed (1 in):</strong> รู้ความเร็วรถปัจจุบัน <em>(how fast it is going)</em> — กะจุดเบรก / เข้าลูป / แยกโค้งช้า-เร็ว</div>
               <div><strong>Steering (1 in):</strong> รู้มุมพวงมาลัยที่หักอยู่ <em>(current steering angle)</em> — ลดอาการส่าย / สลับโค้งนิ่ง</div>
-              <div><strong>Slip (1 in):</strong> รู้แรงสไลด์ด้านข้าง <em>(sliding sideways)</em> — ช่วยหัดดริฟต์บนโค้งเร็ว, Ice, Dirt</div>
+              <div><strong>Slip (1 in):</strong> รู้แรงสไลด์ด้านข้าง <em>(sliding sideways)</em> — ใช้เฉพาะพื้นลื่น Ice, Dirt (บน Asphalt รถไม่สไลด์ ปิด OFF ได้เลย)</div>
               <div><strong>Track position (2 in):</strong> รู้ระยะห่างเส้นกลาง + มุมรถเทียบถนน <em>(distance to center line &amp; angle to road)</em> — ค่ากลางไม่ยึดติดสนาม เด่นมากใน Dante, แพลตฟอร์มไร้กำแพง, ดริฟต์, เนินกระโดด</div>
             </div>
             <div class="btn-row" style="margin-top:8px;justify-content:space-between;">
@@ -3029,7 +3029,7 @@
     // =========================================================================
     // 1. CONSTANTS: 6 SURFACES & 21 TRACK PIECES (EXACT ARC LENGTHS + FINISH)
     // =========================================================================
-    const APP_VERSION = "Release 1.0";
+    const APP_VERSION = "Release 1.1";
     const GRID_COLS = 16;
     const GRID_ROWS = 16;
     const CELL = 40;
@@ -3194,7 +3194,7 @@
       { name: "Curve Preview", desc: "จำนวนจุดล่วงหน้าที่บอกความโค้งของสนามข้างหน้า (0–3) ช่วยให้รถเตรียมเบรกและวางไลน์ก่อนถึงโค้ง" },
       { name: "Speed (1 input)", desc: "“The car knows how fast it is going.” — รับรู้ความเร็วปัจจุบันของรถ จำเป็นสำหรับจุดเบรก, ทางม้วน (Loop), และสนามที่มีหลายโค้งความเร็วต่างกัน" },
       { name: "Steering (1 input)", desc: "“The car feels its current steering angle.” — รับรู้มุมพวงมาลัยที่หักอยู่ ช่วยลดอาการโยกแก้โค้ง (Scrub) และสลับโค้งซ้าย-ขวาได้นิ่งขึ้น" },
-      { name: "Slip (1 input)", desc: "“The car feels how far it is sliding sideways. Helps it learn to drift.” — รับรู้ระยะสไลด์ออกด้านข้าง ช่วยให้เรียนรู้การดริฟต์บนโค้งความเร็วสูง, Ice และ Dirt" },
+      { name: "Slip (1 input)", desc: "“The car feels how far it is sliding sideways. Helps it learn to drift.” — รับรู้ระยะสไลด์ออกด้านข้าง ใช้เฉพาะพื้นลื่น (Ice และ Dirt) ส่วนบน Asphalt/Rubber รถไม่สไลด์ ควรปิด OFF เพื่อไม่ให้เปลือง Weight เปล่า" },
       { name: "Track position (2 inputs)", desc: "“Distance to the center line and angle to the road.” — รับรู้ระยะห่างจากเส้นกลางถนน + มุมเอียงรถเทียบแนวถนน (เป็นค่ากลางที่ไม่ยึดติดสนาม! ช่วยมากกับ Dante ข้ามสนาม, แพลตฟอร์มไร้กำแพง, ดริฟต์, เนินกระโดด และหักศอก)" },
       { name: "Hidden Layers & Neurons (1–24)", desc: "“More layers can learn trickier driving, but learn more slowly. More neurons can hold more ideas about driving.” — ปรับได้ 1–24 นิวรอนทั้ง 2 เลเยอร์: DIRECT (None) ไวสุด • STANDARD (1 layer) ทำไลน์ Non-linear ได้ดี • DEEP (2 layers) ท่ายาก/จำหลายสนาม (ยิ่ง Weights เยอะยิ่งควรรอให้ Max Pop ตามเลเวลสูงพอเพื่อให้เทรนไม่อืด)" }
     ];
@@ -3552,8 +3552,8 @@
           if (!cornerEntryMap.has(nd.stepIdx)) cornerEntryMap.set(nd.stepIdx, vPrev);
           const latRatio = ((v[i] * v[i]) / nd.radius) / Math.max(1.0, LAT_G * nd.grip);
           if (latRatio > maxLatRatio) maxLatRatio = latRatio;
-          // High-speed drift/scrub threshold (e.g., Asphalt R<=60m at >=158 km/h)
-          if (latRatio >= 0.45 && v[i] >= 44.0 && nd.radius <= 60) {
+          // Slip only occurs on loose/low-grip surfaces (Ice / Dirt); Asphalt & Rubber do not slip
+          if ((nd.surf === "ice" || nd.surf === "dirt") && latRatio >= 0.45 && nd.radius <= 60) {
             highSlipStepIndices.add(nd.stepIdx);
           }
         }
@@ -3846,7 +3846,7 @@
       const isPureStraight = (totalCorners === 0 && loopCount === 0);
       const needBraking = (phys.maxBrakeDrop >= 5.0);
       const hasHardBraking = (phys.maxBrakeDrop >= 14.0) || hairpinCount > 0;
-      const hasHighSpeedSlip = (phys.highSlipCornerCount > 0 && minRadius <= 60);
+      const hasHighSpeedSlip = (isSlip && phys.highSlipCornerCount > 0 && minRadius <= 60);
       const hasMultiSpeedCorners = (totalCorners >= 2 && phys.cornerSpeedSpread >= 12.0);
 
       // Global hazards & contextual guidance
@@ -3862,8 +3862,8 @@
       if (hasRubberCorner) hazards.push({ sev: "good", text: `มีพื้นยางเหนียวบนโค้ง (Rubber): แรงยึดเกาะสูง เข้าโค้งได้คมขึ้นโดยไม่บานง่าย แต่ความเร็วปลายจะถูกจำกัด` });
       if (roughCount > 0) hazards.push({ sev: "warn", text: `มีทางขรุขระ/ลูกระนาด (${roughCount} ชิ้น): เสี่ยงพวงมาลัยสะบัดตอนล้อกระเด้ง → เพิ่ม Smooth steering 0.5 ใน Phase 1–2` });
       if (hasIce && !hasIceCorner) hazards.push({ sev: "warn", text: `มีทางตรงน้ำแข็ง (Ice ${Math.round(surfDist.ice)}m): แรงยึดเกาะต่ำมาก หากหักพวงมาลัยแรงจะเสียอาการ → เพิ่ม Smooth steering 0.5` });
-      if (hasHighSpeedSlip && !hasIceCorner && !hasDirtCorner) {
-        hazards.push({ sev: "info", text: `โค้งความเร็วสูงเกิดแรงสไลด์/กินความเร็ว (Cornering Scrub • โหลดข้าง ${Math.round(phys.maxLatRatio * 100)}% ใน ${phys.highSlipCornerCount} โค้ง) → เปิด Slip + Steering และถ่าง FOV ≥ 115° เพื่อคุมมุมดริฟต์ไม่ให้เสียความเร็วปลาย` });
+      if (hasHighSpeedSlip && (hasIceCorner || hasDirtCorner)) {
+        hazards.push({ sev: "warn", text: `โค้งพื้นลื่นความเร็วสูง (โหลดข้าง ${Math.round(phys.maxLatRatio * 100)}% ใน ${phys.highSlipCornerCount} โค้ง) → เปิด Slip + Steering และถ่าง FOV เผื่อมุมดริฟต์` });
       }
       if (hasMultiSpeedCorners) {
         hazards.push({ sev: "info", text: `ความเร็วเข้าโค้งแต่ละจุดต่างกันมาก (ต่างกัน ~${phys.cornerSpeedSpreadKmh} km/h) → เปิด Speed + ใช้ Hidden Layer เพื่อแยกน้ำหนักพวงมาลัยระหว่างโค้งช้ากับโค้งเร็ว` });
@@ -3928,9 +3928,9 @@
         reasons.push(`ทางตรงไร้กำแพง (Platform) → เปิด Track position = ON (ระยะห่างเส้นกลาง + มุมรถเทียบถนน) เพื่อเกาะกลางแผ่นไม่ให้ตกเหว`);
         reasons.push(`ปิด Curve = 0 และใช้ ${rays} Rays / FOV ${fov}° พร้อมเปิด Penalty "Stay on the road" ช่วยประคอง`);
       } else {
-        // CASE C: Tracks with Corners / Loops (v26 WR-Calibrated High-Speed Drift & Multi-Speed Engine)
+        // CASE C: Tracks with Corners / Loops (Release 1.1: Slip ONLY on Ice/Dirt; Asphalt never slips!)
         needSpeed = needBraking || loopCount > 0 || hairpinCount > 0 || platCornerCount > 0 || hasJumpIntoCorner || hasMultiSpeedCorners || (sbendCount > 0 && phys.maxV > 45);
-        needSlip = hasIceCorner || hasDirtCorner || (hasIce && (totalCorners > 0 || platformCount > 0)) || hasHighSpeedSlip;
+        needSlip = hasIceCorner || hasDirtCorner || (hasIce && (totalCorners > 0 || platformCount > 0));
         needSteering = (hasBothDirs && (totalCorners >= 3 || sbendCount > 0 || needBraking || platCornerCount > 0))
           || hairpinCount > 0
           || (hasHighSpeedSlip && totalCorners >= 2)
@@ -3955,7 +3955,7 @@
         else if (hasHardBraking || (hasBothDirs && needBraking)) archetype = { id: "tech", label: "🛑 Technical Braking", badgeClass: "badge red" };
         else if (hasBothDirs) archetype = { id: "alt", label: "🔀 Alternating Flow", badgeClass: "badge amber" };
         else if (needBraking) archetype = { id: "tight", label: "↩️ Tight Cornering", badgeClass: "badge amber" };
-        else if (hasHighSpeedSlip) archetype = { id: "hs_flow", label: "🔥 High-Speed Drift Flow", badgeClass: "badge green" };
+        else if (hasMultiSpeedCorners) archetype = { id: "ms_flow", label: "🏎️ Multi-Speed Flow", badgeClass: "badge green" };
         else archetype = { id: "flow", label: "🏎️ Full-Throttle Flow", badgeClass: "badge green" };
 
         // Curve Preview driven by braking distance & alternating corners
@@ -3978,10 +3978,10 @@
           rays = 5;
         }
 
-        // FOV driven by sharpest turn angle & drift/slip angle (widened to >=115° when high-speed asphalt drift occurs)
+        // FOV driven by sharpest turn angle & low-grip drift angle (Asphalt does not slip -> keep clean focused FOV)
         if (hairpinCount > 0 || hasIceCorner) fov = 130;
         else if (minRadius <= 20 || platCornerCount > 0 || hasDirtCorner) fov = 120;
-        else if (hasBothDirs || hasHighSpeedSlip) fov = 115;
+        else if (hasBothDirs) fov = 115;
         else if (totalCorners > 0) fov = 100;
         else fov = 80;
 
@@ -4008,7 +4008,6 @@
         if (hasIceCorner) complexity += 3;
         else if (hasIce) complexity += 1;
         if (hasDirtCorner) complexity += 2;
-        if (hasHighSpeedSlip && !hasIceCorner && !hasDirtCorner) complexity += 2;
         if (hasMultiSpeedCorners) complexity += 2;
         if (hasHighSpeedSlip && hasMultiSpeedCorners) complexity += 1;
         if (loopCount > 0) complexity += 2;
@@ -4046,16 +4045,16 @@
           reasons.push(`ฟิสิกส์ยืนยันว่ากดคันเร่งมิดได้ทุกโค้งและเข้าโค้งที่ความเร็วใกล้เคียงกัน → ปิด Speed = OFF เพื่อประหยัด Weight`);
         }
 
-        if (hasHighSpeedSlip && !hasIceCorner && !hasDirtCorner) {
-          reasons.push(`โค้งความเร็วสูง (R ≤ 60m) เกิดแรงสไลด์/กินความเร็ว (โหลดข้าง ${Math.round(phys.maxLatRatio * 100)}%) → เปิด Slip = ON${needSteering ? " + Steering = ON" : ""} พร้อม ${rays} Rays / FOV ${fov}° เพื่อคุมไลน์ดริฟต์ให้นิ่งไม่โยกแก้โค้ง`);
-        } else if (needSlip && !needSteering) {
-          reasons.push(`มีโค้งพื้นลื่นแต่เลี้ยวทิศทางเดียว → เปิด Slip = ON และปิด Steering = OFF (เหมือนสูตร Frost Rink)`);
+        if (needSlip && !needSteering) {
+          reasons.push(`มีโค้งพื้นลื่น (Ice/Dirt) แต่เลี้ยวทิศทางเดียว → เปิด Slip = ON และปิด Steering = OFF (เหมือนสูตร Frost Rink)`);
         } else if (needSlip && needSteering) {
-          reasons.push(`มีทั้งโค้งพื้นลื่นและโค้งสลับซ้าย-ขวา/หลายความเร็ว → เปิดทั้ง Slip และ Steering พร้อมถ่าง FOV ${fov}° เผื่อมุมสไลด์`);
+          reasons.push(`มีทั้งโค้งพื้นลื่น (Ice/Dirt) และโค้งสลับซ้าย-ขวา/หลายความเร็ว → เปิดทั้ง Slip และ Steering พร้อมถ่าง FOV ${fov}° เผื่อมุมสไลด์`);
+        } else if (needSteering && hasMultiSpeedCorners && !hasBothDirs && hairpinCount === 0) {
+          reasons.push(`พื้นทางเรียบไม่สไลด์ → ปิด Slip = OFF (ตัด Weight สูญเปล่า) แต่เปิด Steering = ON + ใช้ ${rays} Rays / FOV ${fov}° เพื่อคุมมุมเลี้ยวให้คมในโค้งต่างความเร็ว`);
         } else if (needSteering) {
-          reasons.push(`มีโค้งสลับซ้าย-ขวาหรือหักศอกต่อเนื่อง → เปิด Steering = ON + ใช้ ${rays} Rays / FOV ${fov}°`);
+          reasons.push(`มีโค้งสลับซ้าย-ขวาหรือหักศอกต่อเนื่องบนพื้นไม่สไลด์ → ปิด Slip = OFF และเปิด Steering = ON + ใช้ ${rays} Rays / FOV ${fov}°`);
         } else {
-          reasons.push(`เลี้ยวทิศทางเดียวและแรงเหวี่ยงโค้งต่ำ → ปิด Steering & Slip, ใช้ ${rays} Rays / FOV ${fov}° โฟกัสเส้น Apex ข้างหน้า`);
+          reasons.push(`เลี้ยวทิศทางเดียวบนพื้นไม่สไลด์ → ปิด Steering & Slip, ใช้ ${rays} Rays / FOV ${fov}° โฟกัสเส้น Apex ข้างหน้า`);
         }
 
         if (needTrackPos) {
@@ -4453,7 +4452,7 @@
 
       const p = a.phys;
       const latPct = Math.round((p.maxLatRatio || 0) * 100);
-      const cell4Label = p.maxBrakeDist > 0 ? "ระยะเบรกสูงสุด" : "โหลดสไลด์ / ต่างความเร็ว";
+      const cell4Label = p.maxBrakeDist > 0 ? "ระยะเบรกสูงสุด" : "โหลดเข้าโค้ง / ต่างความเร็ว";
       const cell4Val = p.maxBrakeDist > 0
         ? `${p.maxBrakeDist} m`
         : `${latPct}%${p.cornerSpeedSpreadKmh >= 20 ? ` • Δ${p.cornerSpeedSpreadKmh} km/h` : ""}`;
@@ -5125,7 +5124,7 @@
           if (l.length > 0) logsMap[t.id] = l;
         });
         const bundle = {
-          version: "1.0",
+          version: "1.1",
           exportedAt: new Date().toISOString(),
           tracks,
           logs: logsMap
@@ -5134,7 +5133,7 @@
       } else {
         lbl.textContent = "โค้ด JSON เฉพาะสนามปัจจุบัน (รวมชิ้นส่วน 16×16 + เวลาเหรียญ + เป้าเร็วสุด)";
         const data = {
-          version: "1.0",
+          version: "1.1",
           name: customTrackName,
           cols: GRID_COLS,
           rows: GRID_ROWS,
@@ -5427,7 +5426,7 @@
       const draftLogs = loadLogsForId("draft");
       if (draftLogs.length > 0) logsMap["draft"] = draftLogs;
       return {
-        version: "1.0",
+        version: "1.1",
         exportedAt: new Date().toISOString(),
         userLevelPop: getUserLevelPop(),
         tracks,
@@ -6458,7 +6457,7 @@
         danteReasons.push(`ระยะมอง ${rays} Rays / FOV ${fov}° / Range ${fmtRangeStuds(range)} / Curve ${curvePreview}${curveTriggers.length ? ` (รองรับจุดเบรกไกลสุดของ ${sampleList(curveTriggers)})` : ""}`);
         if (anySpeed) danteReasons.push(`Speed = ON (จำเป็นสำหรับ ${sampleList(speedTriggers)})`);
         else danteReasons.push(`Speed = OFF (ทุกสนามในคลังกดคันเร่งมิดได้หมด ปิดไว้ช่วยให้ Dante เทรนไวขึ้น)`);
-        if (anySlip) danteReasons.push(`Slip = ON (เพราะมีพื้นลื่นหรือโค้งดริฟต์ความเร็วสูงใน ${sampleList(slipTriggers)})`);
+        if (anySlip) danteReasons.push(`Slip = ON (เพราะมีพื้นลื่น Ice/Dirt ใน ${sampleList(slipTriggers)})`);
         else danteReasons.push(`Slip = OFF (คลังสนามยังไม่มี Ice/Dirt — ถ้าเพิ่มสนามน้ำแข็งภายหลังค่อยเปิด)`);
         if (anySteer) danteReasons.push(`Steering = ON (คุมการสลับโค้งซ้าย-ขวาได้นิ่งข้ามสนาม)`);
         if (trackPos) danteReasons.push(`Track pos = ON (ระยะห่างเส้นกลาง + มุมรถเทียบถนน • 2 in — เป็นค่ากลางที่ไม่ยึดติดสนาม ช่วยให้ Dante คุมไลน์และกู้ทรงข้ามทุกสนามได้นิ่งขึ้นมาก${posTriggers.length ? ` โดยเฉพาะ ${sampleList(posTriggers)}` : ""})`);
@@ -7901,12 +7900,16 @@
       }
 
       if ((tagFreq["spin_slide"] || 0) >= 2) {
-        if (!actualBrain.slip) {
-          auditIssues.push({ sev: "crit", text: `ตาบอดอาการลื่น: ท้ายปัดซ้ำ ${tagFreq["spin_slide"]} รอบ แต่ Slip Sense ยังปิด (OFF) → เปิด Slip = ON` });
-        } else if (!actualBrain.trackPos) {
-          auditIssues.push({ sev: "warn", text: `กู้ทรงดริฟต์ยาก: ท้ายปัดซ้ำ ${tagFreq["spin_slide"]} รอบแม้เปิด Slip แล้ว → ลองเปิด Track position = ON เพื่อให้รถรู้มุมเอียงเทียบแนวถนน` });
-        } else if (actualBrain.fov < 120) {
-          auditIssues.push({ sev: "warn", text: `มุมมองแคบตอนสไลด์: ท้ายปัดซ้ำ ${tagFreq["spin_slide"]} รอบ (FOV ${actualBrain.fov}°) → ถ่าง FOV เป็น 125°–135°` });
+        if (track.isSlip) {
+          if (!actualBrain.slip) {
+            auditIssues.push({ sev: "crit", text: `ตาบอดอาการลื่น: ท้ายปัดซ้ำ ${tagFreq["spin_slide"]} รอบบนพื้นลื่น แต่ Slip Sense ยังปิด (OFF) → เปิด Slip = ON` });
+          } else if (!actualBrain.trackPos) {
+            auditIssues.push({ sev: "warn", text: `กู้ทรงดริฟต์ยาก: ท้ายปัดซ้ำ ${tagFreq["spin_slide"]} รอบแม้เปิด Slip แล้ว → ลองเปิด Track position = ON เพื่อให้รถรู้มุมเอียงเทียบแนวถนน` });
+          } else if (actualBrain.fov < 120) {
+            auditIssues.push({ sev: "warn", text: `มุมมองแคบตอนสไลด์: ท้ายปัดซ้ำ ${tagFreq["spin_slide"]} รอบ (FOV ${actualBrain.fov}°) → ถ่าง FOV เป็น 125°–135°` });
+          }
+        } else if (!actualBrain.steering) {
+          auditIssues.push({ sev: "warn", text: `เสียทรง/สะบัดซ้ำ ${tagFreq["spin_slide"]} รอบ (พื้น Asphalt ไม่สไลด์ ไม่ต้องเปิด Slip) → ลองเปิด Steering Sense = ON หรือเช็ก Smooth steering` });
         }
       }
 
