@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.0</title>
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.0.1</title>
   <style>
     :root {
       --bg: #0F172A;
@@ -2848,8 +2848,8 @@
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.0</h1>
-        <p>กริด 16×16 • Hybrid GP+TPE &amp; WR Brain Analytics (fANOVA) • 100% Lossless JSON + Undo • Release 3.0</p>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.0.1</h1>
+        <p>กริด 16×16 • Hybrid GP+TPE &amp; WR Brain Analytics (fANOVA) • 100% Lossless JSON + Undo • Release 3.0.1</p>
       </div>
       <div class="header-actions">
         <button type="button" id="undoPillBtn" class="undo-pill" onclick="restoreLastUndoSnapshot()" title="กู้คืนข้อมูลล่าสุดที่เพิ่งลบ/ล้างแบบ Lossless">↩️ กู้คืนล่าสุด</button>
@@ -3345,7 +3345,7 @@
                 <button type="button" id="clearObsBtn" class="secondary" style="padding:3px 8px;font-size:0.68rem;display:none;" onclick="clearObservations()">ล้างอาการ</button>
               </div>
               <div id="obsChipGrid" class="obs-chip-grid"></div>
-              <input id="obsCommentInput" class="obs-comment-input" type="text" value="" placeholder="คอมเม้นเพิ่ม เช่น &quot;ยังไม่จมคันเร่ง, โค้ง 2 บานนอก&quot;" oninput="onObsCommentInput()" onkeydown="handleQuickLogKey(event)" />
+              <input id="obsCommentInput" class="obs-comment-input" type="text" value="" placeholder="คอมเม้นเพิ่ม เช่น &quot;รถส่าย, โค้ง 2 บาน, เบรกกลางโค้ง&quot;" oninput="onObsCommentInput()" onkeydown="handleQuickLogKey(event)" />
               <div id="obsDetectedStrip" class="obs-detected-strip"></div>
             </div>
           </details>
@@ -3689,7 +3689,7 @@
     // =========================================================================
     // 1. CONSTANTS: 6 SURFACES & 21 TRACK PIECES (EXACT ARC LENGTHS + FINISH)
     // =========================================================================
-    const APP_VERSION = "Release 3.0";
+    const APP_VERSION = "Release 3.0.1";
     const GRID_COLS = 16;
     const GRID_ROWS = 16;
     const CELL = 40;
@@ -5331,7 +5331,7 @@
       const aBtn = document.getElementById("autoStagBtn");
       if (aBtn) aBtn.classList.toggle("on", autoStagEnabled);
 
-      selectedObsTags = Array.isArray(s.obsTags) ? s.obsTags.filter(id => OBSERVATIONS.some(o => o.id === id)) : [];
+      selectedObsTags = Array.isArray(s.obsTags) ? Array.from(new Set(s.obsTags.map(normalizeObsTagId).filter(Boolean))) : [];
       obsCommentText = typeof s.obsComment === "string" ? s.obsComment : "";
       const cEl = document.getElementById("obsCommentInput");
       if (cEl) cEl.value = obsCommentText;
@@ -7931,69 +7931,60 @@
 
     const OBSERVATIONS = [
       {
-        id: "not_full_gas",
-        label: "⛽ ยังไม่จมคันเร่ง",
-        short: "ไม่จมคันเร่ง",
-        keywords: ["ไม่จม", "ไม่เต็มคันเร่ง", "ยกคันเร่ง", "ไม่เหยียบสุด", "ไม่กดสุด", "ไม่มิด", "แก๊สไม่เต็ม", "gas ไม่เต็ม", "คันเร่งไม่สุด", "not full gas", "half throttle"]
+        id: "wobbly",
+        label: "〰️ รถส่าย",
+        short: "รถส่าย",
+        keywords: ["รถส่าย", "ส่าย", "แกว่ง", "สั่น", "สะบัด", "ซิกแซก", "wobbl", "oscillat", "jitter"]
       },
       {
         id: "bad_line",
-        label: "🎯 ไลน์โค้งยังไม่สวย / บานนอก",
-        short: "ไลน์ยังไม่สวย",
-        keywords: ["ไลน์", "บานนอก", "บาน", "apex", "เอเปกซ์", "ไม่ชิดใน", "วิ่งกว้าง", "วิ่งกลาง", "ตัดโค้งไม่ดี", "bad line", "wide"]
+        label: "🎯 โค้งบาน",
+        short: "โค้งบาน",
+        keywords: ["โค้งบาน", "บานนอก", "บาน", "ไลน์กว้าง", "ไม่ชิดใน", "ท้ายปัด", "ดริฟต์หลุด", "สไลด์หลุด", "bad line", "wide"]
+      },
+      {
+        id: "mid_corner_brake",
+        label: "🛑 เบรกกลางโค้ง",
+        short: "เบรกกลางโค้ง",
+        keywords: ["เบรกกลางโค้ง", "เบรกในโค้ง", "เบรกเกิน", "เบรกเยอะ", "ยกคันเร่งในโค้ง", "ชะลอโค้ง", "ช้าในโค้ง", "overbrake", "mid corner brake"]
+      },
+      {
+        id: "slow_drive",
+        label: "🐢 ขับช้า",
+        short: "ขับช้า",
+        keywords: ["ขับช้า", "วิ่งช้า", "ไม่จม", "ไม่เต็มคันเร่ง", "ยกคันเร่ง", "ไม่เหยียบสุด", "ไม่กดสุด", "ไม่มิด", "too slow", "slow"]
       },
       {
         id: "hitting_wall",
-        label: "💥 ชนกำแพง / ตกขอบบ่อย",
-        short: "ชนกำแพง/ตกขอบ",
-        keywords: ["ชนกำแพง", "ชนขอบ", "แหกโค้ง", "ตกขอบ", "ตกเหว", "ไถกำแพง", "เบียดกำแพง", "hit wall", "crash"]
-      },
-      {
-        id: "wobbly",
-        label: "〰️ พวงมาลัยส่าย / แกว่ง",
-        short: "พวงมาลัยส่าย",
-        keywords: ["ส่าย", "แกว่ง", "สั่น", "สะบัด", "ซิกแซก", "wobbl", "oscillat", "jitter"]
-      },
-      {
-        id: "late_brake",
-        label: "🛑 เบรกช้า / เข้าโค้งเร็วเกิน",
-        short: "เบรกช้า/เข้าเร็วเกิน",
-        keywords: ["เบรกช้า", "ไม่ยอมเบรก", "ไม่เบรก", "เข้าเร็วเกิน", "เข้าโค้งเร็ว", "พุ่งเกิน", "เลยโค้ง", "overcook", "late brake"]
-      },
-      {
-        id: "too_slow_corner",
-        label: "🐢 เบรกเกิน / ชะลอโค้งมากไป",
-        short: "เบรกเกิน/โค้งช้า",
-        keywords: ["เบรกเกิน", "เบรกเยอะ", "เบรกเร็วไป", "ชะลอมากไป", "โค้งช้า", "กลัวโค้ง", "ช้าในโค้ง", "overbrake", "too slow"]
-      },
-      {
-        id: "spin_slide",
-        label: "❄️ ท้ายปัด / ดริฟต์หลุด",
-        short: "ท้ายปัด/หลุด",
-        keywords: ["ท้ายปัด", "ปัด", "ดริฟต์หลุด", "สไลด์หลุด", "หมุน", "เสียอาการ", "ลื่นหลุด", "spin", "oversteer"]
+        label: "💥 ชน/ไถกำแพง",
+        short: "ชน/ไถกำแพง",
+        keywords: ["ชนกำแพง", "ไถกำแพง", "เบียดกำแพง", "ชนขอบ", "แหกโค้ง", "ตกขอบ", "ตกเหว", "เบรกช้า", "เลยโค้ง", "hit wall", "crash"]
       },
       {
         id: "stuck_cant_finish",
-        label: "🚧 ยังไม่เข้าเส้นชัย / ติดโค้ง",
-        short: "ยังไม่จบ/ติดโค้ง",
-        keywords: ["ไม่เข้าเส้น", "ไม่จบ", "ติดโค้ง", "ไปไม่ถึง", "ไม่ผ่านโค้ง", "ค้างโค้ง", "stuck", "dnf", "can't finish"]
-      },
-      {
-        id: "almost_perfect",
-        label: "✨ วิ่งสวยแล้ว เหลือรีดเสี้ยววิ",
-        short: "วิ่งสวย/รีดเสี้ยววิ",
-        keywords: ["วิ่งสวย", "ไลน์สวย", "สวยแล้ว", "สวยมาก", "เกือบสุด", "รีดเสี้ยว", "polish", "clean line"]
+        label: "🚧 วิ่งไม่จบ",
+        short: "วิ่งไม่จบ",
+        keywords: ["วิ่งไม่จบ", "ไม่เข้าเส้น", "ไม่จบ", "ติดโค้ง", "ไปไม่ถึง", "ไม่ผ่านโค้ง", "ค้างโค้ง", "stuck", "dnf", "can't finish"]
       }
     ];
+
+    const LEGACY_OBS_MAP = {
+      not_full_gas: "slow_drive",
+      too_slow_corner: "mid_corner_brake",
+      late_brake: "hitting_wall",
+      spin_slide: "bad_line"
+    };
+
+    function normalizeObsTagId(id) {
+      const mapped = LEGACY_OBS_MAP[id] || id;
+      return OBSERVATIONS.some(o => o.id === mapped) ? mapped : null;
+    }
 
     function detectObsTagsFromText(text) {
       const raw = String(text || "").trim().toLowerCase();
       if (!raw) return [];
       const found = [];
       for (const obs of OBSERVATIONS) {
-        if (obs.id === "almost_perfect" && (raw.includes("ไม่สวย") || raw.includes("ยังไม่สวย"))) {
-          continue;
-        }
         if (obs.id === "bad_line" && (raw.includes("ไลน์สวย") || raw.includes("ไลน์ดี"))) {
           continue;
         }
@@ -8044,7 +8035,7 @@
       if (detStrip) {
         if (info.onlyAuto.length > 0) {
           const names = info.onlyAuto.map(id => {
-            const o = OBSERVATIONS.find(x => x.id === id);
+            const nid = normalizeObsTagId(id) || id; const o = OBSERVATIONS.find(x => x.id === nid);
             return o ? o.short : id;
           }).join(", ");
           detStrip.textContent = `🤖 จับอาการอัตโนมัติจากคอมเม้น: ${names}`;
@@ -8061,13 +8052,7 @@
       if (selectedObsTags.includes(id)) {
         selectedObsTags = selectedObsTags.filter(x => x !== id);
       } else {
-        if (id === "almost_perfect") selectedObsTags = ["almost_perfect"];
-        else {
-          selectedObsTags = selectedObsTags.filter(x => x !== "almost_perfect");
-          if (id === "late_brake") selectedObsTags = selectedObsTags.filter(x => x !== "too_slow_corner");
-          if (id === "too_slow_corner") selectedObsTags = selectedObsTags.filter(x => x !== "late_brake");
-          selectedObsTags.push(id);
-        }
+        selectedObsTags.push(id);
       }
       renderObsUi();
       updateConsole();
@@ -8848,15 +8833,12 @@
     // SMART SHOCK COUNTER & BRAIN AUDIT)
     // =========================================================================
     const OPPOSITE_OBS_PAIRS = [
-      ["hitting_wall", "too_slow_corner"],
-      ["late_brake", "too_slow_corner"],
-      ["hitting_wall", "not_full_gas"],
-      ["late_brake", "not_full_gas"],
-      ["spin_slide", "too_slow_corner"]
+      ["hitting_wall", "slow_drive"],
+      ["hitting_wall", "mid_corner_brake"]
     ];
 
     function evaluateClosedLoopFeedback(params) {
-      const { track, model, gen, timeSec, stag, stagInfo, effectiveW, effectivePop, gapGoldPct, gapTargetPct, activeObs, actualBrain } = params;
+      const { track, model, gen, timeSec, stag, stagInfo, effectiveW, effectivePop, gapGoldPct, gapTargetPct, targetSec, activeObs, actualBrain } = params;
       const allLogs = loadLogsForId(track.id);
       const allModelLogs = allLogs
         .filter(l => (l.model || "Virgil") === model)
@@ -8946,9 +8928,21 @@
           lastShockGen = l.gen;
         }
       }
-      // Release 2.3 Hyperband Early-Stopping: compare active brain vs Archive Champion!
-      const archTimed = loadTrialsForId(track.id)
-        .filter(t => (t.model || "Virgil") === model && t.pb && t.pb > 0);
+      // Release 2.3+ / 3.0.1: Read Archive once for Hyperband Early-Stopping & duplicate-suggestion guard
+      const archTargetSec = targetSec || track.wr || calcDefaultWrTarget(track.gold);
+      const archSameModel = loadTrialsForId(track.id)
+        .filter(t => (t.model || "Virgil") === model && t.brain);
+      const testedDoneMap = new Map();
+      archSameModel.forEach(tr => {
+        const sr = inferTrialStopReason(tr, archTargetSec);
+        if (sr !== "early_stop") testedDoneMap.set(brainSigKey(tr.brain), tr);
+      });
+      const isPatchAlreadyTested = (patch) => {
+        const cand = { ...actualBrain, ...patch };
+        if (patch.hiddenKey !== undefined) cand.hiddenLayers = keyToHiddenLayers(patch.hiddenKey);
+        return testedDoneMap.has(brainSigKey(cand));
+      };
+      const archTimed = archSameModel.filter(t => t.pb && t.pb > 0);
       const bestArchivePb = archTimed.length > 0 ? Math.min(...archTimed.map(t => t.pb)) : null;
       const activeBestTime = (stagInfo && stagInfo.bestTime)
         ? (timeSec > 0 ? Math.min(timeSec, stagInfo.bestTime) : stagInfo.bestTime)
@@ -8976,18 +8970,19 @@
 
       for (const tagId of activeObs) {
         // Check if exact same symptom appeared in last 2 prior logs (>= 3 Gens ago to ignore 1-Gen playback lag)
-        const repeatedRecently = recent2Logs.some(l => (gen - l.gen) >= 3 && Array.isArray(l.tags) && l.tags.includes(tagId));
+        const repeatedRecently = recent2Logs.some(l => (gen - l.gen) >= 3 && Array.isArray(l.tags) && l.tags.map(normalizeObsTagId).includes(tagId));
         const bigImprovement = (lastStepDrop >= 0.35);
-        if (repeatedRecently && !bigImprovement && tagId !== "almost_perfect") {
+        if (repeatedRecently && !bigImprovement) {
           escalatedTags.push(tagId);
         }
 
         // Check if previous log had an opposite symptom -> Over-correction!
         if (lastPriorLog && Array.isArray(lastPriorLog.tags)) {
+          const prevNormTags = lastPriorLog.tags.map(normalizeObsTagId);
           for (const [a, b] of OPPOSITE_OBS_PAIRS) {
-            if (tagId === b && lastPriorLog.tags.includes(a)) {
+            if (tagId === b && prevNormTags.includes(a)) {
               backoffs.push({ prev: a, curr: b });
-            } else if (tagId === a && lastPriorLog.tags.includes(b)) {
+            } else if (tagId === a && prevNormTags.includes(b)) {
               backoffs.push({ prev: b, curr: a });
             }
           }
@@ -8996,13 +8991,26 @@
 
       // 4. Brain Audit Loop (Underfitting / Over-parameterized / Sensor Blindness)
       const auditIssues = []; // { sev: 'crit'|'warn'|'info', title, detail }
+      // Release 3.0.1: Clear symptom-based ghost warnings immediately when latest checkpoint is clean & time improved
+      const activeObsNormSet = new Set((activeObs || []).map(normalizeObsTagId).filter(Boolean));
+      const lastPriorNormTags = (lastPriorLog && Array.isArray(lastPriorLog.tags))
+        ? lastPriorLog.tags.map(normalizeObsTagId).filter(Boolean)
+        : [];
+      const timeImprovedNow = !!(timeSec > 0 && (justBrokePB || lastStepDrop >= 0.005));
+      const isSymptomRelevant = (tagId) => {
+        if (activeObsNormSet.has(tagId)) return true;
+        if (timeImprovedNow) return false;
+        return lastPriorNormTags.includes(tagId);
+      };
+
       const tagFreq = {};
       priorLogs.slice(-3).forEach(l => {
         if (Array.isArray(l.tags)) {
-          l.tags.forEach(t => { tagFreq[t] = (tagFreq[t] || 0) + 1; });
+          l.tags.forEach(t => { const nt = normalizeObsTagId(t); if (nt) tagFreq[nt] = (tagFreq[nt] || 0) + 1; });
         }
       });
-      activeObs.forEach(t => { tagFreq[t] = (tagFreq[t] || 0) + 1; });
+      activeObsNormSet.forEach(nt => { tagFreq[nt] = (tagFreq[nt] || 0) + 1; });
+      const activeCountOf = (tagId) => isSymptomRelevant(tagId) ? (tagFreq[tagId] || 0) : 0;
 
       const isDirect = actualBrain.hiddenLayers.length === 0 && effectiveW <= 28;
       const is1Layer = actualBrain.hiddenLayers.length === 1;
@@ -9066,7 +9074,7 @@
       }
 
       // 4a-extra. Neuron Bottleneck Detector (Release 1.2: e.g. 10 inputs crushed into 4 hidden neurons!)
-      if (is1Layer && actualBrain.hiddenLayers[0] <= 4 && abInputCount >= 9 && stillSlowerThanGold && (gen >= 35 || shockCyclesSincePB >= 1)) {
+      if (is1Layer && actualBrain.hiddenLayers[0] <= 4 && abInputCount >= 9 && stillSlowerThanGold && (gen >= 35 || shockCyclesSincePB >= 1) && !isPatchAlreadyTested({ hiddenKey: "6" })) {
         const alreadyCrit1L = auditIssues.some(x => x.text.includes("สมอง 1 Layer"));
         if (!alreadyCrit1L) {
           auditIssues.push({
@@ -9093,67 +9101,80 @@
         });
       }
 
-      // 4c. Sensor Blindness (only warns if symptom repeated >= 2x AND sensor is genuinely OFF/low in Actual Brain)
-      const brakeCrashCount = (tagFreq["late_brake"] || 0) + (tagFreq["hitting_wall"] || 0);
-      if (brakeCrashCount >= 2) {
-        if (!actualBrain.speed) {
-          auditIssues.push({ sev: "crit", text: `ตาบอดความเร็ว: อาการเบรกช้า/ชนกำแพงซ้ำ ${brakeCrashCount} รอบ แต่ Speed Sense ยังปิด (OFF) → เปิด Speed = ON ในสมอง` });
-        } else if (actualBrain.curvePreview < 2 && !(track.tuneMods && track.tuneMods.isPureStraight)) {
-          auditIssues.push({ sev: "warn", text: `เห็นโค้งช้าไป: ชน/เบรกช้าซ้ำ ${brakeCrashCount} รอบทั้งที่เปิด Speed แล้ว → เพิ่ม Curve Preview จาก ${actualBrain.curvePreview} → ${actualBrain.curvePreview + 1}` });
-        } else if (actualBrain.range < 260) {
-          auditIssues.push({ sev: "warn", text: `ระยะส่องสั้นไป: ชน/เบรกช้าซ้ำ ${brakeCrashCount} รอบ (Range ${fmtRangeStuds(actualBrain.range)}) → ขยาย Range เป็น 280–300 studs (~78–84m)` });
+      // 4c. Sensor Blindness (only warns if symptom is STILL active/relevant >= 2x AND proposed tweak is NOT already tested in Archive)
+      const hitWallCnt = activeCountOf("hitting_wall");
+      if (hitWallCnt >= 2) {
+        const nextCrv = actualBrain.curvePreview + 1;
+        const untestedRange = [280, 300].find(rng => rng > actualBrain.range && !isPatchAlreadyTested({ range: rng }));
+        if (!actualBrain.speed && !isPatchAlreadyTested({ speed: true })) {
+          auditIssues.push({ sev: "crit", text: `ตาบอดความเร็ว: ชน/ไถกำแพงซ้ำ ${hitWallCnt} รอบ แต่ Speed Sense ยังปิด (OFF) → เปิด Speed = ON ในสมอง` });
+        } else if (actualBrain.curvePreview < 2 && !(track.tuneMods && track.tuneMods.isPureStraight) && !isPatchAlreadyTested({ curvePreview: nextCrv })) {
+          auditIssues.push({ sev: "warn", text: `เห็นโค้งช้าไป: ชน/ไถกำแพงซ้ำ ${hitWallCnt} รอบทั้งที่เปิด Speed แล้ว → เพิ่ม Curve Preview จาก ${actualBrain.curvePreview} → ${nextCrv}` });
+        } else if (actualBrain.range < 260 && untestedRange) {
+          auditIssues.push({ sev: "warn", text: `ระยะส่องสั้นไป: ชน/ไถกำแพงซ้ำ ${hitWallCnt} รอบ (Range ${fmtRangeStuds(actualBrain.range)}) → ขยาย Range เป็น ${fmtRangeStuds(untestedRange)}` });
         }
       }
 
-      if ((tagFreq["spin_slide"] || 0) >= 2) {
-        if (track.isSlip) {
-          if (!actualBrain.slip) {
-            auditIssues.push({ sev: "crit", text: `ตาบอดอาการลื่น: ท้ายปัดซ้ำ ${tagFreq["spin_slide"]} รอบบนพื้นลื่น แต่ Slip Sense ยังปิด (OFF) → เปิด Slip = ON` });
-          } else if (!actualBrain.trackPos) {
-            auditIssues.push({ sev: "warn", text: `กู้ทรงดริฟต์ยาก: ท้ายปัดซ้ำ ${tagFreq["spin_slide"]} รอบแม้เปิด Slip แล้ว → ลองเปิด Track position = ON เพื่อให้รถรู้มุมเอียงเทียบแนวถนน` });
-          } else if (actualBrain.fov < 120) {
-            auditIssues.push({ sev: "warn", text: `มุมมองแคบตอนสไลด์: ท้ายปัดซ้ำ ${tagFreq["spin_slide"]} รอบ (FOV ${actualBrain.fov}°) → ถ่าง FOV เป็น 125°–135°` });
-          }
-        } else if (!actualBrain.steering) {
-          auditIssues.push({ sev: "warn", text: `เสียทรง/สะบัดซ้ำ ${tagFreq["spin_slide"]} รอบ (พื้น Asphalt ไม่สไลด์ ไม่ต้องเปิด Slip) → ลองเปิด Steering Sense = ON หรือเช็ก Smooth steering` });
+      const midBrakeCnt = activeCountOf("mid_corner_brake");
+      if (midBrakeCnt >= 2 && !(track.tuneMods && track.tuneMods.isPureStraight)) {
+        const nextCrv = actualBrain.curvePreview + 1;
+        if (actualBrain.curvePreview < 2 && !isPatchAlreadyTested({ curvePreview: nextCrv })) {
+          auditIssues.push({ sev: "warn", text: `เบรกกลางโค้งซ้ำ ${midBrakeCnt} รอบ → ลองเพิ่ม Curve Preview เป็น ${nextCrv} เพื่อให้วางไลน์ก่อนเข้าโค้งแทนที่จะตกใจเบรกกลางโค้ง` });
+        } else if (!actualBrain.speed && track.tuneMods && track.tuneMods.needBraking && !isPatchAlreadyTested({ speed: true })) {
+          auditIssues.push({ sev: "warn", text: `เบรกกลางโค้งซ้ำ ${midBrakeCnt} รอบแต่ Speed = OFF → ลองเปิด Speed = ON ให้รถกะจังหวะชะลอได้แม่นขึ้น` });
         }
       }
 
-      if (track.tuneMods && track.tuneMods.hasPlatform && !actualBrain.trackPos && ((tagFreq["hitting_wall"] || 0) >= 2 || (tagFreq["stuck_cant_finish"] || 0) >= 2)) {
+      const stuckCnt = activeCountOf("stuck_cant_finish");
+      if (track.tuneMods && track.tuneMods.hasPlatform && !actualBrain.trackPos && (hitWallCnt >= 2 || stuckCnt >= 2) && !isPatchAlreadyTested({ trackPos: true })) {
         auditIssues.push({ sev: "crit", text: `แพลตฟอร์มไร้กำแพงตกขอบซ้ำ แต่ Track position ยังปิด (OFF) → เปิด Track position = ON เพื่อรับรู้ระยะห่างเส้นกลางและมุมเทียบถนน` });
       }
 
-      if ((tagFreq["wobbly"] || 0) >= 2 && !actualBrain.steering) {
-        auditIssues.push({ sev: "warn", text: `พวงมาลัยส่ายซ้ำ ${tagFreq["wobbly"]} รอบแม้ปรับ Smooth แล้ว → ลองเปิด Steering Sense = ON เพื่อให้รถรับรู้มุมล้อตัวเอง` });
-      }
-
-      if ((tagFreq["bad_line"] || 0) >= 2 && !(track.tuneMods && track.tuneMods.isPureStraight)) {
-        if (actualBrain.rays < 7) {
-          auditIssues.push({ sev: "warn", text: `ไลน์โค้งบานซ้ำ ${tagFreq["bad_line"]} รอบ (ใช้แค่ ${actualBrain.rays} Rays) → ลองเพิ่ม Distance Rays เป็น ${actualBrain.rays + 2} เส้น` });
-        } else if (actualBrain.fov < 115) {
-          auditIssues.push({ sev: "warn", text: `มุมมองแคบตอนพับเข้า Apex: ไลน์โค้งไม่สวยซ้ำ ${tagFreq["bad_line"]} รอบ (FOV ${actualBrain.fov}°) → ขยาย FOV เป็น 115° เพื่อให้เลเซอร์ข้างเห็นขอบในตอนหักเลี้ยว` });
-        } else if (actualBrain.curvePreview < 2) {
-          auditIssues.push({ sev: "warn", text: `ตัด Apex ช้าซ้ำ ${tagFreq["bad_line"]} รอบ → ลองเพิ่ม Curve Preview เป็น ${actualBrain.curvePreview + 1} เพื่อวางไลน์ล่วงหน้า` });
+      const wobblyCnt = activeCountOf("wobbly");
+      if (wobblyCnt >= 2) {
+        if (track.isSlip && !actualBrain.slip && !isPatchAlreadyTested({ slip: true })) {
+          auditIssues.push({ sev: "crit", text: `รถส่าย/ปัดซ้ำ ${wobblyCnt} รอบบนพื้นลื่น แต่ Slip Sense ยังปิด (OFF) → เปิด Slip = ON` });
+        } else if (!actualBrain.steering && !isPatchAlreadyTested({ steering: true })) {
+          auditIssues.push({ sev: "warn", text: `รถส่ายซ้ำ ${wobblyCnt} รอบแม้ปรับ Smooth แล้ว → ลองเปิด Steering Sense = ON เพื่อให้รถรับรู้มุมล้อตัวเอง` });
         }
       }
 
-      if ((tagFreq["stuck_cant_finish"] || 0) >= 2) {
-        if (actualBrain.fov < 115) {
-          auditIssues.push({ sev: "crit", text: `ติดโค้งไม่จบซ้ำ ${tagFreq["stuck_cant_finish"]} รอบ (FOV ${actualBrain.fov}°) → ขยาย FOV เป็น 125°+ และเพิ่ม Rays` });
-        } else if (isDirect) {
-          auditIssues.push({ sev: "crit", text: `ติดโค้งไม่จบซ้ำ ${tagFreq["stuck_cant_finish"]} รอบด้วยสมอง Direct → ลองเพิ่ม 1 Hidden Layer (4 โหนด)` });
+      const badLineCnt = activeCountOf("bad_line");
+      if (badLineCnt >= 2 && !(track.tuneMods && track.tuneMods.isPureStraight)) {
+        const targetMinFov = track.isSlip ? 125 : 115;
+        const fovOptions = track.isSlip ? [125, 130, 135] : [115, 120, 125];
+        const untestedFov = fovOptions.find(f => f > actualBrain.fov && !isPatchAlreadyTested({ fov: f }));
+        const nextCrv = actualBrain.curvePreview + 1;
+        if (track.isSlip && !actualBrain.slip && !isPatchAlreadyTested({ slip: true })) {
+          auditIssues.push({ sev: "crit", text: `โค้งบานซ้ำ ${badLineCnt} รอบบนพื้นลื่น แต่ Slip Sense ยังปิด (OFF) → เปิด Slip = ON` });
+        } else if (actualBrain.rays < 7 && !isPatchAlreadyTested({ rays: actualBrain.rays + 2 })) {
+          auditIssues.push({ sev: "warn", text: `โค้งบานซ้ำ ${badLineCnt} รอบ (ใช้แค่ ${actualBrain.rays} Rays) → ลองเพิ่ม Distance Rays เป็น ${actualBrain.rays + 2} เส้น` });
+        } else if (actualBrain.fov < targetMinFov && untestedFov) {
+          auditIssues.push({ sev: "warn", text: `มุมมองแคบตอนพับเข้าโค้ง: โค้งบานซ้ำ ${badLineCnt} รอบ (FOV ${actualBrain.fov}°) → ขยาย FOV เป็น ${untestedFov}°` });
+        } else if (actualBrain.curvePreview < 2 && !isPatchAlreadyTested({ curvePreview: nextCrv })) {
+          auditIssues.push({ sev: "warn", text: `โค้งบานซ้ำ ${badLineCnt} รอบ → ลองเพิ่ม Curve Preview เป็น ${nextCrv} เพื่อวางไลน์ล่วงหน้า` });
+        }
+      }
+
+      if (stuckCnt >= 2) {
+        const untestedFov = [125, 130].find(f => f > actualBrain.fov && !isPatchAlreadyTested({ fov: f }));
+        if (actualBrain.fov < 115 && untestedFov) {
+          auditIssues.push({ sev: "crit", text: `วิ่งไม่จบซ้ำ ${stuckCnt} รอบ (FOV ${actualBrain.fov}°) → ขยาย FOV เป็น ${untestedFov}°+ และเพิ่ม Rays` });
+        } else if (isDirect && !isPatchAlreadyTested({ hiddenKey: "4" })) {
+          auditIssues.push({ sev: "crit", text: `วิ่งไม่จบซ้ำ ${stuckCnt} รอบด้วยสมอง Direct → ลองเพิ่ม 1 Hidden Layer (4 โหนด)` });
         }
       }
 
       if (neverFinishedYet && gen >= 15 && (dnfStreak >= 2 || gen >= 25)) {
-        const alreadyWarnedStuck = auditIssues.some(x => x.text.includes("ติดโค้งไม่จบซ้ำ"));
+        const alreadyWarnedStuck = auditIssues.some(x => x.text.includes("วิ่งไม่จบซ้ำ"));
         if (!alreadyWarnedStuck) {
-          if (actualBrain.fov < 115 && !(track.tuneMods && track.tuneMods.isPureStraight)) {
-            auditIssues.push({ sev: "crit", text: `ยังไม่เข้าเส้นชัยเลยถึง Gen ${gen} (DNF ${dnfStreak} รอบ, FOV ${actualBrain.fov}°) → ขยาย FOV เป็น 120°–135° และเพิ่ม Rays` });
-          } else if (isDirect && !(track.tuneMods && track.tuneMods.isPureStraight)) {
+          const untestedFov = [120, 125, 130].find(f => f > actualBrain.fov && !isPatchAlreadyTested({ fov: f }));
+          if (actualBrain.fov < 115 && !(track.tuneMods && track.tuneMods.isPureStraight) && untestedFov) {
+            auditIssues.push({ sev: "crit", text: `ยังไม่เข้าเส้นชัยเลยถึง Gen ${gen} (DNF ${dnfStreak} รอบ, FOV ${actualBrain.fov}°) → ขยาย FOV เป็น ${untestedFov}° และเพิ่ม Rays` });
+          } else if (isDirect && !(track.tuneMods && track.tuneMods.isPureStraight) && !isPatchAlreadyTested({ hiddenKey: "4" })) {
             auditIssues.push({ sev: "warn", text: `ยังไม่เข้าเส้นชัยเลยถึง Gen ${gen} ด้วยสมอง Direct → ถ้าติ๊กอาการแล้วยังไม่ผ่านโค้ง ลองขยับเป็น 1 Hidden Layer (4 โหนด)` });
           } else {
-            auditIssues.push({ sev: "warn", text: `ยังไม่เข้าเส้นชัยเลยถึง Gen ${gen} (DNF ${dnfStreak} รอบ) → ลองติ๊กอาการที่ทำให้ตก/ชน (เช่น ชนกำแพง, เบรกช้า, ท้ายปัด) เพื่อให้ระบบปรับสูตรแก้ตรงจุด` });
+            auditIssues.push({ sev: "warn", text: `ยังไม่เข้าเส้นชัยเลยถึง Gen ${gen} (DNF ${dnfStreak} รอบ) → ลองติ๊กอาการที่เห็น (เช่น ชน/ไถกำแพง, โค้งบาน, รถส่าย) เพื่อให้ระบบปรับสูตรแก้ตรงจุด` });
           }
         }
       }
@@ -9180,6 +9201,7 @@
         shockExhausted,
         earlyStopShock1,
         bestArchivePb,
+        testedDoneSigs: Array.from(testedDoneMap.keys()),
         escalatedTags,
         backoffs,
         auditIssues,
@@ -9675,69 +9697,26 @@
         const hasLoop = !!(mods && mods.hasLoop);
         const hasPlat = !!(mods && mods.hasPlatform);
         const hasIce = !!(mods && mods.hasIce);
-        const isUnsafe = has("hitting_wall") || has("late_brake") || has("spin_slide");
+        const isUnsafe = has("hitting_wall");
         const ab = ctx.actualBrain || null;
+        const doneSigSet = new Set((fb && Array.isArray(fb.testedDoneSigs)) ? fb.testedDoneSigs : []);
+        const isHintPatchDone = (patch) => {
+          if (!ab) return false;
+          const cand = { ...ab, ...patch };
+          if (patch.hiddenKey !== undefined) cand.hiddenLayers = keyToHiddenLayers(patch.hiddenKey);
+          return doneSigSet.has(brainSigKey(cand));
+        };
 
         // Report any Over-correction back-offs first
         for (const bo of (fb.backoffs || [])) {
-          const prevName = (OBSERVATIONS.find(o => o.id === bo.prev) || {}).short || bo.prev;
-          const currName = (OBSERVATIONS.find(o => o.id === bo.curr) || {}).short || bo.curr;
+          const pNid = normalizeObsTagId(bo.prev) || bo.prev;
+          const cNid = normalizeObsTagId(bo.curr) || bo.curr;
+          const prevName = (OBSERVATIONS.find(o => o.id === pNid) || {}).short || bo.prev;
+          const currName = (OBSERVATIONS.find(o => o.id === cNid) || {}).short || bo.curr;
           fieldNotes.push({
             type: "backoff",
             text: `ตรวจพบ Over-correction (รอบก่อนแก้ "${prevName}" แรงไปจนเกิด "${currName}") → ถอยค่าสไลเดอร์กลับมาจุดกึ่งกลางอัตโนมัติ`
           });
-        }
-
-        if (has("not_full_gas")) {
-          const lv2 = isLv2("not_full_gas");
-          const bo = isBackoff("not_full_gas");
-          const spdAdd = bo ? 0.5 : (lv2 ? 1.5 : (adj.speed < 1.0 ? 1.0 : 0.5));
-          adj.speed = Math.min(lv2 ? 3.0 : 2.5, adj.speed + spdAdd);
-          adj.survival = 0.0;
-          if (!isUnsafe && !bo) adj.wall = Math.max(0.5, adj.wall - 0.5);
-          adj.strength = adj.strength + (bo ? 0.01 : (lv2 ? 0.04 : 0.02));
-          if (lv2) adj.rate = adj.rate + 2;
-          fieldNotes.push({
-            type: lv2 ? "lv2" : "normal",
-            text: `⛽ ยังไม่จมคันเร่ง${lv2 ? " (ซ้ำรอบ 2 → เร่งแก้แรงขึ้น)" : ""} → ดัน Speed +${fmtHalf(spdAdd)}${!isUnsafe && !bo ? " + คลาย Wall" : ""} + Strength ${bo ? "+0.01" : (lv2 ? "+0.04 / Rate +2%" : "+0.02")}`
-          });
-        }
-
-        if (has("bad_line")) {
-          const lv2 = isLv2("bad_line");
-          adj.center = 0.0;
-          adj.progress = lv2 ? 0.0 : Math.max(0.0, adj.progress - 0.5);
-          if (!isUnsafe) adj.wall = Math.min(adj.wall, hasIce ? 1.0 : 0.5);
-          if ((phaseKey === "p1" || phaseKey === "p2") && !hasPlat) adj.road = Math.max(0.5, adj.road);
-          adj.rate = adj.rate + (lv2 ? 4 : 2);
-          adj.strength = adj.strength + (lv2 ? 0.04 : 0.02);
-          if (lv2) adj.crossover = Math.min(20, adj.crossover + 5);
-          adj.elites = 1;
-          fieldNotes.push({
-            type: lv2 ? "lv2" : "normal",
-            text: `🎯 ไลน์โค้งยังไม่สวย/บานนอก${lv2 ? " (ซ้ำรอบ 2 → เขย่าหาไลน์ใหม่แรงขึ้น)" : ""} → ปิด Stay centered = 0, ลด Progress/Wall${(phaseKey === "p1" || phaseKey === "p2") && !hasPlat ? ", เปิด Stay on road 0.5 ดึงกลับจากไหล่ทาง" : ""} และเพิ่ม Rate +${lv2 ? 4 : 2}% / Strength +${lv2 ? "0.04" : "0.02"}`
-          });
-        }
-
-        if (has("hitting_wall")) {
-          const lv2 = isLv2("hitting_wall");
-          const bo = isBackoff("hitting_wall");
-          const wallAdd = bo ? 0.5 : (lv2 ? 1.5 : (adj.wall <= 0.5 ? 1.0 : 0.5));
-          adj.wall = Math.min(lv2 ? 3.0 : 2.5, adj.wall + wallAdd);
-          if (hasPlat) adj.road = Math.min(3.5, Math.max(1.0, adj.road + (lv2 ? 1.0 : 0.5)));
-          if (!has("not_full_gas")) adj.speed = lv2 ? (hasLoop ? 0.5 : 0.0) : Math.max(hasLoop ? 0.5 : 0.0, adj.speed - 0.5);
-          if (lv2) {
-            adj.smooth = Math.min(1.5, Math.max(0.5, adj.smooth + 0.5));
-            adj.strength = Math.max(0.03, adj.strength - 0.02);
-          }
-          if (phaseKey === "p1" || phaseKey === "p2" || phaseKey === "idle") adj.progress = Math.min(2.0, adj.progress + 0.5);
-          fieldNotes.push({
-            type: lv2 ? "lv2" : "normal",
-            text: `💥 ชนกำแพง/ตกขอบบ่อย${lv2 ? " (ซ้ำรอบ 2 → ดัน Wall เต็มที่ + ลด Speed/Strength)" : ""} → Wall เป็น ${fmtHalf(adj.wall)}${hasPlat ? ` + Stay on road ${fmtHalf(adj.road)}` : ""} และลด Speed`
-          });
-          if (ab && (!ab.speed || ab.curvePreview < 2)) {
-            brainHints.push(`เช็กสมองจริง: ตอนนี้ ${!ab.speed ? "Speed = OFF" : ""}${!ab.speed && ab.curvePreview < 2 ? ", " : ""}${ab.curvePreview < 2 ? `Curve Preview = ${ab.curvePreview}` : ""} — ถ้าชนก่อนเข้าโค้งทุก Gen แนะนำเปิดเพิ่ม`);
-          }
         }
 
         if (has("wobbly")) {
@@ -9747,57 +9726,88 @@
           if (lv2) adj.crossover = Math.max(0, adj.crossover - 5);
           fieldNotes.push({
             type: lv2 ? "lv2" : "normal",
-            text: `〰️ พวงมาลัยส่าย/แกว่ง${lv2 ? " (ซ้ำรอบ 2 → เพิ่ม Smooth แรงขึ้น + ลด Crossover)" : ""} → Smooth steering เป็น ${fmtHalf(adj.smooth)} และลด Strength -${lv2 ? "0.02" : "0.01"}`
+            text: `〰️ รถส่าย${lv2 ? " (ซ้ำรอบ 2 → เพิ่ม Smooth แรงขึ้น + ลด Crossover)" : ""} → Smooth steering เป็น ${fmtHalf(adj.smooth)} และลด Strength -${lv2 ? "0.02" : "0.01"}`
           });
-        }
-
-        if (has("late_brake")) {
-          const lv2 = isLv2("late_brake");
-          const bo = isBackoff("late_brake");
-          adj.speed = hasLoop ? 0.5 : (bo ? Math.max(0.0, adj.speed - 0.5) : 0.0);
-          adj.wall = Math.min(lv2 ? 3.0 : 2.5, adj.wall + (bo ? 0.5 : (lv2 ? 1.0 : 0.5)));
-          if (lv2) adj.progress = Math.min(2.0, adj.progress + 0.5);
-          if (isSlipTrack || lv2) adj.smooth = Math.max(0.5, adj.smooth);
-          fieldNotes.push({
-            type: lv2 ? "lv2" : "normal",
-            text: `🛑 เบรกช้า/เข้าโค้งเร็วเกิน${lv2 ? " (ซ้ำรอบ 2 → กด Wall สูง + ตัด Speed = 0)" : ""} → ตัด Speed ให้ Lap time คุมเบรกเอง + เพิ่ม Wall เป็น ${fmtHalf(adj.wall)}`
-          });
-          if (ab && (!ab.speed || ab.range < 260)) {
-            brainHints.push(`เช็กสมองจริง: ตอนนี้ ${!ab.speed ? "Speed = OFF" : ""}${!ab.speed && ab.range < 260 ? ", " : ""}${ab.range < 260 ? `Range = ${fmtRangeStuds(ab.range)}` : ""} — เบรกช้ามักต้องเปิด Speed และส่อง Range ≥ 280 studs (~78m)`);
+          if (ab && !ab.steering && !isSlipTrack && !isHintPatchDone({ steering: true })) {
+            brainHints.push(`เช็กสมองจริง: ตอนนี้ Steering = OFF — ถ้ายังส่ายอยู่ แนะนำเปิด Steering Sense = ON`);
           }
         }
 
-        if (has("too_slow_corner")) {
-          const lv2 = isLv2("too_slow_corner");
-          const bo = isBackoff("too_slow_corner");
-          adj.wall = bo ? Math.max(0.5, adj.wall - 0.5) : Math.min(adj.wall, hasIce ? 1.0 : 0.5);
-          if (!has("wobbly") && !has("spin_slide") && !bo) adj.smooth = 0.0;
+        if (has("bad_line")) {
+          const lv2 = isLv2("bad_line");
+          adj.center = 0.0;
+          adj.progress = lv2 ? 0.0 : Math.max(0.0, adj.progress - 0.5);
+          if (!isUnsafe) adj.wall = Math.min(adj.wall, hasIce ? 1.0 : 0.5);
+          if ((phaseKey === "p1" || phaseKey === "p2") && !hasPlat) adj.road = Math.max(0.5, adj.road);
+          if (isSlipTrack) adj.smooth = Math.min(2.0, Math.max(0.5, adj.smooth + (lv2 ? 0.5 : 0.0)));
+          adj.rate = adj.rate + (lv2 ? 4 : 2);
+          adj.strength = adj.strength + (lv2 ? 0.04 : 0.02);
+          if (lv2) adj.crossover = Math.min(20, adj.crossover + 5);
+          adj.elites = 1;
+          fieldNotes.push({
+            type: lv2 ? "lv2" : "normal",
+            text: `🎯 โค้งบาน${lv2 ? " (ซ้ำรอบ 2 → เขย่าหาไลน์ใหม่แรงขึ้น)" : ""} → ปิด Stay centered = 0, ลด Progress${(phaseKey === "p1" || phaseKey === "p2") && !hasPlat ? ", เปิด Stay on road 0.5 ดึงเข้าถนน" : ""} และเพิ่ม Rate +${lv2 ? 4 : 2}% / Strength +${lv2 ? "0.04" : "0.02"}`
+          });
+          if (ab && isSlipTrack) {
+            const needSlp = !ab.slip && !isHintPatchDone({ slip: true });
+            const needFov = ab.fov < 120 && !isHintPatchDone({ fov: 125 });
+            if (needSlp || needFov) {
+              brainHints.push(`เช็กสมองจริง: พื้นลื่นแต่ ${needSlp ? "Slip = OFF" : ""}${needSlp && needFov ? ", " : ""}${needFov ? `FOV = ${ab.fov}°` : ""} — แนะนำเปิด Slip / ถ่าง FOV 125°+`);
+            }
+          }
+        }
+
+        if (has("mid_corner_brake")) {
+          const lv2 = isLv2("mid_corner_brake");
+          const bo = isBackoff("mid_corner_brake");
+          if (!isUnsafe) adj.wall = bo ? Math.max(0.5, adj.wall - 0.5) : Math.min(adj.wall, hasIce ? 1.0 : 0.5);
+          if (!has("wobbly") && !hasIce && !bo) adj.smooth = 0.0;
           adj.center = 0.0;
           adj.speed = Math.min(2.0, adj.speed + (bo ? 0.5 : (lv2 ? 1.0 : 0.5)));
           adj.strength = adj.strength + (bo ? 0.01 : (lv2 ? 0.04 : 0.02));
           if (lv2) adj.rate = adj.rate + 2;
           fieldNotes.push({
             type: lv2 ? "lv2" : "normal",
-            text: `🐢 เบรกเกิน/ชะลอโค้งมากไป${lv2 ? " (ซ้ำรอบ 2 → คลาย Wall สุด + ดัน Speed/Rate)" : ""} → ลด Wall เหลือ ${fmtHalf(adj.wall)} + เพิ่ม Speed & Strength ให้กล้าแบกความเร็วเข้าโค้ง`
+            text: `🛑 เบรกกลางโค้ง${lv2 ? " (ซ้ำรอบ 2 → คลาย Wall + ดัน Speed/Rate)" : ""} → ${!isUnsafe ? `ลด Wall เหลือ ${fmtHalf(adj.wall)} + ` : ""}ดัน Speed +${fmtHalf(bo ? 0.5 : (lv2 ? 1.0 : 0.5))} และ Strength ให้กล้าแบกความเร็วไหลผ่านโค้ง`
           });
         }
 
-        if (has("spin_slide")) {
-          const lv2 = isLv2("spin_slide");
-          adj.smooth = Math.min(2.0, Math.max(0.5, adj.smooth + (lv2 ? 1.0 : 0.5)));
-          adj.wall = Math.min(lv2 ? 3.0 : 2.5, adj.wall + (lv2 ? 1.0 : 0.5));
-          if (!has("not_full_gas")) adj.speed = lv2 ? 0.0 : Math.max(0.0, adj.speed - 0.5);
-          adj.crossover = lv2 ? 0 : Math.max(0, adj.crossover - 5);
-          if (lv2) adj.strength = Math.max(0.03, adj.strength - 0.01);
+        if (has("slow_drive")) {
+          const lv2 = isLv2("slow_drive");
+          const bo = isBackoff("slow_drive");
+          const spdAdd = bo ? 0.5 : (lv2 ? 1.5 : (adj.speed < 1.0 ? 1.0 : 0.5));
+          adj.speed = Math.min(lv2 ? 3.0 : 2.5, adj.speed + spdAdd);
+          adj.survival = 0.0;
+          if (!isUnsafe && !bo) adj.wall = Math.max(0.5, adj.wall - 0.5);
+          adj.strength = adj.strength + (bo ? 0.01 : (lv2 ? 0.04 : 0.02));
+          if (lv2) adj.rate = adj.rate + 2;
           fieldNotes.push({
             type: lv2 ? "lv2" : "normal",
-            text: `❄️ ท้ายปัด/ดริฟต์หลุด${lv2 ? " (ซ้ำรอบ 2 → ปิด Crossover = 0 + Smooth สูง)" : ""} → Smooth (${fmtHalf(adj.smooth)}) + Wall (${fmtHalf(adj.wall)}) + ลด Crossover`
+            text: `🐢 ขับช้า${lv2 ? " (ซ้ำรอบ 2 → เร่งแก้แรงขึ้น)" : ""} → ดัน Speed +${fmtHalf(spdAdd)}${!isUnsafe && !bo ? " + คลาย Wall" : ""} + Strength ${bo ? "+0.01" : (lv2 ? "+0.04 / Rate +2%" : "+0.02")}`
+          });
+        }
+
+        if (has("hitting_wall")) {
+          const lv2 = isLv2("hitting_wall");
+          const bo = isBackoff("hitting_wall");
+          const wallAdd = bo ? 0.5 : (lv2 ? 1.5 : (adj.wall <= 0.5 ? 1.0 : 0.5));
+          adj.wall = Math.min(lv2 ? 3.0 : 2.5, adj.wall + wallAdd);
+          if (hasPlat) adj.road = Math.min(3.5, Math.max(1.0, adj.road + (lv2 ? 1.0 : 0.5)));
+          if (!has("slow_drive") && !has("mid_corner_brake")) adj.speed = lv2 ? (hasLoop ? 0.5 : 0.0) : Math.max(hasLoop ? 0.5 : 0.0, adj.speed - 0.5);
+          if (lv2) {
+            adj.smooth = Math.min(1.5, Math.max(0.5, adj.smooth + 0.5));
+            adj.strength = Math.max(0.03, adj.strength - 0.02);
+          }
+          if (phaseKey === "p1" || phaseKey === "p2" || phaseKey === "idle") adj.progress = Math.min(2.0, adj.progress + 0.5);
+          fieldNotes.push({
+            type: lv2 ? "lv2" : "normal",
+            text: `💥 ชน/ไถกำแพง${lv2 ? " (ซ้ำรอบ 2 → ดัน Wall เต็มที่ + ลด Speed/Strength)" : ""} → Wall เป็น ${fmtHalf(adj.wall)}${hasPlat ? ` + Stay on road ${fmtHalf(adj.road)}` : ""} และลด Speed`
           });
           if (ab) {
-            if (isSlipTrack && (!ab.slip || ab.fov < 120)) {
-              brainHints.push(`เช็กสมองจริง: ตอนนี้ ${!ab.slip ? "Slip = OFF" : ""}${!ab.slip && ab.fov < 120 ? ", " : ""}${ab.fov < 120 ? `FOV = ${ab.fov}°` : ""} — พื้นลื่นควรเปิด Slip และขยาย FOV เป็น 125°–135°`);
-            } else if (!isSlipTrack && !ab.steering) {
-              brainHints.push(`เช็กสมองจริง: พื้น Asphalt ไม่สไลด์ (ไม่ต้องเปิด Slip) แต่ Steering = OFF — ลองเปิด Steering = ON เพื่อลดอาการสะบัด`);
+            const needSpd = !ab.speed && !isHintPatchDone({ speed: true });
+            const needCrv = ab.curvePreview < 2 && !isHintPatchDone({ curvePreview: ab.curvePreview + 1 });
+            if (needSpd || needCrv) {
+              brainHints.push(`เช็กสมองจริง: ตอนนี้ ${needSpd ? "Speed = OFF" : ""}${needSpd && needCrv ? ", " : ""}${needCrv ? `Curve Preview = ${ab.curvePreview}` : ""} — ถ้าชนก่อนเข้าโค้งทุก Gen แนะนำเปิดเพิ่ม`);
             }
           }
         }
@@ -9813,21 +9823,7 @@
           adj.elites = 1;
           fieldNotes.push({
             type: lv2 ? "lv2" : "normal",
-            text: `🚧 ยังไม่เข้าเส้นชัย/ติดโค้ง${lv2 ? " (ซ้ำรอบ 2 → อัด Progress/Finish + เขย่า Rate +5%)" : ""} → ดัน Progress & Finish สูง + เร่ง Mutation หาทางทะลุโค้งก่อน`
-          });
-        }
-
-        if (has("almost_perfect")) {
-          adj.progress = 0.0;
-          adj.speed = 0.0;
-          adj.center = 0.0;
-          if (!hasPlat) adj.road = 0.0;
-          adj.strength = 0.02;
-          adj.rate = adj.rate - 2;
-          adj.crossover = 0;
-          fieldNotes.push({
-            type: "normal",
-            text: "✨ วิ่งสวยแล้ว เหลือรีดเสี้ยววิ → ปิด Progress/Speed/Centered/Road = 0, กด Strength เหลือ 0.02 และ Crossover 0% เพื่อขัดละเอียดระดับ WR"
+            text: `🚧 วิ่งไม่จบ${lv2 ? " (ซ้ำรอบ 2 → อัด Progress/Finish + เขย่า Rate +5%)" : ""} → ดัน Progress & Finish สูง + เร่ง Mutation หาทางทะลุโค้งก่อน`
           });
         }
 
@@ -9968,7 +9964,7 @@
       const danteGuard = currentModel === "Dante" ? getDanteGuardForTrack(track.id) : null;
       const feedback = evaluateClosedLoopFeedback({
         track, model: currentModel, gen: evalGen, timeSec: evalTimeSec, stag, stagInfo,
-        effectiveW, effectivePop, gapGoldPct, gapTargetPct,
+        effectiveW, effectivePop, gapGoldPct, gapTargetPct, targetSec,
         activeObs: effectiveObsTags, actualBrain
       });
 
@@ -9980,7 +9976,6 @@
         autoPhaseKey = (danteGuard && danteGuard.isRehearsal) ? "p2" : "p1";
       }
       else if (effectiveObsTags.includes("stuck_cant_finish") || (isDnfEval && feedback.neverFinishedYet)) autoPhaseKey = "p1";
-      else if (effectiveObsTags.includes("almost_perfect") && evalTimeSec > 0) autoPhaseKey = "p3";
       else if ((stag >= 20 || feedback.isMicroCreep) && !feedback.shockExhausted && (evalTimeSec > 0 || (stagInfo && stagInfo.bestTime))) autoPhaseKey = "shock";
       else if (gapGoldPct !== null && gapGoldPct <= 0.005) autoPhaseKey = "p3";
       else if (gapGoldPct !== null && gapGoldPct <= 0.06) autoPhaseKey = "p2";
@@ -10671,7 +10666,7 @@
           const escList = Array.isArray(l.escalatedTags) ? l.escalatedTags : [];
           const tagHtml = Array.isArray(l.tags) && l.tags.length > 0
             ? l.tags.map(id => {
-                const o = OBSERVATIONS.find(x => x.id === id);
+                const nid = normalizeObsTagId(id) || id; const o = OBSERVATIONS.find(x => x.id === nid);
                 const isEsc = escList.includes(id);
                 return `<span class="log-tag-mini">${escapeHtml(o ? o.short : id)}${isEsc ? " (Lv.2)" : ""}</span>`;
               }).join("")
@@ -10853,7 +10848,7 @@
         const escList = Array.isArray(l.escalatedTags) ? l.escalatedTags : [];
         const tagsStr = Array.isArray(l.tags) && l.tags.length > 0
           ? l.tags.map(id => {
-              const o = OBSERVATIONS.find(x => x.id === id);
+              const nid = normalizeObsTagId(id) || id; const o = OBSERVATIONS.find(x => x.id === nid);
               return `${o ? o.short : id}${escList.includes(id) ? " (Lv.2)" : ""}`;
             }).join(", ")
           : "";
@@ -10879,7 +10874,7 @@
         : null;
       const velStr = fb.priorCount > 0 ? `${fb.dropPer10Gen >= 0 ? "-" : "+"}${Math.abs(fb.dropPer10Gen).toFixed(2)}s/10Gen` : "-";
       const obsSummary = r.activeObs && r.activeObs.length > 0
-        ? `On-Site Fix: ${r.activeObs.map(id => (OBSERVATIONS.find(o => o.id === id) || {}).short || id).join(", ")}${obsCommentText.trim() ? " | Note: " + obsCommentText.trim() : ""}`
+        ? `On-Site Fix: ${r.activeObs.map(id => { const nid = normalizeObsTagId(id) || id; return (OBSERVATIONS.find(o => o.id === nid) || {}).short || id; }).join(", ")}${obsCommentText.trim() ? " | Note: " + obsCommentText.trim() : ""}`
         : (obsCommentText.trim() ? `Note: ${obsCommentText.trim()}` : null);
       const danteLine = r.danteGuard
         ? `Dante Anti-Forgetting: Lv.${r.danteGuard.level} (Gold ${r.danteGuard.danteGoldCount}/${r.danteGuard.totalTracks}, OtherMastered ${r.danteGuard.otherMastered}${r.danteGuard.isRehearsal ? ", Rehearsal" : ""}${r.danteGuard.isRegressed ? ", Regressed" : ""})`
@@ -11295,9 +11290,16 @@
     }
 
     function brainSigKey(b) {
-      const hk = b.hiddenKey || hiddenLayersToKey(b.hiddenLayers || []);
+      if (!b) return "";
+      const rawLayers = (b.hiddenKey && b.hiddenKey !== "direct")
+        ? keyToHiddenLayers(b.hiddenKey)
+        : (Array.isArray(b.hiddenLayers) ? b.hiddenLayers : []);
+      const hk = hiddenLayersToKey(rawLayers);
+      const rays = Math.round(Number(b.rays) || 0);
+      const fov = Math.round(Number(b.fov) || 0);
       const rng = Math.round(Number(b.range) || 260);
-      return `${b.rays}|${b.fov}|${rng}|${b.curvePreview}|${b.speed?1:0}${b.steering?1:0}${b.slip?1:0}${b.trackPos?1:0}|${hk}`;
+      const crv = Math.round(Number(b.curvePreview) || 0);
+      return `${rays}|${fov}|${rng}|${crv}|${b.speed?1:0}${b.steering?1:0}${b.slip?1:0}${b.trackPos?1:0}|${hk}`;
     }
 
     function getBrainChangedAxes(cand, ref) {
@@ -11543,12 +11545,19 @@
       const rtr = [];
       const sn2List = [];
       const testedSigs = new Set();
+      const earlyStoppedMap = new Map();
       let saturatedCnt = 0, earlyStopCnt = 0;
 
       rawTrials.forEach(tr => {
         const b = tr.brain;
+        const sig = brainSigKey(b);
         const stopR = inferTrialStopReason(tr, targetSec);
-        if (stopR !== "early_stop" || tr.isLivePreview) testedSigs.add(brainSigKey(b));
+        if (stopR !== "early_stop" || tr.isLivePreview) {
+          testedSigs.add(sig);
+          earlyStoppedMap.delete(sig);
+        } else {
+          earlyStoppedMap.set(sig, tr);
+        }
 
         const shocks = Math.max(0, Number(tr.shockCount) || 0);
         const maxStag = Math.max(0, Number(tr.maxStag) || 0);
@@ -11698,9 +11707,11 @@
                         if (candBrain.steering !== anchorBrain.steering) diffs.push(`Steering ${candBrain.steering ? "ON" : "OFF"}`);
                         if (candBrain.slip !== anchorBrain.slip) diffs.push(`Slip ${candBrain.slip ? "ON" : "OFF"}`);
                         if (candBrain.trackPos !== anchorBrain.trackPos) diffs.push(`TrackPos ${candBrain.trackPos ? "ON" : "OFF"}`);
-                        const diffNote = diffs.length > 0
+                        const earlyTr = earlyStoppedMap.get(sig);
+                        const earlyHint = earlyTr ? ` • เคยหยุดก่อน @${earlyTr.maxGen || 0}G (ลองต่อให้สุดได้)` : "";
+                        const diffNote = (diffs.length > 0
                           ? `ปรับจาก${bestTrial ? `แชมป์ (${anchorBrain.weights}w)` : "ฐานฟิสิกส์"}: ${diffs.slice(0, 3).join(", ")}`
-                          : `ตรงสเปกฐานฟิสิกส์ (ยังไม่เคยรันจนตัน)`;
+                          : `ตรงสเปกฐานฟิสิกส์ (ยังไม่เคยรันจนตัน)`) + earlyHint;
 
                         cands.push({ brain: candBrain, mu, std, ei, pWin, diffCount, changedAxes, diffNote });
                       }
@@ -12759,7 +12770,7 @@
           <div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">${tr.maxGen || 0}G • ⚡${shocks} Shk • ⏳${maxStg}G${dnfPct > 0 ? ` • DNF ${dnfPct}%` : ""}</div>
         `;
         const tagHtml = (tr.topTags || []).map(id => {
-          const o = OBSERVATIONS.find(x => x.id === id);
+          const nid = normalizeObsTagId(id) || id; const o = OBSERVATIONS.find(x => x.id === nid);
           return `<span class="log-tag-mini">${escapeHtml(o ? o.short : id)}</span>`;
         }).join("");
         const noteHtml = [tagHtml, tr.note ? `<span>${escapeHtml(tr.note)}</span>` : ""].filter(Boolean).join(" ") || `<span style="color:#475569;">-</span>`;
