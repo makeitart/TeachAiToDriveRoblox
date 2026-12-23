@@ -1,0 +1,1585 @@
+// =========================================================================
+// js/brain-lab.js — Bayesian GP+EI Brain Optimizer & WR Analytics (fANOVA)
+// Dante & Virgil AI Tuning Console (Release 3.2.2)
+// =========================================================================
+
+
+// =========================================================================
+// RELEASE 2.0 ENGINE: EXPERIMENT ARCHIVE + ONLINE SLIDER OPTIMIZER +
+// BAYESIAN BRAIN ARCHITECTURE OPTIMIZER (GAUSSIAN PROCESS + EI)
+// =========================================================================
+function getArchiveKeyForId(trackId) { return ARCHIVE_KEY_PREFIX + (trackId || "draft"); }
+
+function loadTrialsForId(trackId) {
+  try {
+    const raw = safeGetStorage(getArchiveKeyForId(trackId));
+    const arr = JSON.parse(raw || "[]");
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveTrialsForId(trackId, trials) {
+  safeSetStorage(getArchiveKeyForId(trackId), JSON.stringify(Array.isArray(trials) ? trials : []));
+}
+
+function mergeTrialsForId(trackId, incoming) {
+  const local = loadTrialsForId(trackId);
+  const byId = new Map();
+  local.forEach(t => { if (t && t.id) byId.set(t.id, t); });
+  (incoming || []).forEach(t => {
+    if (t && t.id && t.brain) byId.set(t.id, t);
+  });
+  const merged = Array.from(byId.values());
+  saveTrialsForId(trackId, merged);
+}
+
+// --- LEVEL 2: HETEROSCEDASTIC BAYESIAN BRAIN OPTIMIZER (8D ARD GP + PER-TRIAL NOISE + FRICTION OBJECTIVE) ---
+function stdNormPdf(z) {
+  return Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+}
+
+function stdNormCdf(z) {
+  // Abramowitz & Stegun 7.1.26 approximation (max error < 1.5e-7)
+  const sign = z < 0 ? -1 : 1;
+  const x = Math.abs(z) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * x);
+  const poly = (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
+  const erf = 1 - poly * Math.exp(-x * x);
+  return 0.5 * (1 + sign * erf);
+}
+
+// 9D ARD lengthscales: [rays, fov, range, curve, speed, steering, slip, trackPos, hiddenCap]
+const GP_LS = [0.55, 0.45, 0.65, 0.65, 1.15, 1.15, 1.15, 1.15, 0.35];
+
+function brainToFeatureVec(b) {
+  const hl = Array.isArray(b.hiddenLayers) ? b.hiddenLayers : keyToHiddenLayers(b.hiddenKey);
+  const hSum = hl.reduce((a, c) => a + c, 0);
+  const cap = Math.log2(1 + hSum + (hl.length >= 2 ? 8 : 0)) / Math.log2(40);
+  return [
+    ((Number(b.rays) || 7) - 3) / 8,
+    ((Number(b.fov) || 105) - 60) / 80,
+    ((Number(b.range) || 260) - 100) / 200,
+    (Number(b.curvePreview) || 0) / 3,
+    b.speed ? 1 : 0,
+    b.steering ? 1 : 0,
+    b.slip ? 1 : 0,
+    b.trackPos ? 1 : 0,
+    cap
+  ];
+}
+
+function brainSigKey(b) {
+  if (!b) return "";
+  const rawLayers = (b.hiddenKey && b.hiddenKey !== "direct")
+    ? keyToHiddenLayers(b.hiddenKey)
+    : (Array.isArray(b.hiddenLayers) ? b.hiddenLayers : []);
+  const hk = hiddenLayersToKey(rawLayers);
+  const rays = Math.round(Number(b.rays) || 0);
+  const fov = Math.round(Number(b.fov) || 0);
+  const rng = Math.round(Number(b.range) || 260);
+  const crv = Math.round(Number(b.curvePreview) || 0);
+  return `${rays}|${fov}|${rng}|${crv}|${b.speed?1:0}${b.steering?1:0}${b.slip?1:0}${b.trackPos?1:0}|${hk}`;
+}
+
+function getBrainChangedAxes(cand, ref) {
+  const axes = [];
+  if (Number(cand.rays) !== Number(ref.rays)) axes.push("rays");
+  if (Number(cand.fov) !== Number(ref.fov)) axes.push("fov");
+  if (Math.round(Number(cand.range) || 260) !== Math.round(Number(ref.range) || 260)) axes.push("range");
+  if (Number(cand.curvePreview) !== Number(ref.curvePreview)) axes.push("curve");
+  if (!!cand.speed !== !!ref.speed) axes.push("speed");
+  if (!!cand.steering !== !!ref.steering) axes.push("steering");
+  if (!!cand.slip !== !!ref.slip) axes.push("slip");
+  if (!!cand.trackPos !== !!ref.trackPos) axes.push("trackPos");
+  if ((cand.hiddenKey || "direct") !== (ref.hiddenKey || "direct")) axes.push("hidden");
+  return axes;
+}
+
+// Assign stable chronological trialNum (#1 = first tried -> #N = newest), pbRank, and step-by-step PB delta!
+function enrichTrialsChronology(trialsList) {
+  const chrono = [...(trialsList || [])].sort((a, b) => {
+    const na = Number(a.trialNum) || 0;
+    const nb = Number(b.trialNum) || 0;
+    if (na > 0 && nb > 0 && na !== nb) return na - nb;
+    const ta = a.createdAt ? Date.parse(a.createdAt) : 0;
+    const tb = b.createdAt ? Date.parse(b.createdAt) : 0;
+    if (ta !== tb) return ta - tb;
+    return String(a.id || "").localeCompare(String(b.id || ""));
+  });
+
+  let runningBest = Infinity;
+  let pbBreaks = 0;
+  const byIdMeta = new Map();
+  chrono.forEach((tr, idx) => {
+    const displayNum = idx + 1;
+    const prevBest = runningBest < Infinity ? runningBest : null;
+    let brokePb = false;
+    let deltaVsPrevBest = null;
+    if (tr.pb && tr.pb > 0) {
+      if (prevBest === null) {
+        runningBest = tr.pb;
+        brokePb = true;
+        pbBreaks++;
+      } else {
+        deltaVsPrevBest = Number((tr.pb - prevBest).toFixed(2));
+        if (tr.pb < prevBest - 0.004) {
+          runningBest = tr.pb;
+          brokePb = true;
+          pbBreaks++;
+        }
+      }
+    }
+    byIdMeta.set(tr.id, {
+      trial: tr,
+      displayNum,
+      prevBest,
+      runningBest: runningBest < Infinity ? runningBest : null,
+      brokePb,
+      deltaVsPrevBest,
+      pbRank: 999
+    });
+  });
+
+  const byPb = [...chrono].sort((a, b) => {
+    const pa = (a.pb && a.pb > 0) ? a.pb : 9999;
+    const pb = (b.pb && b.pb > 0) ? b.pb : 9999;
+    if (pa !== pb) return pa - pb;
+    return (Number(a.pbGen) || 9999) - (Number(b.pbGen) || 9999);
+  });
+  byPb.forEach((tr, i) => {
+    const m = byIdMeta.get(tr.id);
+    if (m) m.pbRank = (tr.pb && tr.pb > 0) ? (i + 1) : 999;
+  });
+
+  const chronoList = chrono.map(tr => byIdMeta.get(tr.id));
+  const pbList = byPb.map(tr => byIdMeta.get(tr.id));
+  return { chronoList, pbList, pbBreaks };
+}
+
+function setTrialsSortMode(mode) {
+  trialsSortMode = mode === "pb" ? "pb" : "chrono";
+  safeSetStorage(TRIALS_SORT_PREF_KEY, trialsSortMode);
+  updateConsole();
+}
+
+function inferTrialStopReason(tr, targetSec) {
+  if (tr && tr.stopReason) return tr.stopReason;
+  if (!tr || !tr.pb || tr.pb <= 0) return "dnf_only";
+  if (targetSec && tr.pb <= targetSec + 0.005) return "target_hit";
+  const shocks = Number(tr.shockCount) || 0;
+  const endStag = Number(tr.endStag) || 0;
+  const maxGen = Number(tr.maxGen) || 0;
+  if (shocks >= 2 || endStag >= 25) return "saturated";
+  if (maxGen < 45 && shocks === 0 && endStag < 15) return "early_stop";
+  return "normal";
+}
+
+function stopReasonBadgeHtml(reason) {
+  if (reason === "target_hit") return `<span class="stop-pill target" title="ทะลุเป้าเร็วสุดแล้ว (GP ความมั่นใจสูง)">🏆 ทะลุเป้า</span>`;
+  if (reason === "saturated")  return `<span class="stop-pill saturated" title="ตันจริงหลัง Shock/ค้างยาว (GP ความมั่นใจสูง)">🔒 ตันจริง</span>`;
+  if (reason === "early_stop") return `<span class="stop-pill early" title="หยุดกลางคันก่อนตัน (GP ให้ค่า Error กว้าง ไม่ตัดทิ้ง)">⏱️ หยุดก่อน</span>`;
+  if (reason === "dnf_only")   return `<span class="stop-pill dnf" title="วิ่งไม่จบเลย (DNF)">🚧 DNF</span>`;
+  return `<span class="stop-pill normal" title="จบรอบปกติ (GP ความมั่นใจปานกลาง)">✅ ปกติ</span>`;
+}
+
+function gpRbfKernel(x1, x2, sf2) {
+  let d2 = 0;
+  for (let i = 0; i < GP_LS.length; i++) {
+    const diff = (x1[i] - x2[i]) / GP_LS[i];
+    d2 += diff * diff;
+  }
+  return sf2 * Math.exp(-0.5 * d2);
+}
+
+function gpCholesky(A) {
+  const n = A.length;
+  const L = Array.from({ length: n }, () => new Array(n).fill(0));
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j <= i; j++) {
+      let sum = 0;
+      for (let k = 0; k < j; k++) sum += L[i][k] * L[j][k];
+      if (i === j) L[i][j] = Math.sqrt(Math.max(1e-9, A[i][i] - sum));
+      else L[i][j] = (A[i][j] - sum) / L[j][j];
+    }
+  }
+  return L;
+}
+
+function gpSolveCholesky(L, b) {
+  const n = L.length;
+  const y = new Array(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    let s = 0;
+    for (let k = 0; k < i; k++) s += L[i][k] * y[k];
+    y[i] = (b[i] - s) / L[i][i];
+  }
+  const x = new Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) {
+    let s = 0;
+    for (let k = i + 1; k < n; k++) s += L[k][i] * x[k];
+    x[i] = (y[i] - s) / L[i][i];
+  }
+  return x;
+}
+
+function buildLiveActiveTrialPreview(r) {
+  if (!r || !r.allModelLogs || r.allModelLogs.length === 0) return null;
+  const modelLogs = r.allModelLogs;
+  const timed = modelLogs.filter(l => l.time > 0 && !l.dnf);
+  const maxGen = Math.max(...modelLogs.map(l => Number(l.gen) || 0));
+  if (maxGen < 15 && timed.length === 0) return null;
+
+  let pb = null, pbGen = null;
+  timed.forEach(l => {
+    if (pb === null || l.time < pb) { pb = l.time; pbGen = l.gen; }
+  });
+  if (pb === null && maxGen < 20) return null;
+
+  let maxStag = 0, dnfCount = 0;
+  modelLogs.forEach(l => {
+    const stg = Number(l.stag) || 0;
+    if (stg > maxStag) maxStag = stg;
+    if (l.dnf || !l.time || l.time <= 0) dnfCount++;
+  });
+  const shockCount = countShockBlocks(modelLogs).count;
+  const endStag = Number(modelLogs[modelLogs.length - 1].stag) || 0;
+  const dnfRatio = Number((dnfCount / Math.max(1, modelLogs.length)).toFixed(2));
+  let stopReason = "normal";
+  if (!pb || pb <= 0) stopReason = "dnf_only";
+  else if (r.targetSec && pb <= r.targetSec + 0.005) stopReason = "target_hit";
+  else if (shockCount >= 2 || endStag >= 25 || (r.feedback && r.feedback.shockExhausted)) stopReason = "saturated";
+  else if (maxGen < 45 && shockCount === 0 && endStag < 15) stopReason = "early_stop";
+
+  const ab = r.actualBrain || getEffectiveActualBrain(r.track, currentModel);
+  return {
+    id: "__live_active__",
+    isLivePreview: true,
+    model: currentModel,
+    brain: {
+      rays: ab.rays, fov: ab.fov, range: ab.range, curvePreview: ab.curvePreview,
+      speed: !!ab.speed, steering: !!ab.steering, slip: !!ab.slip, trackPos: !!ab.trackPos,
+      hiddenKey: ab.hiddenKey || "direct", hiddenLabel: hiddenKeyToLabel(ab.hiddenKey), weights: ab.weights
+    },
+    maxGen, pb, pbGen, shockCount, maxStag, endStag, dnfRatio, stopReason
+  };
+}
+
+function runBayesianBrainOptimizer(r) {
+  const track = r.track;
+  const rec = getRecommendedBrainObj(track, currentModel);
+  const isSlipTrack = !!track.isSlip;
+  const isPureStraight = !!(track.tuneMods && track.tuneMods.isPureStraight);
+  const hasPlatform = !!(track.tuneMods && track.tuneMods.hasPlatform);
+  const refGold = r.refGold || 10.0;
+  const targetSec = r.targetSec || calcDefaultWrTarget(refGold);
+  const archivedTrials = loadTrialsForId(track.id).filter(t => (t.model || "Virgil") === currentModel && t.brain);
+
+  // Include current active run as a temporary live preview point so GP sees it immediately
+  const liveTrial = buildLiveActiveTrialPreview(r);
+  const rawTrials = liveTrial ? [...archivedTrials, liveTrial] : [...archivedTrials];
+
+  const timedTrials = rawTrials.filter(t => t.pb && t.pb > 0);
+  const bestPb = timedTrials.length > 0 ? Math.min(...timedTrials.map(t => t.pb)) : refGold;
+  const bestTrial = timedTrials.length > 0 ? timedTrials.reduce((a, b) => (b.pb < a.pb ? b : a), timedTrials[0]) : null;
+  const anchorBrain = bestTrial ? bestTrial.brain : rec;
+
+  // Calibrated unbiased 9D GP scale
+  const scaleT = Math.max(0.035, refGold * 0.0075);
+  const sf2 = scaleT * scaleT;
+  const sn2Base = Math.pow(scaleT * 0.22, 2);
+  const recF = brainToFeatureVec(rec);
+  const recW = Math.max(8, rec.weights || 16);
+
+  const priorMean = (b) => {
+    const f = brainToFeatureVec(b);
+    let d2 = 0;
+    for (let i = 0; i < GP_LS.length; i++) {
+      const diff = (f[i] - recF[i]) / GP_LS[i];
+      d2 += diff * diff;
+    }
+    const d = Math.sqrt(d2);
+    const hl = keyToHiddenLayers(b.hiddenKey);
+    const nin = (Number(b.rays) || 0) + (b.speed?1:0) + (b.steering?1:0) + (b.slip?1:0) + (b.trackPos?2:0) + (Number(b.curvePreview) || 0);
+    const w = calcWeightsForBrain(b);
+
+    let m = bestPb + (scaleT * 0.10) * Math.max(0, d - 1.0);
+    if (!isSlipTrack && b.slip) m += scaleT * 1.4;
+    if (hl.length === 1 && hl[0] <= 4 && nin >= 9) m += scaleT * 2.2;
+    if (hasPlatform && !b.trackPos) m += scaleT * 1.8;
+    const wRatio = w / recW;
+    if (wRatio > 1.45) m += scaleT * 0.35 * Math.pow(wRatio - 1.45, 1.3);
+    return m;
+  };
+
+  const rawEffs = timedTrials.map(tr =>
+    (0.00004 * (Number(tr.pbGen) || 0))
+    + (0.0018 * Math.min(3, Math.max(0, Number(tr.shockCount) || 0)))
+    + (0.00010 * Math.min(60, Math.max(0, Number(tr.maxStag) || 0)))
+    + (0.0080 * Math.max(0, Math.min(1, Number(tr.dnfRatio) || 0)))
+  );
+  const meanEff = rawEffs.length > 0 ? (rawEffs.reduce((a, b) => a + b, 0) / rawEffs.length) : 0;
+
+  const Xtr = [];
+  const rtr = [];
+  const sn2List = [];
+  const testedSigs = new Set();
+  const earlyStoppedMap = new Map();
+  let saturatedCnt = 0, earlyStopCnt = 0;
+
+  rawTrials.forEach(tr => {
+    const b = tr.brain;
+    const sig = brainSigKey(b);
+    const stopR = inferTrialStopReason(tr, targetSec);
+    if (stopR !== "early_stop" || tr.isLivePreview) {
+      testedSigs.add(sig);
+      earlyStoppedMap.delete(sig);
+    } else {
+      earlyStoppedMap.set(sig, tr);
+    }
+
+    const shocks = Math.max(0, Number(tr.shockCount) || 0);
+    const maxStag = Math.max(0, Number(tr.maxStag) || 0);
+    const dnfRatio = Math.max(0, Math.min(1, Number(tr.dnfRatio) || 0));
+
+    let noiseMult = 1.6;
+    if (stopR === "saturated" || stopR === "target_hit") { noiseMult = 1.0; if (!tr.isLivePreview) saturatedCnt++; }
+    else if (stopR === "early_stop") { noiseMult = 4.5; if (!tr.isLivePreview) earlyStopCnt++; }
+    else if (stopR === "dnf_only") { noiseMult = 3.0; }
+    if (tr.isLivePreview && stopR !== "saturated" && stopR !== "target_hit") noiseMult = Math.max(noiseMult, 2.2);
+
+    const effVal = (0.00004 * (Number(tr.pbGen) || 0)) + (0.0018 * Math.min(3, shocks)) + (0.00010 * Math.min(60, maxStag)) + (0.0080 * dnfRatio);
+    const relEff = Math.max(-0.006, Math.min(0.006, effVal - meanEff));
+
+    const yObj = (tr.pb && tr.pb > 0) ? (tr.pb + relEff) : (refGold * 1.25);
+
+    Xtr.push(brainToFeatureVec(b));
+    rtr.push(yObj - priorMean(b));
+    sn2List.push(sn2Base * noiseMult);
+  });
+
+  const nTr = Xtr.length;
+  let L = null, alpha = null;
+  if (nTr > 0) {
+    const K = Array.from({ length: nTr }, (_, i) =>
+      Array.from({ length: nTr }, (_, j) => gpRbfKernel(Xtr[i], Xtr[j], sf2) + (i === j ? sn2List[i] : 0))
+    );
+    L = gpCholesky(K);
+    alpha = gpSolveCholesky(L, rtr);
+  }
+
+  const predictGP = (xStar) => {
+    if (nTr === 0) return { muR: 0, std: Math.sqrt(sf2) };
+    const ks = Xtr.map(xi => gpRbfKernel(xi, xStar, sf2));
+    let muR = 0;
+    for (let i = 0; i < nTr; i++) muR += ks[i] * alpha[i];
+    const v = new Array(nTr).fill(0);
+    for (let i = 0; i < nTr; i++) {
+      let s = 0;
+      for (let k = 0; k < i; k++) s += L[i][k] * v[k];
+      v[i] = (ks[i] - s) / L[i][i];
+    }
+    let v2 = 0;
+    for (let i = 0; i < nTr; i++) v2 += v[i] * v[i];
+    return { muR, std: Math.sqrt(Math.max(1e-6, sf2 - v2)) };
+  };
+
+  // Release 3.0: Fit TPE (Tree-structured Parzen Estimator) when >= 6 timed trials exist for Hybrid GP+TPE!
+  const tpeModel = timedTrials.length >= 6 ? buildTpeModel(timedTrials) : null;
+
+  // Release 2.3+: 9D candidate pool INCLUDING Range (±20 studs) + Champion neighborhood!
+  const rayOpts = isPureStraight
+    ? [3, 5]
+    : Array.from(new Set([Math.max(5, rec.rays - 2), rec.rays, Math.min(11, rec.rays + 2), anchorBrain.rays]));
+  const fovOpts = isPureStraight
+    ? [60, 80]
+    : Array.from(new Set([
+        Math.max(95, rec.fov - 10), rec.fov, Math.min(135, rec.fov + 5), Math.min(135, rec.fov + 10),
+        anchorBrain.fov, Math.max(95, anchorBrain.fov - 5), Math.min(135, anchorBrain.fov + 5)
+      ]));
+  const baseRng = Math.round(Number(anchorBrain.range || rec.range) || 260);
+  const rangeOpts = isPureStraight
+    ? [baseRng]
+    : Array.from(new Set([
+        Math.max(120, baseRng - 20),
+        baseRng,
+        Math.min(300, baseRng + 20),
+        Math.round(Number(rec.range) || 260)
+      ]));
+  const crvOpts = isPureStraight
+    ? [0]
+    : Array.from(new Set([Math.max(1, rec.curvePreview), Math.min(3, rec.curvePreview + 1), anchorBrain.curvePreview]));
+  const spdOpts = isPureStraight ? [false] : [false, true];
+  const steOpts = isPureStraight ? [false] : [false, true];
+  const slpOpts = isSlipTrack ? [true] : [false];
+  const posOpts = hasPlatform ? [true] : (currentModel === "Dante" ? [true, false] : [rec.trackPos, ...(isSlipTrack ? [!rec.trackPos] : [])]);
+  const uniqPosOpts = Array.from(new Set(posOpts));
+
+  const recHL = keyToHiddenLayers(rec.hiddenKey);
+  const anchHL = keyToHiddenLayers(anchorBrain.hiddenKey);
+  let hlKeys = [];
+  if (isPureStraight) {
+    hlKeys = ["direct", "4"];
+  } else if (recHL.length === 0) {
+    hlKeys = ["direct", "4", "6"];
+  } else if (recHL.length === 1) {
+    const h0 = recHL[0];
+    const ha = anchHL.length === 1 ? anchHL[0] : h0;
+    hlKeys = Array.from(new Set([
+      h0 <= 4 ? "direct" : String(Math.max(4, h0 - 2)),
+      String(h0),
+      String(Math.min(24, h0 + 2)),
+      String(Math.min(24, h0 + 4)),
+      String(ha),
+      String(Math.min(24, ha + 2))
+    ]));
+  } else {
+    hlKeys = Array.from(new Set([rec.hiddenKey, anchorBrain.hiddenKey, "12", "12,8", "16,10"]));
+  }
+
+  const cands = [];
+  const seenC = new Set();
+
+  for (const rays of rayOpts) {
+    for (const fov of fovOpts) {
+      for (const range of rangeOpts) {
+        for (const curvePreview of crvOpts) {
+          for (const speed of spdOpts) {
+            for (const steering of steOpts) {
+              for (const slip of slpOpts) {
+                for (const trackPos of uniqPosOpts) {
+                  for (const hiddenKey of hlKeys) {
+                    const candBrain = {
+                      rays, fov, range, curvePreview,
+                      speed, steering, slip, trackPos,
+                      hiddenKey, hiddenLayers: keyToHiddenLayers(hiddenKey),
+                      hiddenLabel: hiddenKeyToLabel(hiddenKey)
+                    };
+                    candBrain.weights = calcWeightsForBrain(candBrain);
+                    const sig = brainSigKey(candBrain);
+                    if (seenC.has(sig) || testedSigs.has(sig)) continue;
+                    seenC.add(sig);
+
+                    const pm = priorMean(candBrain);
+                    const { muR, std } = predictGP(brainToFeatureVec(candBrain));
+                    const mu = pm + muR;
+                    const imp = (bestPb - 0.002) - mu;
+                    const z = imp / Math.max(1e-6, std);
+                    let ei = imp * stdNormCdf(z) + std * stdNormPdf(z);
+                    const pWin = stdNormCdf((bestPb - mu) / Math.max(1e-6, std)) * 100;
+                    // Release 3.0 Hybrid GP + TPE boost when >= 8 archived trials exist!
+                    const tpeLogR = tpeModel ? tpeModel.score(candBrain) : 0;
+                    if (tpeModel) {
+                      const tpeMult = Math.max(0.78, Math.min(1.28, 1 + 0.10 * tpeLogR));
+                      ei *= tpeMult;
+                    }
+
+                    const changedAxes = getBrainChangedAxes(candBrain, anchorBrain);
+                    const diffCount = changedAxes.length;
+                    const diffs = [];
+                    if (candBrain.hiddenKey !== anchorBrain.hiddenKey) diffs.push(`ชั้น ${candBrain.hiddenLabel}`);
+                    if (candBrain.fov !== anchorBrain.fov) diffs.push(`FOV ${candBrain.fov}°`);
+                    if (candBrain.rays !== anchorBrain.rays) diffs.push(`${candBrain.rays} Rays`);
+                    if (candBrain.range !== anchorBrain.range) diffs.push(`Range ${candBrain.range}`);
+                    if (candBrain.curvePreview !== anchorBrain.curvePreview) diffs.push(`Curve ${candBrain.curvePreview}`);
+                    if (candBrain.speed !== anchorBrain.speed) diffs.push(`Speed ${candBrain.speed ? "ON" : "OFF"}`);
+                    if (candBrain.steering !== anchorBrain.steering) diffs.push(`Steering ${candBrain.steering ? "ON" : "OFF"}`);
+                    if (candBrain.slip !== anchorBrain.slip) diffs.push(`Slip ${candBrain.slip ? "ON" : "OFF"}`);
+                    if (candBrain.trackPos !== anchorBrain.trackPos) diffs.push(`TrackPos ${candBrain.trackPos ? "ON" : "OFF"}`);
+                    const earlyTr = earlyStoppedMap.get(sig);
+                    const earlyHint = earlyTr ? ` • เคยหยุดก่อน @${earlyTr.maxGen || 0}G (ลองต่อให้สุดได้)` : "";
+                    const diffNote = (diffs.length > 0
+                      ? `ปรับจาก${bestTrial ? `แชมป์ (${anchorBrain.weights}w)` : "ฐานฟิสิกส์"}: ${diffs.slice(0, 3).join(", ")}`
+                      : `ตรงสเปกฐานฟิสิกส์ (ยังไม่เคยรันจนตัน)`) + earlyHint;
+
+                    cands.push({ brain: candBrain, mu, std, ei, pWin, diffCount, changedAxes, diffNote });
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (cands.length === 0) {
+    return { nTrials: archivedTrials.length, nTotalPoints: nTr, hasLivePreview: !!liveTrial, liveTrial, bestPb, saturatedCnt, earlyStopCnt, mode: nTr > 0 ? "gp" : "prior", picks: [] };
+  }
+
+  // Release 2.3 TuRBO Trust-Region Selection:
+  // Card #1: Highest P(beat PB) inside Trust-Region (<=2 diffs from Champion; prefers clean Δ1 A/B when within 1.5%!)
+  // Card #2: Highest Local EI inside Trust-Region (<=2 diffs) testing a DIFFERENT axis from Card #1 (no weak guesses!)
+  // Card #3: Global Top EI Challenger with distinct structure
+  const picks = [];
+  const usedKeys = new Set();
+
+  if (nTr === 0) {
+    const basePick = cands.find(c => brainSigKey(c.brain) === brainSigKey(rec)) || [...cands].sort((a, b) => b.pWin - a.pWin)[0];
+    picks.push({ ...basePick, role: "⭐ เริ่มจากตัวนี้ (ฐานฟิสิกส์ #1)", isTop1: true });
+    usedKeys.add(brainSigKey(basePick.brain));
+    const p2 = [...cands].filter(c => !usedKeys.has(brainSigKey(c.brain)) && c.diffCount === 1).sort((a, b) => b.ei - a.ei)[0]
+      || [...cands].find(c => !usedKeys.has(brainSigKey(c.brain)));
+    if (p2) { picks.push({ ...p2, role: "🔬 ปรับ A/B 1 จุด (Local EI)", isTop1: false }); usedKeys.add(brainSigKey(p2.brain)); }
+    const p3 = [...cands].filter(c => !usedKeys.has(brainSigKey(c.brain)) && c.brain.hiddenKey !== basePick.brain.hiddenKey).sort((a, b) => b.ei - a.ei)[0];
+    if (p3) { picks.push({ ...p3, role: "✨ สูตรฉีกแนว (Explore)", isTop1: false }); }
+  } else {
+    const loc1 = cands.filter(c => c.diffCount === 1);
+    const loc12 = cands.filter(c => c.diffCount <= 2);
+    const locPool = loc12.length > 0 ? loc12 : cands;
+
+    const bestAll = [...locPool].sort((a, b) => (b.pWin - a.pWin) || (b.ei - a.ei))[0];
+    const bestD1 = loc1.length > 0 ? [...loc1].sort((a, b) => (b.pWin - a.pWin) || (b.ei - a.ei))[0] : bestAll;
+    const pick1 = (bestAll.pWin - bestD1.pWin <= 1.5) ? bestD1 : bestAll;
+
+    picks.push({
+      ...pick1,
+      role: `⭐ แนะนำตัวนี้ต่อ (Local Δ${pick1.diffCount})`,
+      isTop1: true
+    });
+    usedKeys.add(brainSigKey(pick1.brain));
+
+    const ax1Key = pick1.changedAxes.join(",");
+    let pool2 = locPool.filter(c => !usedKeys.has(brainSigKey(c.brain)) && c.changedAxes.join(",") !== ax1Key && c.pWin >= pick1.pWin - 3.5);
+    if (pool2.length === 0) pool2 = locPool.filter(c => !usedKeys.has(brainSigKey(c.brain)));
+    const pool2D1 = pool2.filter(c => c.diffCount === 1);
+    const pick2 = [...(pool2D1.length > 0 ? pool2D1 : pool2)].sort((a, b) => b.ei - a.ei)[0];
+    if (pick2) {
+      picks.push({
+        ...pick2,
+        role: `🔬 A/B แกนสำคัญ (Local Δ${pick2.diffCount})`,
+        isTop1: false
+      });
+      usedKeys.add(brainSigKey(pick2.brain));
+    }
+
+    const pick3 = [...cands]
+      .filter(c => !usedKeys.has(brainSigKey(c.brain)) && (c.brain.hiddenKey !== pick1.brain.hiddenKey || c.brain.rays !== pick1.brain.rays))
+      .sort((a, b) => b.ei - a.ei)[0]
+      || [...cands].filter(c => !usedKeys.has(brainSigKey(c.brain))).sort((a, b) => b.ei - a.ei)[0];
+    if (pick3) {
+      picks.push({ ...pick3, role: "✨ สูตรฉีกแนว (Explore)", isTop1: false });
+    }
+  }
+
+  return {
+    nTrials: archivedTrials.length, nTotalPoints: nTr, hasLivePreview: !!liveTrial, liveTrial,
+    bestPb, bestTrial, rec, archivedTrials, timedTrials, tpeModel,
+    priorMean, predictGP,
+    optDomains: { rays: rayOpts, fov: fovOpts, range: rangeOpts, curvePreview: crvOpts, speed: spdOpts, steering: steOpts, slip: slpOpts, trackPos: uniqPosOpts, hiddenKey: hlKeys },
+    saturatedCnt, earlyStopCnt, mode: nTr > 0 ? (tpeModel ? "gp_tpe" : "gp") : "prior", picks
+  };
+}
+
+// --- ARCHIVE ACTIONS (WITH CHRONOLOGICAL TRIAL NUM + FULL TELEMETRY) ---
+function archiveCurrentRunAndReset() {
+  const r = lastRec || computeRecommendation();
+  const tid = r.track.id;
+  const allLogs = loadLogsForId(tid);
+  const modelLogs = allLogs
+    .filter(l => (l.model || "Virgil") === currentModel)
+    .sort((a, b) => a.gen - b.gen);
+
+  if (modelLogs.length === 0) {
+    showToast(`ยังไม่มี Run Log ของ ${currentModel} ให้เก็บเข้าคลัง`);
+    return;
+  }
+
+  const ab = getEffectiveActualBrain(r.track, currentModel);
+  const timed = modelLogs.filter(l => l.time > 0 && !l.dnf);
+  let pb = null, pbGen = null;
+  timed.forEach(l => {
+    if (pb === null || l.time < pb) { pb = l.time; pbGen = l.gen; }
+  });
+  const earlyTimed = timed.filter(l => l.gen <= 30);
+  const earlyTime = earlyTimed.length > 0 ? Math.min(...earlyTimed.map(l => l.time)) : null;
+  const maxGen = Math.max(...modelLogs.map(l => Number(l.gen) || 0));
+
+  let maxStag = 0, dnfCount = 0;
+  modelLogs.forEach(l => {
+    const stg = Number(l.stag) || 0;
+    if (stg > maxStag) maxStag = stg;
+    if (l.dnf || !l.time || l.time <= 0) dnfCount++;
+  });
+  const shockCount = countShockBlocks(modelLogs).count;
+  const endStag = Number(modelLogs[modelLogs.length - 1].stag) || 0;
+  const dnfRatio = Number((dnfCount / Math.max(1, modelLogs.length)).toFixed(2));
+
+  const existingTrials = loadTrialsForId(tid);
+  const sameModelTrials = existingTrials.filter(t => (t.model || "Virgil") === currentModel);
+  const maxTrialNum = sameModelTrials.reduce((mx, t, i) => Math.max(mx, Number(t.trialNum) || (i + 1)), 0);
+  const nextTrialNum = maxTrialNum + 1;
+  const bestArchBefore = sameModelTrials.filter(t => t.pb && t.pb > 0).reduce((mn, t) => Math.min(mn, t.pb), Infinity);
+
+  let stopReason = "normal";
+  if (!pb || pb <= 0) stopReason = "dnf_only";
+  else if (r.targetSec && pb <= r.targetSec + 0.005) stopReason = "target_hit";
+  else if (shockCount >= 2 || endStag >= 25 || (!r.isLivePreview && r.feedback && r.feedback.shockExhausted) || (shockCount >= 1 && endStag >= 20 && bestArchBefore < Infinity && pb >= bestArchBefore - 0.004)) stopReason = "saturated";
+  else if (maxGen < 45 && shockCount === 0 && endStag < 15) stopReason = "early_stop";
+
+  const tagCounts = {};
+  const notes = [];
+  modelLogs.forEach(l => {
+    if (Array.isArray(l.tags)) l.tags.forEach(t => { tagCounts[t] = (tagCounts[t] || 0) + 1; });
+    if (l.comment) notes.push(l.comment);
+  });
+  const topTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
+
+  const compactPoints = modelLogs.map(l => ({
+    g: l.gen,
+    t: l.time || 0,
+    d: !!(l.dnf || !l.time || l.time <= 0),
+    r: l.recParams ? l.recParams.rate : 0,
+    s: l.recParams ? l.recParams.strength : 0,
+    c: l.recParams ? l.recParams.crossover : 0,
+    p: l.phaseKey || "p1"
+  }));
+
+  const trial = {
+    id: `trl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+    trialNum: nextTrialNum,
+    createdAt: new Date().toISOString(),
+    model: currentModel,
+    brain: {
+      rays: ab.rays,
+      fov: ab.fov,
+      range: ab.range,
+      curvePreview: ab.curvePreview,
+      speed: !!ab.speed,
+      steering: !!ab.steering,
+      slip: !!ab.slip,
+      trackPos: !!ab.trackPos,
+      hiddenKey: ab.hiddenKey || "direct",
+      hiddenLabel: hiddenKeyToLabel(ab.hiddenKey),
+      weights: ab.weights
+    },
+    pop: r.effectivePop,
+    maxGen,
+    pb,
+    pbGen,
+    earlyTime,
+    shockCount,
+    maxStag,
+    endStag,
+    dnfCount,
+    dnfRatio,
+    stopReason,
+    finishedCount: timed.length,
+    totalLogs: modelLogs.length,
+    topTags,
+    points: compactPoints,
+    rawLogs: modelLogs.map(l => JSON.parse(JSON.stringify(l))),
+    trackMeta: { name: r.track.name, mode: r.track.mode, dist: r.track.dist, gold: r.refGold, target: r.targetSec },
+    note: notes.slice(-1)[0] || ""
+  };
+
+  saveUndoSnapshot(`ก่อนเก็บสมอง #${nextTrialNum} (${trial.brain.weights}w) เข้าคลัง`);
+  existingTrials.unshift(trial);
+  saveTrialsForId(tid, existingTrials);
+
+  const remainingLogs = allLogs.filter(l => (l.model || "Virgil") !== currentModel);
+  saveLogsForId(tid, remainingLogs);
+
+  trainingStarted = false;
+  waitingForCheckpoint = false;
+  lastAppliedParams = null;
+  prevAppliedParams = null;
+  lastLoggedFix = null;
+  autoStagEnabled = true;
+  const aBtn = document.getElementById("autoStagBtn");
+  if (aBtn) aBtn.classList.add("on");
+  document.getElementById("genInput").value = 0;
+  document.getElementById("timeInput").value = "";
+  document.getElementById("stagInput").value = 0;
+  runStatus = "finished";
+  syncRunStatusUi();
+  selectedObsTags = [];
+  obsCommentText = "";
+  const cEl = document.getElementById("obsCommentInput");
+  if (cEl) cEl.value = "";
+  renderObsUi();
+  phaseOverride = "auto";
+  phaseOverrideAutoRelease = false;
+  ["auto", "p1", "p2", "p3", "shock"].forEach(id => {
+    const tab = document.getElementById("tab_" + id);
+    if (tab) tab.classList.toggle("active", id === "auto");
+  });
+
+  saveDraftState();
+  updateConsole();
+  showToast(`📦 เก็บสมองลองที่ #${nextTrialNum} (${trial.brain.weights}w • PB ${pb ? fmtTime(pb) : "DNF"}) เข้าคลังแล้ว!`);
+  scheduleGistAutoSync();
+}
+
+function toggleManualTrialForm(force) {
+  const el = document.getElementById("manualTrialForm");
+  if (!el) return;
+  const open = typeof force === "boolean" ? force : !el.classList.contains("open");
+  el.classList.toggle("open", open);
+  if (open) {
+    const r = lastRec || computeRecommendation();
+    const ab = getEffectiveActualBrain(r.track, currentModel);
+    const ph = parseHiddenKey(ab.hiddenKey);
+    document.getElementById("mtRays").value = ab.rays;
+    document.getElementById("mtFov").value = ab.fov;
+    document.getElementById("mtRange").value = ab.range;
+    document.getElementById("mtCurve").value = ab.curvePreview;
+    document.getElementById("mtLayerMode").value = ph.mode;
+    document.getElementById("mtL1").value = ph.l1;
+    document.getElementById("mtL2").value = ph.l2;
+    onManualTrialLayerChange();
+    document.getElementById("mtSpd").checked = !!ab.speed;
+    document.getElementById("mtStr").checked = !!ab.steering;
+    document.getElementById("mtSlp").checked = !!ab.slip;
+    document.getElementById("mtPos").checked = !!ab.trackPos;
+    document.getElementById("mtPb").value = "";
+    document.getElementById("mtShocks").value = "1";
+    document.getElementById("mtMaxStag").value = "20";
+    document.getElementById("mtStopReason").value = "normal";
+    document.getElementById("mtNote").value = "";
+    document.getElementById("mtPb").focus();
+  }
+}
+
+function onManualTrialLayerChange() {
+  const m = parseInt(document.getElementById("mtLayerMode").value, 10) || 0;
+  document.getElementById("mtL1Wrap").style.display = m >= 1 ? "block" : "none";
+  document.getElementById("mtL2Wrap").style.display = m >= 2 ? "block" : "none";
+}
+
+function saveManualTrial() {
+  const r = lastRec || computeRecommendation();
+  const rawPb = (document.getElementById("mtPb").value || "").trim();
+  const isDnf = rawPb === "" || rawPb.toLowerCase() === "dnf" || rawPb === "0";
+  const pbSec = isDnf ? null : parseTime(rawPb);
+  if (!isDnf && (!pbSec || pbSec <= 0)) {
+    showToast("รูปแบบเวลา PB ไม่ถูกต้อง (เช่น 6.49 หรือ 0:06.49 หรือพิมพ์ DNF)");
+    return;
+  }
+  const modeVal = parseInt(document.getElementById("mtLayerMode").value, 10) || 0;
+  const l1Val = Math.min(24, Math.max(1, parseInt(document.getElementById("mtL1").value, 10) || 6));
+  const l2Val = Math.min(24, Math.max(1, parseInt(document.getElementById("mtL2").value, 10) || 8));
+  const hk = buildHiddenKey(modeVal, l1Val, l2Val);
+  const brainObj = {
+    rays: Math.max(1, Math.min(21, parseInt(document.getElementById("mtRays").value, 10) || 7)),
+    fov: Math.max(30, Math.min(360, parseInt(document.getElementById("mtFov").value, 10) || 115)),
+    range: Math.max(50, Math.min(500, parseInt(document.getElementById("mtRange").value, 10) || 260)),
+    curvePreview: Math.max(0, Math.min(3, parseInt(document.getElementById("mtCurve").value, 10) || 0)),
+    speed: !!document.getElementById("mtSpd").checked,
+    steering: !!document.getElementById("mtStr").checked,
+    slip: !!document.getElementById("mtSlp").checked,
+    trackPos: !!document.getElementById("mtPos").checked,
+    hiddenKey: hk,
+    hiddenLabel: hiddenKeyToLabel(hk)
+  };
+  brainObj.weights = calcWeightsForBrain(brainObj);
+  const pbGen = Math.max(0, parseInt(document.getElementById("mtPbGen").value, 10) || 0);
+  const maxGen = Math.max(pbGen, parseInt(document.getElementById("mtMaxGen").value, 10) || pbGen);
+  const shockCount = Math.max(0, parseInt(document.getElementById("mtShocks").value, 10) || 0);
+  const maxStag = Math.max(0, parseInt(document.getElementById("mtMaxStag").value, 10) || 0);
+  const stopReason = isDnf ? "dnf_only" : (document.getElementById("mtStopReason").value || "normal");
+  const note = (document.getElementById("mtNote").value || "").trim();
+
+  const trials = loadTrialsForId(r.track.id);
+  const sameModel = trials.filter(t => (t.model || "Virgil") === currentModel);
+  const nextTrialNum = sameModel.reduce((mx, t, i) => Math.max(mx, Number(t.trialNum) || (i + 1)), 0) + 1;
+
+  const trial = {
+    id: `trl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+    trialNum: nextTrialNum,
+    createdAt: new Date().toISOString(),
+    model: currentModel,
+    brain: brainObj,
+    pop: r.effectivePop,
+    maxGen,
+    pb: pbSec,
+    pbGen: pbSec ? pbGen : null,
+    earlyTime: (pbSec && pbGen <= 30) ? pbSec : null,
+    shockCount,
+    maxStag,
+    endStag: maxStag,
+    dnfCount: isDnf ? 1 : 0,
+    dnfRatio: isDnf ? 1 : 0,
+    stopReason,
+    finishedCount: pbSec ? 1 : 0,
+    totalLogs: 1,
+    topTags: [],
+    points: pbSec ? [{ g: pbGen || 10, t: pbSec, d: false, r: 0, s: 0, c: 0, p: "p3" }] : [],
+    note: note || "บันทึกผลเก่า"
+  };
+
+  trials.unshift(trial);
+  saveTrialsForId(r.track.id, trials);
+  toggleManualTrialForm(false);
+  updateConsole();
+  showToast(`💾 เพิ่มผลทดลอง #${nextTrialNum} (${brainObj.weights}w • ${pbSec ? fmtTime(pbSec) : "DNF"}) แล้ว!`);
+  scheduleGistAutoSync();
+}
+
+function applyBrainSpecToConsole(brainObj, labelMsg) {
+  if (!brainObj) return;
+  actualBrainCustom = {
+    rays: brainObj.rays,
+    fov: brainObj.fov,
+    range: brainObj.range,
+    curvePreview: brainObj.curvePreview,
+    speed: !!brainObj.speed,
+    steering: !!brainObj.steering,
+    slip: !!brainObj.slip,
+    trackPos: !!brainObj.trackPos,
+    hiddenKey: brainObj.hiddenKey || "direct"
+  };
+  const wVal = calcWeightsForBrain(actualBrainCustom);
+  document.getElementById("weightsInput").value = String(wVal);
+  saveDraftState();
+  updateConsole();
+  showToast(labelMsg || `⚡ โหลดสเปก ${wVal}w เข้าช่องสมองใช้จริงแล้ว!`);
+}
+
+function scrollToExperimentLab() {
+  switchView("lab");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function applyBayesianCandidate(idx, autoArchiveFirst) {
+  if (!lastBayesianCands || !lastBayesianCands[idx]) return;
+  const pickedBrain = { ...lastBayesianCands[idx].brain };
+  if (autoArchiveFirst) {
+    archiveCurrentRunAndReset();
+  }
+  applyBrainSpecToConsole(
+    pickedBrain,
+    autoArchiveFirst
+      ? `📦 เก็บรอบเก่าเข้าคลัง + โหลดสเปกใหม่ ${pickedBrain.weights}w (${pickedBrain.hiddenLabel}) พร้อมเริ่ม Gen 0!`
+      : `⚡ นำสเปก Bayesian (${pickedBrain.weights}w • ${pickedBrain.hiddenLabel}) ไปใช้แล้ว!`
+  );
+  switchView("console");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function applyArchivedTrialBrain(trialId) {
+  const r = lastRec || computeRecommendation();
+  const tr = loadTrialsForId(r.track.id).find(x => x.id === trialId);
+  if (!tr || !tr.brain) return;
+  applyBrainSpecToConsole(tr.brain, `🎯 โหลดสเปกจากคลังทดลอง (${tr.brain.weights}w) แล้ว!`);
+  switchView("console");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function resumeArchivedTrial(trialId) {
+  const r = lastRec || computeRecommendation();
+  const tid = r.track.id;
+  const tr = loadTrialsForId(tid).find(x => x.id === trialId);
+  if (!tr || !tr.brain) return;
+
+  const allLogs = loadLogsForId(tid);
+  const curModelLogs = allLogs.filter(l => (l.model || "Virgil") === currentModel);
+  if (curModelLogs.length > 0) {
+    if (!window.confirm(`ดึงสมอง ${tr.brain.weights}w (PB ${tr.pb ? fmtTime(tr.pb) : "DNF"}) กลับมารันต่อแทน Active Run ปัจจุบัน (${curModelLogs.length} รอบ) ใช่หรือไม่?\n\n(ระบบจะสำรอง Undo ให้อัตโนมัติ)`)) return;
+  }
+  saveUndoSnapshot(`ก่อนดึงสมอง ${tr.brain.weights}w กลับมารันต่อ`);
+
+  // Reconstruct full lossless logs (prefer rawLogs, fallback cleanly to points for pre-3.0 trials)
+  let restoredLogs = [];
+  if (Array.isArray(tr.rawLogs) && tr.rawLogs.length > 0) {
+    restoredLogs = tr.rawLogs.map(l => JSON.parse(JSON.stringify(l)));
+  } else if (Array.isArray(tr.points) && tr.points.length > 0) {
+    let bestSoFar = Infinity, bestG = 0;
+    restoredLogs = tr.points.map(pt => {
+      const isD = !!(pt.d || !pt.t || pt.t <= 0);
+      let stg = 0;
+      if (!isD && pt.t < bestSoFar - 0.005) { bestSoFar = pt.t; bestG = pt.g; }
+      else if (bestSoFar < Infinity) { stg = Math.max(0, pt.g - bestG); }
+      return {
+        gen: pt.g, model: tr.model || currentModel, weights: tr.brain.weights,
+        time: isD ? 0 : pt.t, dnf: isD, stag: stg, phaseKey: pt.p || "p3",
+        tags: [], escalatedTags: [], comment: "",
+        recParams: { rate: pt.r || 0, strength: pt.s || 0, crossover: pt.c || 0, elites: 1, progress: 0, finish: 2, lap: 10, speed: 0, survival: 0, smooth: 0, center: 0, wall: 0.5, road: 0 },
+        prevParams: null,
+        summary: `Restored | R:${pt.r || 0}% S:${Number(pt.s || 0).toFixed(2)} C:${pt.c || 0}%`
+      };
+    });
+  }
+
+  const otherModelLogs = allLogs.filter(l => (l.model || "Virgil") !== currentModel);
+  const mergedLogs = [...otherModelLogs, ...restoredLogs].sort((a, b) => a.gen - b.gen);
+  saveLogsForId(tid, mergedLogs);
+
+  applyBrainSpecToConsole(tr.brain);
+  if (tr.pop > 0) {
+    const pEl = document.getElementById("popInput");
+    if (pEl) pEl.value = String(tr.pop);
+  }
+  hydrateCoachFromModelLogs(tid, currentModel);
+  saveDraftState();
+  updateConsole();
+  switchView("console");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  showToast(`↩️ ดึงสมอง ${tr.brain.weights}w (${restoredLogs.length} รอบ) กลับมารันต่อแล้ว!`);
+  scheduleGistAutoSync();
+}
+
+function deleteArchivedTrial(trialId) {
+  const r = lastRec || computeRecommendation();
+  const target = loadTrialsForId(r.track.id).find(x => x.id === trialId);
+  if (!target) return;
+  const w = (target.brain && target.brain.weights) || "?";
+  if (!window.confirm(`ลบผลการทดลองสมอง ${w}w (PB ${target.pb ? fmtTime(target.pb) : "DNF"}) ออกจากคลังใช่หรือไม่?\n\n(ระบบจะสำรอง Undo ให้อัตโนมัติ)`)) return;
+  saveUndoSnapshot(`ก่อนลบผลทดลอง ${w}w`);
+  const next = loadTrialsForId(r.track.id).filter(x => x.id !== trialId);
+  saveTrialsForId(r.track.id, next);
+  updateConsole();
+  showToast("ลบรายการทดลองออกจากคลังแล้ว (กด ↩️ กู้คืนล่าสุด ได้)");
+  scheduleGistAutoSync();
+}
+
+function renderConvergenceChart(r, enriched) {
+  const box = document.getElementById("boConvergenceBox");
+  const svg = document.getElementById("boConvergenceChart");
+  const sumEl = document.getElementById("boConvergenceSummary");
+  if (!box || !svg) return;
+
+  const list = enriched.chronoList || [];
+  const timed = list.filter(m => m.trial.pb && m.trial.pb > 0);
+  if (timed.length === 0) {
+    box.style.display = "none";
+    return;
+  }
+  box.style.display = "flex";
+
+  const firstPb = timed[0].trial.pb;
+  const bestMeta = timed.reduce((a, b) => (b.trial.pb < a.trial.pb ? b : a), timed[0]);
+  const totalDrop = Math.max(0, firstPb - bestMeta.trial.pb);
+  if (sumEl) {
+    sumEl.textContent = `ลองที่ #1 (${fmtTime(firstPb)}) → แชมป์ #${bestMeta.displayNum} (${fmtTime(bestMeta.trial.pb)}) | ลดรวม -${totalDrop.toFixed(2)}s • ทุบ PB ${enriched.pbBreaks}/${timed.length} ครั้ง`;
+  }
+
+  const W = 800, H = 110, padX = 36, padY = 18;
+  const n = list.length;
+  const xOf = idx => n === 1 ? W / 2 : padX + (idx / (n - 1)) * (W - padX * 2);
+
+  const allTimes = timed.map(m => m.trial.pb).concat([r.refGold, r.targetSec].filter(v => v && v > 0));
+  const minT = Math.min(...allTimes) - 0.04;
+  const maxT = Math.max(...allTimes) + 0.04;
+  const rangeT = Math.max(0.08, maxT - minT);
+  const yOf = t => H - padY - ((maxT - t) / rangeT) * (H - padY * 2);
+
+  const halo = `paint-order="stroke" stroke="#0B1220" stroke-width="3" stroke-linejoin="round" font-weight="700"`;
+  let out = "";
+
+  // Reference lines: Gold & Target
+  const goldY = yOf(r.refGold);
+  out += `<line x1="${padX}" y1="${goldY.toFixed(1)}" x2="${W - padX}" y2="${goldY.toFixed(1)}" stroke="#F59E0B" stroke-width="1.2" stroke-dasharray="5,4" opacity="0.8"/>`;
+  out += `<text x="${W - padX}" y="${Math.max(12, goldY - 3).toFixed(1)}" fill="#F59E0B" font-size="10" text-anchor="end" ${halo}>Gold ${fmtTime(r.refGold)}</text>`;
+  if (Math.abs(r.targetSec - r.refGold) > 0.01) {
+    const fastY = yOf(r.targetSec);
+    out += `<line x1="${padX}" y1="${fastY.toFixed(1)}" x2="${W - padX}" y2="${fastY.toFixed(1)}" stroke="#22D3EE" stroke-width="1.2" stroke-dasharray="4,3" opacity="0.8"/>`;
+    out += `<text x="${padX + 2}" y="${Math.min(H - 4, fastY + 11).toFixed(1)}" fill="#22D3EE" font-size="10" text-anchor="start" ${halo}>⚡ เป้า ${fmtTime(r.targetSec)}</text>`;
+  }
+
+  // Raw trial PB connector (faint dashed slate)
+  const rawPts = [];
+  const bestStepPts = [];
+  list.forEach((m, idx) => {
+    const x = xOf(idx);
+    if (m.trial.pb && m.trial.pb > 0) {
+      rawPts.push(`${x.toFixed(1)},${yOf(m.trial.pb).toFixed(1)}`);
+    }
+    if (m.runningBest !== null) {
+      const yB = yOf(m.runningBest);
+      if (bestStepPts.length > 0) {
+        const prevY = bestStepPts[bestStepPts.length - 1].split(",")[1];
+        bestStepPts.push(`${x.toFixed(1)},${prevY}`);
+      }
+      bestStepPts.push(`${x.toFixed(1)},${yB.toFixed(1)}`);
+    }
+  });
+
+  if (rawPts.length > 1) {
+    out += `<polyline fill="none" stroke="#64748B" stroke-width="1.4" stroke-dasharray="3,3" points="${rawPts.join(" ")}" />`;
+  }
+  if (bestStepPts.length > 1) {
+    out += `<polyline fill="none" stroke="#10B981" stroke-width="2.6" points="${bestStepPts.join(" ")}" />`;
+  }
+
+  // Dots & labels for each chronological trial #1, #2, #3...
+  list.forEach((m, idx) => {
+    const x = xOf(idx);
+    const w = (m.trial.brain && m.trial.brain.weights) || "?";
+    if (m.trial.pb && m.trial.pb > 0) {
+      const y = yOf(m.trial.pb);
+      const col = m.pbRank === 1 ? "#FACC15" : (m.brokePb ? "#10B981" : "#38BDF8");
+      out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${m.pbRank === 1 ? 5.5 : 4.2}" fill="${col}" stroke="#0B1220" stroke-width="1.4"><title>ลองที่ #${m.displayNum} (${w}w): PB ${fmtTime(m.trial.pb)} @G${m.trial.pbGen || 0}</title></circle>`;
+      out += `<text x="${x.toFixed(1)}" y="${Math.max(12, y - 8).toFixed(1)}" fill="${col}" font-size="10" text-anchor="middle" ${halo}>#${m.displayNum} ${fmtTime(m.trial.pb)}</text>`;
+    } else {
+      out += `<text x="${x.toFixed(1)}" y="${(H - 22).toFixed(1)}" fill="#EF4444" font-size="10" text-anchor="middle" ${halo}>#${m.displayNum} DNF</text>`;
+    }
+    out += `<text x="${x.toFixed(1)}" y="${(H - 4).toFixed(1)}" fill="#94A3B8" font-size="9.5" text-anchor="middle">#${m.displayNum} (${w}w)</text>`;
+  });
+
+  svg.innerHTML = out;
+}
+
+function copyExperimentLabReport() {
+  const r = lastRec || computeRecommendation();
+  const trials = loadTrialsForId(r.track.id).filter(t => (t.model || "Virgil") === currentModel);
+  const enriched = enrichTrialsChronology(trials);
+  const bo = runBayesianBrainOptimizer(r);
+  const lines = [
+    `### 🧪 Experiment Lab & 9D Trust-Region GP: ${r.track.name} (${currentModel}) • Console ${APP_VERSION}`,
+    `- Archived Trials: ${trials.length} (ตันจริง/เป้า ${bo.saturatedCnt} • หยุดก่อน ${bo.earlyStopCnt}) | Best PB: ${bo.nTrials > 0 ? fmtTime(bo.bestPb) : "-"} | Gold: ${fmtTime(r.refGold)}`,
+    "",
+    `#### Bayesian Top Recommendations:`
+  ];
+  bo.picks.forEach((p, i) => {
+    lines.push(`${i + 1}. [${p.role}] ${formatBrainLine(p.brain)} → Pred ${fmtTime(p.mu)} ± ${p.std.toFixed(2)}s (P(beat)=${p.pWin.toFixed(0)}%) • ${p.diffNote}`);
+  });
+  if (enriched.chronoList.length > 0) {
+    lines.push("", `#### Chronological Trials (#1 → #${enriched.chronoList.length}):`);
+    enriched.chronoList.forEach(m => {
+      const tr = m.trial;
+      const stopR = inferTrialStopReason(tr, r.targetSec);
+      const champTag = m.pbRank === 1 ? " [👑 แชมป์]" : "";
+      lines.push(`- ลองที่ #${m.displayNum}${champTag}: ${formatBrainLine(tr.brain)} | PB ${tr.pb ? fmtTime(tr.pb) + " @G" + tr.pbGen : "DNF"} | Early≤30G ${tr.earlyTime ? fmtTime(tr.earlyTime) : "-"} | MaxGen ${tr.maxGen} | Shocks ${tr.shockCount || 0} | MaxStag ${tr.maxStag || 0} | Status ${stopR}${tr.note ? " | " + tr.note : ""}`);
+    });
+  }
+  copyText(lines.join("\n"), "📋 คัดลอกรายงาน Lab ทดลองสมอง & พัฒนาการข้ามสมองแล้ว!");
+}
+
+// =========================================================================
+// RELEASE 3.0: TPE (OPTUNA-STYLE PARZEN ESTIMATOR) + FUNCTIONAL ANOVA
+// PROGRESSIVE 3-STAGE WR BRAIN ANALYTICS & CONSENSUS ULTIMATE WR BRAIN
+// =========================================================================
+function buildTpeModel(timedTrials) {
+  const sorted = [...timedTrials].sort((a, b) => a.pb - b.pb);
+  const n = sorted.length;
+  const nGood = Math.max(2, Math.min(n - 2, Math.ceil(n * 0.28)));
+  const good = sorted.slice(0, nGood).map(t => t.brain);
+  const bad = sorted.slice(nGood).map(t => t.brain);
+
+  const contAxes = [
+    { get: b => Number(b.rays) || 7, bw: 1.6, lo: 3, hi: 11 },
+    { get: b => Number(b.fov) || 115, bw: 8.5, lo: 60, hi: 135 },
+    { get: b => Number(b.range) || 260, bw: 22, lo: 100, hi: 300 },
+    { get: b => Number(b.curvePreview) || 0, bw: 0.65, lo: 0, hi: 3 },
+    { get: b => { const hl = keyToHiddenLayers(b.hiddenKey); return Math.log2(1 + hl.reduce((a, c) => a + c, 0) + (hl.length >= 2 ? 8 : 0)); }, bw: 0.55, lo: 0, hi: 5.3 }
+  ];
+  const binAxes = ["speed", "steering", "slip", "trackPos"];
+
+  const kdeDensity = (val, arr, getFn, bw, span) => {
+    if (!arr.length) return 1 / Math.max(1, span);
+    let sum = 0;
+    for (const item of arr) {
+      const z = (val - getFn(item)) / bw;
+      sum += Math.exp(-0.5 * z * z) / (bw * Math.sqrt(2 * Math.PI));
+    }
+    return (sum / arr.length) + (0.06 / Math.max(1, span));
+  };
+
+  return {
+    nGood,
+    nBad: bad.length,
+    score(candBrain) {
+      let logRatio = 0;
+      for (const ax of contAxes) {
+        const v = ax.get(candBrain);
+        const span = ax.hi - ax.lo;
+        const l = kdeDensity(v, good, ax.get, ax.bw, span);
+        const g = kdeDensity(v, bad, ax.get, ax.bw, span);
+        logRatio += Math.log(Math.max(1e-6, l) / Math.max(1e-6, g));
+      }
+      for (const k of binAxes) {
+        const on = !!candBrain[k];
+        const gHit = good.filter(b => !!b[k] === on).length;
+        const bHit = bad.filter(b => !!b[k] === on).length;
+        const pG = (gHit + 0.5) / (good.length + 1.0);
+        const pB = (bHit + 0.5) / (bad.length + 1.0);
+        logRatio += Math.log(pG / pB);
+      }
+      return Math.max(-3.0, Math.min(3.0, logRatio));
+    }
+  };
+}
+
+const WR_PARAM_META = [
+  { key: "hiddenKey",    label: "Hidden Layers", fmt: v => hiddenKeyToLabel(v) },
+  { key: "fov",          label: "Field of View", fmt: v => `${v}°` },
+  { key: "rays",         label: "Distance Rays", fmt: v => `${v} Rays` },
+  { key: "curvePreview", label: "Curve Preview", fmt: v => `Curve ${v}` },
+  { key: "range",        label: "Ray Range",     fmt: v => `${v} studs` },
+  { key: "speed",        label: "Speed Sense",   fmt: v => v ? "ON" : "OFF" },
+  { key: "steering",     label: "Steering Sense",fmt: v => v ? "ON" : "OFF" },
+  { key: "slip",         label: "Slip Sense",    fmt: v => v ? "ON" : "OFF" },
+  { key: "trackPos",     label: "Track Position",fmt: v => v ? "ON" : "OFF" }
+];
+
+function computeWrBrainAnalytics(r, bo) {
+  const archived = (bo && Array.isArray(bo.archivedTrials)) ? bo.archivedTrials : [];
+  const timedArch = archived.filter(t => t.pb && t.pb > 0 && t.brain);
+  const nArch = timedArch.length;
+  const stage = nArch >= 8 ? 3 : (nArch >= 5 ? 2 : 1);
+  const anchorB = (bo && bo.bestTrial && bo.bestTrial.brain) ? bo.bestTrial.brain : (bo ? bo.rec : getRecommendedBrainObj(r.track, currentModel));
+
+  // Build background sample set of realistic brain configs (observed + local perturbations) for marginalization (fANOVA)
+  const bgSamples = [];
+  timedArch.forEach(t => bgSamples.push(t.brain));
+  if (bo && bo.rec) bgSamples.push(bo.rec);
+  const domains = (bo && bo.optDomains) ? bo.optDomains : {};
+
+  const paramStats = WR_PARAM_META.map(meta => {
+    const k = meta.key;
+    const obsMap = new Map();
+    timedArch.forEach(tr => {
+      const rawV = tr.brain[k];
+      const normV = (k === "speed" || k === "steering" || k === "slip" || k === "trackPos")
+        ? !!rawV
+        : (k === "hiddenKey" ? (rawV || "direct") : Number(rawV));
+      if (!obsMap.has(normV)) obsMap.set(normV, []);
+      obsMap.get(normV).push(tr.pb);
+    });
+    const testedVals = Array.from(obsMap.keys());
+    const isVaried = testedVals.length >= 2;
+    const domVals = Array.from(new Set([...(domains[k] || []), ...testedVals]));
+
+    // Marginal Partial Dependence over bgSamples using the fitted 9D GP surrogate
+    const valueProfiles = domVals.map(val => {
+      let predSum = 0, stdSum = 0;
+      if (bo && bo.priorMean && bo.predictGP && bgSamples.length > 0) {
+        for (const bg of bgSamples) {
+          const probe = { ...bg, [k]: val };
+          probe.hiddenLayers = keyToHiddenLayers(probe.hiddenKey);
+          probe.weights = calcWeightsForBrain(probe);
+          const pm = bo.priorMean(probe);
+          const gp = bo.predictGP(brainToFeatureVec(probe));
+          predSum += (pm + gp.muR);
+          stdSum += gp.std;
+        }
+      }
+      const predMean = bgSamples.length > 0 ? (predSum / bgSamples.length) : (bo ? bo.bestPb : r.refGold);
+      const predStd = bgSamples.length > 0 ? (stdSum / bgSamples.length) : 0.05;
+      const obsTimes = obsMap.get(val) || [];
+      const obsBest = obsTimes.length > 0 ? Math.min(...obsTimes) : null;
+      const obsMean = obsTimes.length > 0 ? (obsTimes.reduce((a, b) => a + b, 0) / obsTimes.length) : null;
+      return { val, predMean, predStd, obsBest, obsMean, obsCount: obsTimes.length };
+    });
+
+    // Functional ANOVA variance across tested values ONLY (never inflate importance for untested knobs!)
+    const testedProfiles = valueProfiles.filter(p => p.obsCount > 0);
+    let rawVar = 0;
+    let effectSpan = 0;
+    let bestProf = valueProfiles[0] || null;
+    let worstTestedProf = null;
+    if (isVaried && testedProfiles.length >= 2) {
+      const meanAll = testedProfiles.reduce((a, p) => a + p.predMean, 0) / testedProfiles.length;
+      rawVar = testedProfiles.reduce((a, p) => a + Math.pow(p.predMean - meanAll, 2), 0) / testedProfiles.length;
+      const sortedT = [...testedProfiles].sort((a, b) => a.predMean - b.predMean);
+      effectSpan = Math.max(0, sortedT[sortedT.length - 1].predMean - sortedT[0].predMean);
+      worstTestedProf = sortedT[sortedT.length - 1];
+    }
+    if (valueProfiles.length > 0) {
+      // Optimal sweet spot prefers tested values if available, or global surrogate minimum in Stage 3
+      const poolForOpt = stage >= 3 ? valueProfiles : (testedProfiles.length > 0 ? testedProfiles : valueProfiles);
+      bestProf = [...poolForOpt].sort((a, b) => a.predMean - b.predMean)[0];
+    }
+
+    return {
+      key: k,
+      label: meta.label,
+      fmt: meta.fmt,
+      testedCount: testedVals.length,
+      testedVals,
+      isVaried,
+      rawVar,
+      effectSpan,
+      importancePct: 0,
+      bestProf,
+      worstTestedProf,
+      valueProfiles
+    };
+  });
+
+  const totalVar = paramStats.reduce((a, p) => a + p.rawVar, 0);
+  paramStats.forEach(p => {
+    p.importancePct = (p.isVaried && totalVar > 1e-10) ? Math.round((p.rawVar / totalVar) * 100) : 0;
+  });
+  // Ensure varied importance sums cleanly to 100% if any variance exists
+  const variedParams = paramStats.filter(p => p.isVaried);
+  const pctSum = variedParams.reduce((a, p) => a + p.importancePct, 0);
+  if (variedParams.length > 0 && pctSum > 0 && pctSum !== 100) {
+    const topP = [...variedParams].sort((a, b) => b.rawVar - a.rawVar)[0];
+    if (topP) topP.importancePct = Math.max(1, topP.importancePct + (100 - pctSum));
+  }
+
+  const sortedByImportance = [...paramStats].sort((a, b) => (b.importancePct - a.importancePct) || (b.testedCount - a.testedCount));
+
+  // Stage 3: Consensus "Ultimate WR Brain" via Global Argmin over full 9D legal space (INCLUDING tested champions!)
+  let consensusWr = null;
+  if (stage >= 3 && bo && bo.priorMean && bo.predictGP) {
+    const d = domains;
+    const evalAll = [];
+    const seen = new Set();
+    const testedBySig = new Map();
+    timedArch.forEach(tr => {
+      const s = brainSigKey(tr.brain);
+      const prev = testedBySig.get(s);
+      if (!prev || tr.pb < prev.pb) testedBySig.set(s, tr);
+    });
+
+    for (const rays of (d.rays || [anchorB.rays])) {
+      for (const fov of (d.fov || [anchorB.fov])) {
+        for (const range of (d.range || [anchorB.range])) {
+          for (const curvePreview of (d.curvePreview || [anchorB.curvePreview])) {
+            for (const speed of (d.speed || [anchorB.speed])) {
+              for (const steering of (d.steering || [anchorB.steering])) {
+                for (const slip of (d.slip || [anchorB.slip])) {
+                  for (const trackPos of (d.trackPos || [anchorB.trackPos])) {
+                    for (const hiddenKey of (d.hiddenKey || [anchorB.hiddenKey])) {
+                      const cb = {
+                        rays, fov, range, curvePreview, speed, steering, slip, trackPos,
+                        hiddenKey, hiddenLayers: keyToHiddenLayers(hiddenKey), hiddenLabel: hiddenKeyToLabel(hiddenKey)
+                      };
+                      cb.weights = calcWeightsForBrain(cb);
+                      const sig = brainSigKey(cb);
+                      if (seen.has(sig)) continue;
+                      seen.add(sig);
+                      const mu = bo.priorMean(cb) + bo.predictGP(brainToFeatureVec(cb)).muR;
+                      const std = bo.predictGP(brainToFeatureVec(cb)).std;
+                      const tpeScore = bo.tpeModel ? bo.tpeModel.score(cb) : 0;
+                      // Consensus score: lowest GP mu + gentle TPE pull (max ±0.008s)
+                      const consensusObj = mu - Math.max(-0.008, Math.min(0.008, tpeScore * 0.0028));
+                      evalAll.push({ brain: cb, mu, std, tpeScore, consensusObj, testedMatch: testedBySig.get(sig) || null });
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    evalAll.sort((a, b) => a.consensusObj - b.consensusObj);
+    if (evalAll.length > 0) {
+      const top1 = evalAll[0];
+      const top2 = evalAll[1] || null;
+      const rngTie = !!(top2 && Math.abs(top2.mu - top1.mu) <= 0.015);
+      const coverageRatio = variedParams.length / WR_PARAM_META.length;
+      const stdConf = Math.max(0.25, Math.min(1.0, 1 - (top1.std / Math.max(0.04, r.refGold * 0.012))));
+      const confidencePct = Math.round(Math.min(96, Math.max(45, (0.55 * stdConf + 0.45 * coverageRatio) * 100)));
+      consensusWr = { ...top1, runnerUp: top2, rngTie, confidencePct };
+    }
+  }
+
+  return {
+    nArch,
+    stage,
+    variedCount: variedParams.length,
+    totalAxes: WR_PARAM_META.length,
+    untestedLabels: paramStats.filter(p => !p.isVaried).map(p => p.label),
+    paramStats,
+    sortedByImportance,
+    consensusWr
+  };
+}
+
+function applyUltimateWrBrain() {
+  if (!lastWrAnalytics || !lastWrAnalytics.consensusWr) return;
+  const b = lastWrAnalytics.consensusWr.brain;
+  applyBrainSpecToConsole(b, `🏆 โหลดสุดยอดสมอง WR (${b.weights}w • ${b.hiddenLabel}) เข้าช่องสมองใช้จริงแล้ว!`);
+  switchView("console");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function copyWrAnalyticsReport() {
+  if (!lastWrAnalytics) { showToast("ยังไม่มีผลวิเคราะห์ WR Analytics"); return; }
+  const r = lastRec || computeRecommendation();
+  const wr = lastWrAnalytics;
+  const lines = [
+    `### 🔬 WR Brain Analytics (${r.track.name} • ${currentModel} • ${wr.nArch} สมอง • Console ${APP_VERSION})`,
+    `- Unlock Stage: ${wr.stage}/3 | Varied Axes: ${wr.variedCount}/${wr.totalAxes}`,
+    "",
+    `#### Parameter Importance (fANOVA) & Sweet Spots:`
+  ];
+  wr.sortedByImportance.forEach(p => {
+    const optTxt = p.bestProf ? `${p.fmt(p.bestProf.val)} (pred ${fmtTime(p.bestProf.predMean)} ± ${p.bestProf.predStd.toFixed(2)}s)` : "-";
+    lines.push(`- ${p.label}: ${p.isVaried ? `${p.importancePct}%` : "ยังไม่เคยเทสต์ (0%)"} → Sweet Spot: ${optTxt}`);
+  });
+  if (wr.consensusWr) {
+    const c = wr.consensusWr;
+    lines.push(
+      "",
+      `#### 🏆 Consensus Ultimate WR Brain (Confidence ${c.confidencePct}%):`,
+      `- ${formatBrainLine(c.brain)}`,
+      `- Predicted WR: ${fmtTime(c.mu)} ± ${c.std.toFixed(2)}s${c.testedMatch ? ` (เคยลองแล้วได้ ${fmtTime(c.testedMatch.pb)})` : " (ยังไม่เคยลองจริง!)"}`
+    );
+  }
+  copyText(lines.join("\n"), "📋 คัดลอกผลวิเคราะห์ WR Brain Analytics แล้ว!");
+}
+
+function renderWrBrainAnalytics(r, bo) {
+  const box = document.getElementById("wrAnalyticsBox");
+  const badge = document.getElementById("wrUnlockBadge");
+  const prog = document.getElementById("wrProgFill");
+  const content = document.getElementById("wrAnalyticsContent");
+  const copyBtn = document.getElementById("copyWrAnalyticsBtn");
+  if (!box || !badge || !prog || !content) return;
+
+  const wr = computeWrBrainAnalytics(r, bo);
+  lastWrAnalytics = wr;
+
+  const pctProg = Math.min(100, Math.round((wr.nArch / 8) * 100));
+  prog.style.width = `${pctProg}%`;
+  box.classList.toggle("unlocked", wr.stage >= 3);
+  if (copyBtn) copyBtn.style.display = wr.stage >= 2 ? "inline-block" : "none";
+
+  if (wr.stage === 1) {
+    badge.textContent = `⏳ สะสมข้อมูล ${wr.nArch}/8 สมอง`;
+    badge.className = "badge neutral";
+    const missTxt = wr.untestedLabels.length > 0
+      ? `<div style="margin-top:6px;"><strong>แกนที่ยังไม่เคยลองเปลี่ยนค่า (${wr.untestedLabels.length} แกน):</strong> <span style="color:#94A3B8;">${escapeHtml(wr.untestedLabels.join(", "))}</span></div>`
+      : "";
+    content.innerHTML = `
+      <div>เก็บข้อมูลครบ <strong>5 สมอง</strong> จะเริ่มปลดล็อก <em>แนวโน้มรายพารามิเตอร์</em> และครบ <strong>8 สมอง</strong> จะปลดล็อกเต็มรูปแบบ: <strong>Parameter Importance (%) + ค่า Sweet Spot ทุกตัว + สุดยอดสมอง WR ประจำสนาม</strong> (ตอนนี้เปลี่ยนค่าแล้ว ${wr.variedCount}/${wr.totalAxes} แกน)</div>
+      ${missTxt}
+    `;
+    return;
+  }
+
+  if (wr.stage === 2) {
+    badge.textContent = `📈 แนวโน้มเบื้องต้น (${wr.nArch}/8 สมอง)`;
+    badge.className = "badge amber";
+    const pills = wr.sortedByImportance.map(p => {
+      if (!p.isVaried) {
+        return `<span class="wr-trend-pill untested">${escapeHtml(p.label)}: ยังไม่เคยเปลี่ยนค่า</span>`;
+      }
+      const bestLbl = p.bestProf ? p.fmt(p.bestProf.val) : "-";
+      const spanMs = p.effectSpan > 0 ? ` (-${p.effectSpan.toFixed(2)}s)` : "";
+      return `<span class="wr-trend-pill"><strong>${escapeHtml(p.label)}:</strong> โน้มเอียงไป ${escapeHtml(bestLbl)}${spanMs}</span>`;
+    }).join("");
+    content.innerHTML = `
+      <div style="margin-bottom:7px;color:#FDE68A;">⚡ ปลดล็อกระยะที่ 2 (ความมั่นใจระดับกลาง) — อีก <strong>${8 - wr.nArch} สมอง</strong> จะปลดล็อกกราฟความสำคัญ (%) + สุดยอดสมอง WR เต็มระบบ:</div>
+      <div class="wr-trend-grid">${pills}</div>
+    `;
+    return;
+  }
+
+  // STAGE 3: FULL WR ANALYTICS UNLOCKED (8+ ARCHIVED TRIALS)!
+  badge.textContent = `🏆 ปลดล็อกเต็มระบบ (${wr.nArch} สมอง • GP+TPE)`;
+  badge.className = "badge green";
+
+  const impBarsHtml = wr.sortedByImportance.map((p, idx) => {
+    const pct = p.importancePct;
+    const barW = p.isVaried ? Math.max(4, pct) : 0;
+    const valLbl = p.isVaried ? `${pct}%` : `<span style="color:#64748B;font-size:0.65rem;">ยังไม่เทสต์</span>`;
+    return `
+      <div class="imp-row">
+        <span style="color:${p.isVaried ? "#E2E8F0" : "#64748B"};font-weight:${idx < 3 && p.isVaried ? 800 : 600};">${escapeHtml(p.label)}</span>
+        <div class="imp-bar-bg"><div class="imp-bar-fill ${idx === 0 && p.isVaried ? "top" : ""}" style="width:${barW}%;"></div></div>
+        <strong style="text-align:right;color:${idx === 0 && p.isVaried ? "#6EE7B7" : "#CBD5E1"};font-variant-numeric:tabular-nums;">${valLbl}</strong>
+      </div>
+    `;
+  }).join("");
+
+  const sweetRowsHtml = wr.sortedByImportance.map(p => {
+    const testedStr = p.testedVals.length > 0 ? p.testedVals.map(v => p.fmt(v)).join(", ") : "-";
+    const optStr = p.bestProf
+      ? `<strong style="color:${p.isVaried ? "#6EE7B7" : "#94A3B8"};">${escapeHtml(p.fmt(p.bestProf.val))}</strong> <span style="font-size:0.67rem;color:var(--muted);">(${fmtTime(p.bestProf.predMean)})</span>`
+      : "-";
+    const obsBestStr = (p.bestProf && p.bestProf.obsBest) ? fmtTime(p.bestProf.obsBest) : `<span style="color:#64748B;">ยังไม่เคยลองค่านี้</span>`;
+    return `
+      <tr>
+        <td style="font-weight:700;color:var(--text);font-size:0.74rem;">${escapeHtml(p.label)}</td>
+        <td style="font-size:0.71rem;color:#94A3B8;">${escapeHtml(testedStr)}</td>
+        <td style="font-size:0.74rem;font-variant-numeric:tabular-nums;">${optStr}</td>
+        <td style="font-size:0.73rem;font-variant-numeric:tabular-nums;">${obsBestStr}</td>
+      </tr>
+    `;
+  }).join("");
+
+  let consensusHtml = "";
+  if (wr.consensusWr) {
+    const c = wr.consensusWr;
+    const b = c.brain;
+    const senses = [b.speed ? "Speed" : null, b.steering ? "Steering" : null, b.slip ? "Slip" : null, b.trackPos ? "TrackPos" : null].filter(Boolean);
+    const sTxt = senses.length ? senses.join(" + ") : "OFF";
+    const matchNote = c.testedMatch
+      ? `✅ สเปกนี้เคยลองแล้วทำได้จริง <strong>${fmtTime(c.testedMatch.pb)}</strong> (ยืนยันโดย GP+TPE ว่าเป็นจุดสูงสุดของสนาม)`
+      : `✨ สเปกนี้<strong>ยังไม่เคยรันจริง</strong> — เกิดจากการประกอบ Sweet Spot ที่ดีที่สุดจากทุกสมองเข้าด้วยกัน!`;
+    const rngNote = c.rngTie
+      ? `<div style="font-size:0.71rem;color:#FDE68A;">🎲 <strong>Seed Replication Tip:</strong> ตัวเต็งอันดับ 1–2 พยากรณ์ห่างกันไม่เกิน 0.015s (เข้าโซนดวง RNG แล้ว) — แนะนำรันสเปกนี้ซ้ำ 2–3 Seed ใหม่เพื่อทุบ WR</div>`
+      : "";
+    consensusHtml = `
+      <div class="wr-consensus-card">
+        <div class="card-header">
+          <strong style="color:#6EE7B7;font-size:0.86rem;">👑 สุดยอดสมอง WR ประจำสนาม (Consensus Ultimate WR Brain)</strong>
+          <span class="badge green">ความมั่นใจ ${c.confidencePct}% • ~${b.weights}w</span>
+        </div>
+        <div style="font-size:0.82rem;color:#F8FAFC;font-weight:800;">
+          ${b.rays} Rays • FOV ${b.fov}° • Range ${b.range} studs • Curve ${b.curvePreview} • Senses: ${escapeHtml(sTxt)} • ${escapeHtml(b.hiddenLabel)}
+        </div>
+        <div style="font-size:0.75rem;color:#A7F3D0;">
+          เวลาพยากรณ์: <strong>${fmtTime(c.mu)} ± ${c.std.toFixed(2)}s</strong> • ${matchNote}
+        </div>
+        ${rngNote}
+        <div class="btn-row" style="margin-top:2px;">
+          <button type="button" class="primary" style="padding:5px 12px;font-size:0.75rem;" onclick="applyUltimateWrBrain()">⚡ โหลดสุดยอดสมอง WR นี้ไปรัน</button>
+          <button type="button" class="secondary" style="padding:5px 10px;font-size:0.73rem;" onclick="copyWrAnalyticsReport()">📋 ก๊อปสรุป WR Analytics</button>
+        </div>
+      </div>
+    `;
+  }
+
+  content.innerHTML = `
+    ${consensusHtml}
+    <div class="wr-full-grid">
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <strong style="font-size:0.76rem;color:var(--accent);">📊 อิทธิพลของแต่ละพารามิเตอร์ต่อเวลาต่อรอบ (fANOVA %)</strong>
+        ${impBarsHtml}
+      </div>
+      <div style="overflow-x:auto;">
+        <strong style="font-size:0.76rem;color:var(--accent);display:block;margin-bottom:5px;">🎯 ค่าที่เหมาะสมที่สุดรายพารามิเตอร์ (Sweet Spot)</strong>
+        <table style="font-size:0.74rem;">
+          <thead>
+            <tr><th>พารามิเตอร์</th><th>ค่าที่เคยเทสต์</th><th>ค่าเหมาะสม (GP)</th><th>PB จริงดีสุด</th></tr>
+          </thead>
+          <tbody>${sweetRowsHtml}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function renderExperimentLab(r) {
+  const trials = loadTrialsForId(r.track.id).filter(t => (t.model || "Virgil") === currentModel);
+  const enriched = enrichTrialsChronology(trials);
+  const countBadge = document.getElementById("labTrialCountBadge");
+  const statusBadge = document.getElementById("boStatusBadge");
+  const statusLine = document.getElementById("boStatusLine");
+  const grid = document.getElementById("boCardsGrid");
+  const sumEl = document.getElementById("trialsTableSummary");
+  const tbody = document.getElementById("trialsTableBody");
+  const sChrono = document.getElementById("sortTrialsChrono");
+  const sPb = document.getElementById("sortTrialsPb");
+  if (sChrono) sChrono.classList.toggle("active", trialsSortMode === "chrono");
+  if (sPb) sPb.classList.toggle("active", trialsSortMode === "pb");
+  if (!grid || !tbody) return;
+
+  const bo = runBayesianBrainOptimizer(r);
+  lastBayesianCands = bo.picks;
+  renderConvergenceChart(r, enriched);
+  renderWrBrainAnalytics(r, bo);
+
+  if (countBadge) {
+    countBadge.textContent = `${trials.length} การทดลอง`;
+    countBadge.className = trials.length > 0 ? "badge green" : "badge neutral";
+  }
+  const hasActiveLogs = !!(r.allModelLogs && r.allModelLogs.length > 0);
+  if (statusBadge) {
+    const liveSuffix = bo.hasLivePreview ? " + รอบนี้" : "";
+    const algName = bo.tpeModel ? "Hybrid GP+TPE" : "9D Trust-Region GP";
+    statusBadge.textContent = bo.nTotalPoints >= 2
+      ? `${algName} (${bo.nTrials}${liveSuffix} จุด)`
+      : (bo.nTotalPoints === 1 ? `GP + Prior (${bo.nTrials}${liveSuffix} จุด)` : "Physics Prior");
+    statusBadge.className = bo.nTotalPoints >= 2 ? "badge green" : (bo.nTotalPoints === 1 ? "badge" : "badge neutral");
+  }
+  if (statusLine) {
+    const liveNote = bo.hasLivePreview && bo.liveTrial
+      ? ` <span style="color:#7DD3FC;">(+ พรีวิวรอบปัจจุบัน ${bo.liveTrial.brain.weights}w: ${bo.liveTrial.pb ? fmtTime(bo.liveTrial.pb) : "DNF"} แล้ว)</span>`
+      : "";
+    statusLine.innerHTML = bo.nTotalPoints > 0
+      ? `🧠 <strong>ตัวตัดสินใจสมองรอบถัดไป (9D Trust-Region Local Search):</strong> เรียนรู้จากคลัง <strong>${trials.length} สมอง</strong>${liveNote} • PB ดีสุด: <strong style="color:#6EE7B7;">${fmtTime(bo.bestPb)}</strong> — การ์ดสีเขียวคือ <strong>A/B ปรับเนียนจากแชมป์ที่โอกาสชนะสูงสุด</strong>:`
+      : `🧠 <strong>ตัวตัดสินใจสมองรอบถัดไป (Hybrid Prior):</strong> เริ่มจากสมองฐานด้านล่างได้เลย — หลังจบแต่ละสมอง กดปุ่มในการ์ดที่อยากลองเพื่อ <strong>เก็บเข้าคลัง + โหลดสมองใหม่ในคลิกเดียว</strong>`;
+  }
+
+  if (bo.picks.length === 0) {
+    grid.innerHTML = `<div class="bo-card" style="grid-column:1 / -1;text-align:center;color:var(--muted);">ลองครบทุกสเปกในขอบเขตแล้ว!</div>`;
+  } else {
+    grid.innerHTML = bo.picks.map((p, idx) => {
+      const b = p.brain;
+      const senses = [b.speed ? "Speed" : null, b.steering ? "Steering" : null, b.slip ? "Slip" : null, b.trackPos ? "TrackPos" : null].filter(Boolean);
+      const sTxt = senses.length ? senses.join(" + ") : "OFF";
+      const dTag = p.diffCount > 0 ? `<span class="bo-delta-tag" title="จำนวนตัวแปรที่เปลี่ยนเทียบกับแชมป์ปัจจุบัน">Δ${p.diffCount} ค่า</span>` : "";
+      return `
+        <div class="bo-card ${p.isTop1 ? "top1" : ""}">
+          <div class="bo-head">
+            <span class="bo-role">${escapeHtml(p.role)}</span>
+            <div class="btn-row" style="gap:4px;">${dTag}<span class="badge neutral" style="padding:2px 7px;font-size:0.66rem;">~${b.weights}w</span></div>
+          </div>
+          <div class="bo-pred">${fmtTime(p.mu)} <span style="font-size:0.74rem;color:var(--muted);font-weight:600;">± ${p.std.toFixed(2)}s</span></div>
+          <div class="bo-spec">
+            <strong>${b.rays} Rays • FOV ${b.fov}° • Range ${b.range} • Curve ${b.curvePreview}</strong><br>
+            Senses: ${escapeHtml(sTxt)} • <strong>${escapeHtml(b.hiddenLabel)}</strong>
+          </div>
+          <div class="bo-reason">${escapeHtml(p.diffNote)}</div>
+          <div class="bo-foot">
+            <span style="color:${p.pWin >= 50 ? "#6EE7B7" : "#FDE68A"};font-weight:800;">โอกาสชนะ PB: ${Math.round(p.pWin)}%</span>
+            <button type="button" class="${p.isTop1 ? "success" : "secondary"}" style="padding:4px 9px;font-size:0.71rem;" onclick="applyBayesianCandidate(${idx}, ${hasActiveLogs ? "true" : "false"})">${hasActiveLogs ? "📦 เก็บรอบนี้ &amp; ใช้ตัวนี้" : "⚡ ใช้สเปกนี้"}</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  if (sumEl) sumEl.textContent = `📊 ตารางเทียบสมองที่เคยทดลองบนสนามนี้ (${trials.length} สมอง • ${currentModel})`;
+  if (trials.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:12px;">ยังไม่มีประวัติสมองในคลังของ "${escapeHtml(r.track.name)}" — เมื่อจะเปลี่ยนสมอง ให้กด <strong>📦 เก็บเข้าคลัง &amp; เริ่มสมองใหม่</strong> แทนการล้างทิ้ง</td></tr>`;
+    return;
+  }
+
+  const displayList = trialsSortMode === "pb" ? enriched.pbList : enriched.chronoList;
+  tbody.innerHTML = displayList.map(m => {
+    const tr = m.trial;
+    const b = tr.brain || {};
+    const senses = [b.speed ? "Spd" : null, b.steering ? "Str" : null, b.slip ? "Slp" : null, b.trackPos ? "Pos" : null].filter(Boolean);
+    const sTxt = senses.length ? senses.join("+") : "OFF";
+    const isChamp = m.pbRank === 1;
+    const rankCell = `
+      <div><span class="trial-num-pill">ลองที่ #${m.displayNum}</span></div>
+      ${isChamp ? `<span class="pb-champ-tag">👑 แชมป์ PB</span>` : (m.pbRank < 999 ? `<div style="font-size:0.66rem;color:var(--muted);margin-top:2px;">อันดับ ${m.pbRank}</div>` : "")}
+    `;
+    let deltaHtml = "";
+    if (tr.pb && tr.pb > 0) {
+      if (m.displayNum === 1) deltaHtml = `<div style="font-size:0.65rem;color:var(--muted);margin-top:2px;">จุดเริ่มต้น (Baseline)</div>`;
+      else if (m.brokePb && m.deltaVsPrevBest !== null) deltaHtml = `<div style="margin-top:2px;"><span class="pb-delta-win">🔥 ${m.deltaVsPrevBest.toFixed(2)}s ทุบสถิติ!</span></div>`;
+      else if (m.deltaVsPrevBest !== null) deltaHtml = `<div style="font-size:0.66rem;color:#94A3B8;margin-top:2px;">${m.deltaVsPrevBest === 0 ? "เท่าสถิติเดิม" : `+${m.deltaVsPrevBest.toFixed(2)}s vs PB ก่อน`}</div>`;
+    }
+    const pbHtml = tr.pb
+      ? `<strong style="color:${isChamp ? "#6EE7B7" : "var(--text)"};">${fmtTime(tr.pb)}</strong> <span style="font-size:0.68rem;color:var(--muted);">@G${tr.pbGen || 0}</span>${deltaHtml}`
+      : `<span class="dnf-badge">DNF</span>`;
+    const stopR = inferTrialStopReason(tr, r.targetSec);
+    const shocks = Number(tr.shockCount) || 0;
+    const maxStg = Number(tr.maxStag) || 0;
+    const dnfPct = Math.round((Number(tr.dnfRatio) || 0) * 100);
+    const frictionCell = `
+      <div>${stopReasonBadgeHtml(stopR)}</div>
+      <div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">${tr.maxGen || 0}G • ⚡${shocks} Shk • ⏳${maxStg}G${dnfPct > 0 ? ` • DNF ${dnfPct}%` : ""}</div>
+    `;
+    const tagHtml = (tr.topTags || []).map(id => {
+      const nid = normalizeObsTagId(id) || id; const o = OBSERVATIONS.find(x => x.id === nid);
+      return `<span class="log-tag-mini">${escapeHtml(o ? o.short : id)}</span>`;
+    }).join("");
+    const noteHtml = [tagHtml, tr.note ? `<span>${escapeHtml(tr.note)}</span>` : ""].filter(Boolean).join(" ") || `<span style="color:#475569;">-</span>`;
+    return `
+      <tr>
+        <td>${rankCell}</td>
+        <td>
+          <div style="font-weight:700;color:var(--text);font-size:0.78rem;">${b.rays}R / ${b.fov}° / Rng ${b.range} / C${b.curvePreview} • ${escapeHtml(b.hiddenLabel || hiddenKeyToLabel(b.hiddenKey))}</div>
+          <div style="font-size:0.69rem;color:var(--muted);">Senses: ${escapeHtml(sTxt)} • Pop ${tr.pop || "-"}</div>
+        </td>
+        <td style="font-weight:800;color:var(--accent);">${b.weights || 0}w</td>
+        <td style="font-variant-numeric:tabular-nums;">${pbHtml}</td>
+        <td style="font-variant-numeric:tabular-nums;color:#CBD5E1;">${tr.earlyTime ? fmtTime(tr.earlyTime) : "-"}</td>
+        <td style="font-variant-numeric:tabular-nums;">${frictionCell}</td>
+        <td class="log-note-cell">${noteHtml}</td>
+        <td>
+          <div class="btn-row" style="gap:4px;flex-wrap:nowrap;">
+            <button type="button" class="mini-launch-btn dante" onclick="applyArchivedTrialBrain('${tr.id}')" title="โหลดเฉพาะสเปกสมองนี้ไปเริ่ม Gen 0 ใหม่">🎯 สเปก</button>
+            <button type="button" class="mini-launch-btn virgil" onclick="resumeArchivedTrial('${tr.id}')" title="ดึงสมอง + Run Log เต็มชุดกลับมารันต่อจาก Gen เดิม (Lossless)">↩️ รันต่อ</button>
+            <button type="button" class="mini-launch-btn" onclick="openJsonCenter('single_trial', '${tr.id}')" title="Export สมองนี้เป็นไฟล์ JSON แบบ Lossless">💾</button>
+            <button type="button" class="del-mini" onclick="deleteArchivedTrial('${tr.id}')" title="ลบออกจากคลังทดลอง">✕</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
