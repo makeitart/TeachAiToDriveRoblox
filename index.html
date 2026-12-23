@@ -8834,8 +8834,18 @@
     // =========================================================================
     const OPPOSITE_OBS_PAIRS = [
       ["hitting_wall", "slow_drive"],
-      ["hitting_wall", "mid_corner_brake"]
+      ["hitting_wall", "mid_corner_brake"],
+      ["wobbly", "slow_drive"],
+      ["wobbly", "mid_corner_brake"],
+      ["bad_line", "slow_drive"],
+      ["bad_line", "mid_corner_brake"]
     ];
+
+    // Adaptive regression threshold by track length (6.5s track -> 0.02s, 15s -> 0.042s, 30s -> 0.08s)
+    function calcRegressionThreshold(refGold) {
+      const g = Number(refGold) || 10.0;
+      return Number(Math.max(0.02, Math.min(0.08, g * 0.0028)).toFixed(3));
+    }
 
     function evaluateClosedLoopFeedback(params) {
       const { track, model, gen, timeSec, stag, stagInfo, effectiveW, effectivePop, gapGoldPct, gapTargetPct, targetSec, activeObs, actualBrain } = params;
@@ -8996,6 +9006,23 @@
       const lastPriorNormTags = (lastPriorLog && Array.isArray(lastPriorLog.tags))
         ? lastPriorLog.tags.map(normalizeObsTagId).filter(Boolean)
         : [];
+      const regThreshold = calcRegressionThreshold(track.gold || 10.0);
+      const prevPenaltyFixTags = lastPriorNormTags.filter(t => t === "wobbly" || t === "bad_line" || t === "hitting_wall");
+      const prevPenaltyBumped = !!(lastPriorLog && lastPriorLog.recParams && lastPriorLog.prevParams && (
+        (lastPriorLog.recParams.smooth > lastPriorLog.prevParams.smooth + 0.1) ||
+        (lastPriorLog.recParams.road > lastPriorLog.prevParams.road + 0.1) ||
+        (lastPriorLog.recParams.wall > lastPriorLog.prevParams.wall + 0.1)
+      ));
+      const stepSlowdown = (timeSec > 0 && lastPriorLog && lastPriorLog.time > 0 && !lastPriorLog.dnf)
+        ? Number((timeSec - lastPriorLog.time).toFixed(3))
+        : 0;
+      const isFixRegression = !!(
+        timeSec > 0 &&
+        stepSlowdown >= regThreshold &&
+        (prevPenaltyFixTags.length > 0 || prevPenaltyBumped)
+      );
+      const fixRegressionDelta = isFixRegression ? Number(stepSlowdown.toFixed(2)) : 0;
+      const fixRegressionTags = isFixRegression ? prevPenaltyFixTags : [];
       const timeImprovedNow = !!(timeSec > 0 && (justBrokePB || lastStepDrop >= 0.005));
       const isSymptomRelevant = (tagId) => {
         if (activeObsNormSet.has(tagId)) return true;
@@ -9202,6 +9229,10 @@
         earlyStopShock1,
         bestArchivePb,
         testedDoneSigs: Array.from(testedDoneMap.keys()),
+        regThreshold,
+        isFixRegression,
+        fixRegressionDelta,
+        fixRegressionTags,
         escalatedTags,
         backoffs,
         auditIssues,
@@ -9689,14 +9720,38 @@
       const fb = ctx.feedback || { escalatedTags: [], backoffs: [] };
       const escalatedSet = new Set(fb.escalatedTags || []);
       const backoffCurrSet = new Set((fb.backoffs || []).map(x => x.curr));
+      const hasLoop = !!(mods && mods.hasLoop);
+      const hasPlat = !!(mods && mods.hasPlatform);
+      const hasIce = !!(mods && mods.hasIce);
+      const fixRegSet = new Set(fb.fixRegressionTags || []);
+
+      // Release 3.0.1: Fix Regression Auto-Recovery (when previous round's handling/line penalty slowed the car down!)
+      if (!ctx.ignoreObs && fb.isFixRegression) {
+        const prevNames = (fb.fixRegressionTags || []).map(id => {
+          const nid = normalizeObsTagId(id) || id;
+          return (OBSERVATIONS.find(o => o.id === nid) || {}).short || id;
+        });
+        const causeTxt = prevNames.length > 0 ? `แก้อาการ "${prevNames.join(" + ")}"` : "เพิ่ม Penalty";
+        if (activeObs.length === 0) {
+          if (!hasIce) adj.smooth = Math.min(adj.smooth, base.smooth, 0.0);
+          if (!hasPlat) adj.road = Math.min(adj.road, base.road, 0.0);
+          adj.wall = Math.min(adj.wall, base.wall);
+          fieldNotes.push({
+            type: "backoff",
+            text: `เวลาช้าลง +${fb.fixRegressionDelta.toFixed(2)}s หลัง${causeTxt}รอบก่อน (Penalty เปลี่ยนสมการ Fitness ทำให้รถเลือกคันเนียนแต่ช้ากว่า) → ถอย Penalty กลับสูตรฐานอัตโนมัติ และคง Rate/Strength ไว้`
+          });
+        } else if ((fb.backoffs || []).length === 0) {
+          fieldNotes.push({
+            type: "backoff",
+            text: `เวลาช้าลง +${fb.fixRegressionDelta.toFixed(2)}s หลัง${causeTxt}รอบก่อน → คุมเพดาน Penalty ไม่ให้กดแรงขึ้น (ไม่ดันเป็น Lv.2) เพื่อป้องกันรถช้าลงกว่าเดิม`
+          });
+        }
+      }
 
       if (activeObs.length > 0) {
         const has = id => activeObs.includes(id);
-        const isLv2 = id => escalatedSet.has(id) && !backoffCurrSet.has(id);
-        const isBackoff = id => backoffCurrSet.has(id);
-        const hasLoop = !!(mods && mods.hasLoop);
-        const hasPlat = !!(mods && mods.hasPlatform);
-        const hasIce = !!(mods && mods.hasIce);
+        const isLv2 = id => escalatedSet.has(id) && !backoffCurrSet.has(id) && !(fb.isFixRegression && fixRegSet.has(id));
+        const isBackoff = id => backoffCurrSet.has(id) || (fb.isFixRegression && fixRegSet.has(id));
         const isUnsafe = has("hitting_wall");
         const ab = ctx.actualBrain || null;
         const doneSigSet = new Set((fb && Array.isArray(fb.testedDoneSigs)) ? fb.testedDoneSigs : []);
@@ -9721,12 +9776,17 @@
 
         if (has("wobbly")) {
           const lv2 = isLv2("wobbly");
-          adj.smooth = Math.min(2.0, Math.max(0.5, adj.smooth + (lv2 ? 1.0 : 0.5)));
-          adj.strength = Math.max(0.03, adj.strength - (lv2 ? 0.02 : 0.01));
+          const bo = isBackoff("wobbly");
+          adj.smooth = bo
+            ? Math.min(hasIce ? 1.0 : 0.5, Math.max(0.5, adj.smooth))
+            : Math.min(2.0, Math.max(0.5, adj.smooth + (lv2 ? 1.0 : 0.5)));
+          adj.strength = Math.max(0.03, adj.strength - (bo ? 0.01 : (lv2 ? 0.02 : 0.01)));
           if (lv2) adj.crossover = Math.max(0, adj.crossover - 5);
           fieldNotes.push({
-            type: lv2 ? "lv2" : "normal",
-            text: `〰️ รถส่าย${lv2 ? " (ซ้ำรอบ 2 → เพิ่ม Smooth แรงขึ้น + ลด Crossover)" : ""} → Smooth steering เป็น ${fmtHalf(adj.smooth)} และลด Strength -${lv2 ? "0.02" : "0.01"}`
+            type: bo ? "backoff" : (lv2 ? "lv2" : "normal"),
+            text: bo
+              ? `〰️ รถส่าย (คุมเบาเพื่อไม่ให้รถช้าลง) → คง Smooth steering แค่ ${fmtHalf(adj.smooth)} (ถ้ายังช้ากว่า PB แนะนำไม่ต้องติ๊กส่าย ปล่อยส่ายนิดๆ เพื่อเอาเวลา)`
+              : `〰️ รถส่าย${lv2 ? " (ซ้ำรอบ 2 → เพิ่ม Smooth แรงขึ้น + ลด Crossover)" : ""} → Smooth steering เป็น ${fmtHalf(adj.smooth)} และลด Strength -${lv2 ? "0.02" : "0.01"}`
           });
           if (ab && !ab.steering && !isSlipTrack && !isHintPatchDone({ steering: true })) {
             brainHints.push(`เช็กสมองจริง: ตอนนี้ Steering = OFF — ถ้ายังส่ายอยู่ แนะนำเปิด Steering Sense = ON`);
@@ -9735,18 +9795,22 @@
 
         if (has("bad_line")) {
           const lv2 = isLv2("bad_line");
+          const bo = isBackoff("bad_line");
           adj.center = 0.0;
           adj.progress = lv2 ? 0.0 : Math.max(0.0, adj.progress - 0.5);
           if (!isUnsafe) adj.wall = Math.min(adj.wall, hasIce ? 1.0 : 0.5);
-          if ((phaseKey === "p1" || phaseKey === "p2") && !hasPlat) adj.road = Math.max(0.5, adj.road);
-          if (isSlipTrack) adj.smooth = Math.min(2.0, Math.max(0.5, adj.smooth + (lv2 ? 0.5 : 0.0)));
-          adj.rate = adj.rate + (lv2 ? 4 : 2);
-          adj.strength = adj.strength + (lv2 ? 0.04 : 0.02);
+          if ((phaseKey === "p1" || phaseKey === "p2") && !hasPlat && !bo) adj.road = Math.max(0.5, adj.road);
+          if (bo && !hasPlat) adj.road = 0.0;
+          if (isSlipTrack && !bo) adj.smooth = Math.min(2.0, Math.max(0.5, adj.smooth + (lv2 ? 0.5 : 0.0)));
+          adj.rate = adj.rate + (bo ? 1 : (lv2 ? 4 : 2));
+          adj.strength = adj.strength + (bo ? 0.01 : (lv2 ? 0.04 : 0.02));
           if (lv2) adj.crossover = Math.min(20, adj.crossover + 5);
           adj.elites = 1;
           fieldNotes.push({
-            type: lv2 ? "lv2" : "normal",
-            text: `🎯 โค้งบาน${lv2 ? " (ซ้ำรอบ 2 → เขย่าหาไลน์ใหม่แรงขึ้น)" : ""} → ปิด Stay centered = 0, ลด Progress${(phaseKey === "p1" || phaseKey === "p2") && !hasPlat ? ", เปิด Stay on road 0.5 ดึงเข้าถนน" : ""} และเพิ่ม Rate +${lv2 ? 4 : 2}% / Strength +${lv2 ? "0.04" : "0.02"}`
+            type: bo ? "backoff" : (lv2 ? "lv2" : "normal"),
+            text: bo
+              ? `🎯 โค้งบาน (ถอย Penalty กันรถช้าลง) → ปิด Stay on road = 0 และขยับ Rate +1% / Strength +0.01 แบบเบาแทน`
+              : `🎯 โค้งบาน${lv2 ? " (ซ้ำรอบ 2 → เขย่าหาไลน์ใหม่แรงขึ้น)" : ""} → ปิด Stay centered = 0, ลด Progress${(phaseKey === "p1" || phaseKey === "p2") && !hasPlat ? ", เปิด Stay on road 0.5 ดึงเข้าถนน" : ""} และเพิ่ม Rate +${lv2 ? 4 : 2}% / Strength +${lv2 ? "0.04" : "0.02"}`
           });
           if (ab && isSlipTrack) {
             const needSlp = !ab.slip && !isHintPatchDone({ slip: true });
@@ -9761,7 +9825,8 @@
           const lv2 = isLv2("mid_corner_brake");
           const bo = isBackoff("mid_corner_brake");
           if (!isUnsafe) adj.wall = bo ? Math.max(0.5, adj.wall - 0.5) : Math.min(adj.wall, hasIce ? 1.0 : 0.5);
-          if (!has("wobbly") && !hasIce && !bo) adj.smooth = 0.0;
+          if (!has("wobbly") && !hasIce) adj.smooth = 0.0;
+          if (!hasPlat) adj.road = 0.0;
           adj.center = 0.0;
           adj.speed = Math.min(2.0, adj.speed + (bo ? 0.5 : (lv2 ? 1.0 : 0.5)));
           adj.strength = adj.strength + (bo ? 0.01 : (lv2 ? 0.04 : 0.02));
@@ -9778,6 +9843,8 @@
           const spdAdd = bo ? 0.5 : (lv2 ? 1.5 : (adj.speed < 1.0 ? 1.0 : 0.5));
           adj.speed = Math.min(lv2 ? 3.0 : 2.5, adj.speed + spdAdd);
           adj.survival = 0.0;
+          if (!has("wobbly") && !hasIce) adj.smooth = 0.0;
+          if (!hasPlat) adj.road = 0.0;
           if (!isUnsafe && !bo) adj.wall = Math.max(0.5, adj.wall - 0.5);
           adj.strength = adj.strength + (bo ? 0.01 : (lv2 ? 0.04 : 0.02));
           if (lv2) adj.rate = adj.rate + 2;
@@ -9976,8 +10043,8 @@
         autoPhaseKey = (danteGuard && danteGuard.isRehearsal) ? "p2" : "p1";
       }
       else if (effectiveObsTags.includes("stuck_cant_finish") || (isDnfEval && feedback.neverFinishedYet)) autoPhaseKey = "p1";
-      else if ((stag >= 20 || feedback.isMicroCreep) && !feedback.shockExhausted && (evalTimeSec > 0 || (stagInfo && stagInfo.bestTime))) autoPhaseKey = "shock";
-      else if (gapGoldPct !== null && gapGoldPct <= 0.005) autoPhaseKey = "p3";
+      else if ((stag >= 20 || feedback.isMicroCreep) && !feedback.shockExhausted && !feedback.isFixRegression && (evalTimeSec > 0 || (stagInfo && stagInfo.bestTime))) autoPhaseKey = "shock";
+      else if ((((feedback.isFixRegression && stagInfo && stagInfo.bestTime > 0) ? (Math.min(evalTimeSec, stagInfo.bestTime) - refGold) / refGold : gapGoldPct) !== null) && (((feedback.isFixRegression && stagInfo && stagInfo.bestTime > 0) ? (Math.min(evalTimeSec, stagInfo.bestTime) - refGold) / refGold : gapGoldPct) <= 0.005)) autoPhaseKey = "p3";
       else if (gapGoldPct !== null && gapGoldPct <= 0.06) autoPhaseKey = "p2";
       else if (evalGen >= p1EndGen) {
         if (feedback.holdPhase1ForMomentum) {
@@ -10020,6 +10087,8 @@
           : `🛑 ครบโควตา Mini Shock 2 รอบแล้ว (${reasonTxt}) → หยุดเขย่าและดึงกลับ ${activePhaseKey === "p3" ? "Phase 3" : "Phase 2"} แล้ว (ดูสเปกถัดไปใน Bayesian Lab)`;
       } else if (activePhaseKey === "shock" && feedback.isMicroCreep && stag < 20) {
         res.note = `🐌 ตรวจพบอาการ Micro-creep (คืบแค่ -${feedback.creepDrop.toFixed(2)}s ใน ${feedback.creepGens} Gen • -${feedback.creepRatePer10Gen.toFixed(3)}s/10G) → สับเข้า Mini Shock${feedback.shockLevel >= 2 ? " Lv.2" : ""} อัตโนมัติเพื่อเขย่าหาไลน์ใหม่`;
+      } else if (feedback.isFixRegression && phaseOverride === "auto") {
+        res.note = `⚖️ เวลาช้าลง +${feedback.fixRegressionDelta.toFixed(2)}s หลังแก้อาการรอบก่อน → ถอย Penalty กลับสูตรฐานแล้ว (ปล่อยรันต่อ 1 ช่วงให้รถดึงเวลา PB กลับมาโดยยังไม่สั่ง Shock)`;
       } else if (momentumHeldP1 && activePhaseKey === "p1") {
         res.note = `🚀 เวลายังไหลลงแรง (-${feedback.dropPer10Gen.toFixed(2)}s / 10 Gen) → ชะลอ Phase 2 ไว้ก่อน ปล่อยรัน Phase 1 ต่อ`;
       }
@@ -10375,12 +10444,17 @@
           const hintHtml = (r.brainHints && r.brainHints.length > 0)
             ? `<div style="margin-top:4px;padding-top:5px;border-top:1px dashed rgba(192,132,252,0.35);color:#BAE6FD;font-size:0.74rem;">💡 ${r.brainHints.map(h => escapeHtml(h)).join(" • ")}</div>`
             : "";
-          const titleTxt = r.usingLoggedCarryover
-            ? `🔧 ปรับแก้จากอาการรอบ Gen ${r.evalGen} (ล้างช่องอาการรอ Gen ถัดไปแล้ว)`
-            : `🔧 ปรับแก้หน้างานสด (${r.activeObs.length} อาการ)`;
-          const clearBtnHtml = r.usingLoggedCarryover
-            ? `<button type="button" class="secondary" style="padding:3px 9px;font-size:0.7rem;" onclick="clearLoggedFixCarryover()">ล้าง</button>`
-            : `<button type="button" class="secondary" style="padding:3px 9px;font-size:0.7rem;" onclick="clearObservations()">ล้างอาการ</button>`;
+          const isPureFixReg = r.activeObs.length === 0 && r.feedback && r.feedback.isFixRegression;
+          const titleTxt = isPureFixReg
+            ? `⚖️ ถอยค่าอัตโนมัติ (Fix Regression หลังแก้อาการรอบก่อน)`
+            : (r.usingLoggedCarryover
+                ? `🔧 ปรับแก้จากอาการรอบ Gen ${r.evalGen} (ล้างช่องอาการรอ Gen ถัดไปแล้ว)`
+                : `🔧 ปรับแก้หน้างานสด (${r.activeObs.length} อาการ)`);
+          const clearBtnHtml = isPureFixReg
+            ? ``
+            : (r.usingLoggedCarryover
+                ? `<button type="button" class="secondary" style="padding:3px 9px;font-size:0.7rem;" onclick="clearLoggedFixCarryover()">ล้าง</button>`
+                : `<button type="button" class="secondary" style="padding:3px 9px;font-size:0.7rem;" onclick="clearObservations()">ล้างอาการ</button>`);
           const listHtml = r.fieldNotes.map(item => {
             const obj = typeof item === "string" ? { type: "normal", text: item } : item;
             const prefix = obj.type === "lv2" ? `<span class="lv2-badge">Lv.2 AUTO</span>`
@@ -11106,11 +11180,21 @@
         const v10 = (dt / dg) * 10;
         const gapRem = Math.max(0.03, prev.time - (targetSec || refGold * 0.98));
         const expV10 = Math.max(0.010, Math.min(0.15, gapRem * 0.22));
+        const regThresh = calcRegressionThreshold(refGold || 10.0);
+        const prevNorm = Array.isArray(prev.tags) ? prev.tags.map(normalizeObsTagId).filter(Boolean) : [];
+        const prevWasPenaltyFix = prevNorm.some(t => t === "wobbly" || t === "bad_line" || t === "hitting_wall")
+          || !!(prev.recParams && prev.prevParams && (
+            (prev.recParams.smooth > prev.prevParams.smooth + 0.1) ||
+            (prev.recParams.road > prev.prevParams.road + 0.1) ||
+            (prev.recParams.wall > prev.prevParams.wall + 0.1)
+          ));
+        const isSlower = dt <= -regThresh;
         transitions.push({
           dg, dt, v10,
           success: dt >= 0.005,
           strong: v10 >= expV10,
-          regressed: dt <= -0.05,
+          regressed: isSlower && !prevWasPenaltyFix,
+          fitnessShift: isSlower && prevWasPenaltyFix,
           r: prev.recParams ? prev.recParams.rate : null,
           s: prev.recParams ? prev.recParams.strength : null
         });
@@ -11164,18 +11248,23 @@
         const recent = transitions.slice(-4);
         let wSum = 0, sSum = 0, stSum = 0, regSum = 0;
         recent.forEach((tr, idx) => {
-          const wt = Math.pow(1.45, idx);
+          const wt = tr.fitnessShift ? (Math.pow(1.45, idx) * 0.25) : Math.pow(1.45, idx);
           wSum += wt;
           if (tr.success) sSum += wt;
           if (tr.strong) stSum += wt;
           if (tr.regressed) regSum += wt;
         });
-        sr = sSum / wSum;
-        strongSr = stSum / wSum;
-        const regRate = regSum / wSum;
+        sr = wSum > 0 ? (sSum / wSum) : 0;
+        strongSr = wSum > 0 ? (stSum / wSum) : 0;
+        const regRate = wSum > 0 ? (regSum / wSum) : 0;
         const lastTr = recent[recent.length - 1];
 
-        if (regRate >= 0.35 && lastTr.regressed) {
+        if (lastTr.fitnessShift) {
+          // Slowdown immediately after applying a handling/line penalty -> Fitness shifted, NOT over-mutation!
+          multK = 1.0;
+          multS = 1.0;
+          reasonParts.push(`เวลาถอยหลังใส่ Penalty รอบก่อน → คง Rate/Str (ถอย Penalty กลับสูตรฐาน)`);
+        } else if (regRate >= 0.35 && lastTr.regressed) {
           // Over-mutating / breaking genomes -> cut Rate harder than Strength
           multK = 0.86;
           multS = 0.92;
