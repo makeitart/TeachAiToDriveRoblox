@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.2</title>
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.2.1</title>
   <style>
     :root {
       --bg: #0F172A;
@@ -3063,8 +3063,8 @@
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.2</h1>
-        <p>กริด 16×16 • 1-Screen Live Cockpit • 4-Tab Brain Lab &amp; WR Analytics • Post-Shock Settle • Instant Live-Preview &amp; Full QA • Release 3.2</p>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.2.1</h1>
+        <p>กริด 16×16 • 1-Screen Live Cockpit • 4-Tab Brain Lab &amp; WR Analytics • Post-Shock Settle • Instant Live-Preview &amp; Full QA • Anti-Shock-Loop Cooldown &amp; Lifetime Cap • Release 3.2.1</p>
       </div>
       <div class="header-actions">
         <button type="button" id="undoPillBtn" class="undo-pill" onclick="restoreLastUndoSnapshot()" title="กู้คืนข้อมูลล่าสุดที่เพิ่งลบ/ล้างแบบ Lossless">↩️ กู้คืนล่าสุด</button>
@@ -3911,7 +3911,7 @@
     // =========================================================================
     // 1. CONSTANTS: 6 SURFACES & 21 TRACK PIECES (EXACT ARC LENGTHS + FINISH)
     // =========================================================================
-    const APP_VERSION = "Release 3.2";
+    const APP_VERSION = "Release 3.2.1";
     const GRID_COLS = 16;
     const GRID_ROWS = 16;
     const CELL = 40;
@@ -9212,10 +9212,23 @@
         creepRatePer10Gen < minCreepRate
       );
 
-      // 2. Smart Shock Counter since latest PB (or since anchorGen when Micro-Creep is active!)
+      // 2. Smart Shock Counter (Release 3.2.1: BOTH plateau counter + lifetime cap + strict cooldown to kill Shock loops!)
       const justBrokePB = (stagInfo && stagInfo.status === "pb") || (timeSec > 0 && stag === 0);
       const bestGen = (stagInfo && stagInfo.bestGen !== null) ? stagInfo.bestGen : 0;
-      const shockRefGen = isMicroCreep ? anchorGen : bestGen;
+      const maxTotalShocks = model === "Dante" ? 4 : 3;
+
+      let totalShocksInRun = 0;
+      let lastShockGenOverall = -999;
+      for (const l of priorLogs) {
+        const isShockRow = l.phaseKey === "shock" || (typeof l.summary === "string" && l.summary.startsWith("Mini Shock"));
+        if (isShockRow && l.gen - lastShockGenOverall >= 5) {
+          totalShocksInRun++;
+          lastShockGenOverall = l.gen;
+        }
+      }
+      const gensSinceLastShock = lastShockGenOverall >= 0 ? Math.max(0, gen - lastShockGenOverall) : 999;
+
+      const shockRefGen = isMicroCreep ? Math.min(anchorGen, bestGen || anchorGen) : bestGen;
       const logsSinceRef = (!isMicroCreep && justBrokePB) ? [] : priorLogs.filter(l => l.gen > shockRefGen);
       let shockCyclesSincePB = 0;
       let lastShockGen = -999;
@@ -9263,6 +9276,13 @@
       ));
       const justExitedShock = !!(lastPriorWasShock && gen > (Number(lastPriorLog.gen) || 0));
       const postShockSettle = !!(justExitedShock && !justBrokePB);
+      const postShockBreakout = !!(justExitedShock && justBrokePB);
+      const minShockCooldown = (model === "Dante" || effectiveW > 110) ? 30 : 25;
+      const shockCooldownActive = !!(
+        justExitedShock ||
+        (totalShocksInRun > 0 && gensSinceLastShock < minShockCooldown) ||
+        (isMicroCreep && justBrokePB && totalShocksInRun > 0 && gensSinceLastShock < 40)
+      );
 
       const regThreshold = calcRegressionThreshold(track.gold || 10.0);
       const prevPenaltyFixTags = lastPriorNormTags.filter(t => t === "wobbly" || t === "bad_line" || t === "hitting_wall");
@@ -9289,16 +9309,17 @@
         !justBrokePB &&
         !justExitedShock &&
         !isFixRegression &&
-        shockCyclesSincePB >= 1 &&
+        (shockCyclesSincePB >= 1 || totalShocksInRun >= 2) &&
         (stag >= 20 || isMicroCreep) &&
         lastStepDrop < 0.005
       );
-      const shockLevel = (shockCyclesSincePB >= 1 || stag >= 35 || (isMicroCreep && creepGens >= 65 && shockCyclesSincePB >= 1)) ? 2 : 1;
+      const hitShockQuota = (shockCyclesSincePB >= 2) || (totalShocksInRun >= maxTotalShocks);
+      const shockLevel = (shockCyclesSincePB >= 1 || totalShocksInRun >= (maxTotalShocks - 1) || stag >= 35 || (isMicroCreep && creepGens >= 65 && totalShocksInRun >= 1)) ? 2 : 1;
       const shockExhausted = earlyStopShock1 || (
         !justExitedShock &&
         !isFixRegression &&
         (isMicroCreep || (!justBrokePB && stag >= 20)) &&
-        shockCyclesSincePB >= 2
+        hitShockQuota
       );
 
       // 3. Observation Escalation (Lv.2) & Over-correction Back-off
@@ -9377,12 +9398,12 @@
           auditIssues.push({
             sev: "crit",
             isCeiling: true,
-            text: `สมอง ${layerDesc} ตันที่ PB ${pbDisplayStr} (ช้ากว่า Gold${gapSecTxt} • Shock ${shockCyclesSincePB} รอบ) → ${labPointer}`
+            text: `สมอง ${layerDesc} ตันที่ PB ${pbDisplayStr} (ช้ากว่า Gold${gapSecTxt} • Shock รวม ${Math.max(shockCyclesSincePB, totalShocksInRun)} รอบ) → ${labPointer}`
           });
         } else if (stillNotAtTarget) {
           const fastFailNote = earlyStopShock1
             ? `⚡ Early-Stop หลังพักฟื้นจาก Shock 1: สมอง ${layerDesc} ทำ PB ดีสุด ${pbDisplayStr} (ยังไม่แซงแชมป์คลัง ${fmtTime(bestArchivePb)}) → ตัดจบไม่ต้องรอ Shock 2 แล้ว${labPointer}`
-            : `สมอง ${layerDesc} อิ่มตัวที่ PB ${pbDisplayStr} (Shock ${shockCyclesSincePB} รอบ / ${stuckDesc}) → ปิดจ๊อบ หรือ${labPointer}`;
+            : `สมอง ${layerDesc} อิ่มตัวที่ PB ${pbDisplayStr} (Shock รวม ${Math.max(shockCyclesSincePB, totalShocksInRun)} รอบ / ${stuckDesc}) → ปิดจ๊อบ หรือ${labPointer}`;
           auditIssues.push({
             sev: "warn",
             isCeiling: true,
@@ -9533,6 +9554,10 @@
         minCreepRate: Number(minCreepRate.toFixed(4)),
         isMicroCreep,
         shockCyclesSincePB,
+        totalShocksInRun,
+        maxTotalShocks,
+        gensSinceLastShock,
+        shockCooldownActive,
         shockLevel,
         shockExhausted,
         earlyStopShock1,
@@ -9540,6 +9565,7 @@
         testedDoneSigs: Array.from(testedDoneMap.keys()),
         justExitedShock,
         postShockSettle,
+        postShockBreakout,
         activeBestTime,
         activeBestGen,
         regThreshold,
@@ -10362,8 +10388,8 @@
         autoPhaseKey = (danteGuard && danteGuard.isRehearsal) ? "p2" : "p1";
       }
       else if (effectiveObsTags.includes("stuck_cant_finish") || (isDnfEval && feedback.neverFinishedYet)) autoPhaseKey = "p1";
-      else if ((stag >= 20 || feedback.isMicroCreep) && !feedback.shockExhausted && !feedback.isFixRegression && !feedback.postShockSettle && (evalTimeSec > 0 || (stagInfo && stagInfo.bestTime))) autoPhaseKey = "shock";
-      else if (((((feedback.isFixRegression || feedback.postShockSettle) && stagInfo && stagInfo.bestTime > 0) ? (Math.min(evalTimeSec, stagInfo.bestTime) - refGold) / refGold : gapGoldPct) !== null) && ((((feedback.isFixRegression || feedback.postShockSettle) && stagInfo && stagInfo.bestTime > 0) ? (Math.min(evalTimeSec, stagInfo.bestTime) - refGold) / refGold : gapGoldPct) <= 0.005)) autoPhaseKey = "p3";
+      else if ((stag >= 20 || feedback.isMicroCreep) && !feedback.shockExhausted && !feedback.isFixRegression && !feedback.shockCooldownActive && (evalTimeSec > 0 || (stagInfo && stagInfo.bestTime))) autoPhaseKey = "shock";
+      else if (((((feedback.isFixRegression || feedback.justExitedShock) && stagInfo && stagInfo.bestTime > 0) ? (Math.min(evalTimeSec, stagInfo.bestTime) - refGold) / refGold : gapGoldPct) !== null) && ((((feedback.isFixRegression || feedback.justExitedShock) && stagInfo && stagInfo.bestTime > 0) ? (Math.min(evalTimeSec, stagInfo.bestTime) - refGold) / refGold : gapGoldPct) <= 0.005)) autoPhaseKey = "p3";
       else if (gapGoldPct !== null && gapGoldPct <= 0.06) autoPhaseKey = "p2";
       else if (evalGen >= p1EndGen) {
         if (feedback.holdPhase1ForMomentum) {
@@ -10410,6 +10436,8 @@
         res.note = `🐌 ตรวจพบอาการ Micro-creep (คืบแค่ -${feedback.creepDrop.toFixed(2)}s ใน ${feedback.creepGens} Gen • -${feedback.creepRatePer10Gen.toFixed(3)}s/10G) → สับเข้า Mini Shock${feedback.shockLevel >= 2 ? " Lv.2" : ""} อัตโนมัติเพื่อเขย่าหาไลน์ใหม่`;
       } else if (feedback.isFixRegression && phaseOverride === "auto") {
         res.note = `⚖️ เวลาช้าลง +${feedback.fixRegressionDelta.toFixed(2)}s หลังแก้อาการรอบก่อน → ถอย Penalty กลับสูตรฐานแล้ว ปล่อยรันต่อ 1 ช่วงให้รถดึง PB กลับมา`;
+      } else if (feedback.postShockBreakout && phaseOverride === "auto") {
+        res.note = `🔥 หลุดหลุมจาก Mini Shock แล้ว! ดึงกลับ ${activePhaseKey === "p3" ? "Phase 3" : "Phase 2"} เพื่อขัดไลน์ใหม่ต่อ (เข้าช่วงพักคูลดาวน์ไม่เขย่าซ้ำติดกัน)`;
       } else if (feedback.postShockSettle && phaseOverride === "auto") {
         res.note = `✨ เพิ่งออกจาก Mini Shock → ดึงกลับ ${activePhaseKey === "p3" ? "Phase 3" : "Phase 2"} แล้ว ปล่อยรัน 1 ช่วงให้ไลน์นิ่งและดึงเวลา PB คืนมาก่อนค่อยประเมินต่อ`;
       } else if (momentumHeldP1 && activePhaseKey === "p1") {
@@ -10440,7 +10468,7 @@
         ? ` | Dante Guard Lv.${danteGuard.level} (จำสนามอื่น ${danteGuard.otherMastered} สนาม${danteGuard.isRehearsal ? ", Rehearsal" : ""})`
         : "";
       const creepMath = feedback.isMicroCreep ? ` | 🐌 MicroCreep (${feedback.creepGens}G, -${feedback.creepRatePer10Gen.toFixed(3)}s/10G < ${feedback.minCreepRate.toFixed(3)})` : "";
-      const fbLine = `Feedback Loop: Velocity ${feedback.dropPer10Gen >= 0 ? "-" : "+"}${Math.abs(feedback.dropPer10Gen).toFixed(2)}s/10Gen | Shock Cycles ${feedback.shockCyclesSincePB}${feedback.shockExhausted ? " [STOP]" : ""}${creepMath} | Next Coach Gen: ${coachSched.targetGen} (${coachSched.reason})${dgNote}\n`;
+      const fbLine = `Feedback Loop: Velocity ${feedback.dropPer10Gen >= 0 ? "-" : "+"}${Math.abs(feedback.dropPer10Gen).toFixed(2)}s/10Gen | Shock ${feedback.totalShocksInRun}/${feedback.maxTotalShocks} (Plateau ${feedback.shockCyclesSincePB})${feedback.shockExhausted ? " [STOP]" : (feedback.shockCooldownActive ? " [COOLDOWN]" : "")}${creepMath} | Next Coach Gen: ${coachSched.targetGen} (${coachSched.reason})${dgNote}\n`;
       const obsLine = effectiveObsTags.length > 0
         ? `On-Site Fix: ${effectiveObsTags.map(id => (OBSERVATIONS.find(o => o.id === id) || {}).short || id).join(", ")}${obsCommentText.trim() ? ` ("${obsCommentText.trim()}")` : ""}\n`
         : "";
@@ -10545,6 +10573,8 @@
           if (stagLiveH) {
             if (fbL.isFixRegression) {
               stagLiveH.textContent = `⚖️ ถอย +${fbL.fixRegressionDelta.toFixed(2)}s หลังแก้ Penalty (รอฟื้น)`;
+            } else if (fbL.postShockBreakout) {
+              stagLiveH.textContent = `🔥 หลุดหลุมหลัง Shock!`;
             } else if (fbL.postShockSettle) {
               stagLiveH.textContent = `✨ กำลังฟื้นหลัง Mini Shock`;
             } else if (isCreepAlert) {
@@ -10640,7 +10670,8 @@
       if (dBanner) {
         const velStr = fb.priorCount > 0 ? `${fb.dropPer10Gen >= 0 ? "-" : "+"}${Math.abs(fb.dropPer10Gen).toFixed(2)}s/10G` : "";
         const pbMini = (fb.activeBestTime !== null && fb.activeBestTime !== undefined) ? `PB ${fmtTime(fb.activeBestTime)}` : "";
-        const metaStr = [pbMini, velStr, fb.shockCyclesSincePB > 0 ? `Shock ${fb.shockCyclesSincePB}/2` : null].filter(Boolean).join(" • ");
+        const shockMeta = fb.totalShocksInRun > 0 ? `Shock รวม ${fb.totalShocksInRun}/${fb.maxTotalShocks}` : null;
+        const metaStr = [pbMini, velStr, shockMeta].filter(Boolean).join(" • ");
         const previewTagHtml = r.isLivePreview
           ? `<span class="preview-pill">👁️ พรีวิว Gen ${r.inputGen} • กด Enter บันทึก</span>`
           : "";
@@ -10677,7 +10708,9 @@
           // Priority 2: Mini Shock Active
           bCls = "crit";
           const creepTag = (fb.isMicroCreep && r.stag < 20) ? ` (Micro-creep ${fb.creepGens}G)` : "";
-          titleHtml = `${previewTagHtml}⚡ Mini Shock${fb.shockLevel >= 2 ? " Lv.2 (รอบสุดท้าย)" : " (รอบ 1/2)"}${creepTag} — เขย่าถึง Gen ${nextG} แล้วดึงกลับ Phase 3`;
+          const nextShockIdx = fb.totalShocksInRun + 1;
+          const isFinalShock = fb.shockLevel >= 2 || nextShockIdx >= fb.maxTotalShocks;
+          titleHtml = `${previewTagHtml}⚡ Mini Shock รอบ ${nextShockIdx}/${fb.maxTotalShocks}${isFinalShock ? " (Lv.2 รอบสุดท้าย)" : ""}${creepTag} — เขย่าถึง Gen ${nextG} แล้วดึงกลับ Phase 3`;
           const p3 = r.p3Preview;
           const p3Mini = `Phase 3 เตรียมดึงกลับ: Wall ${fmtHalf(p3.penalties[2].val)} • Rate ${p3.rate}% • Str ${p3.strength.toFixed(2)} • Cross ${p3.crossover}%`;
           bodyHtml = `<div class="decision-sub">${p3Mini}</div>`;
@@ -10708,13 +10741,23 @@
               ? `<button type="button" class="secondary" style="padding:2px 8px;font-size:0.69rem;" onclick="clearLoggedFixCarryover()">ล้างสูตรแก้</button>`
               : `<button type="button" class="secondary" style="padding:2px 8px;font-size:0.69rem;" onclick="clearObservations()">ล้างอาการ</button>`;
           }
+        } else if (fb.postShockBreakout) {
+          // Priority 4a: Post-Shock Breakout (improved right out of Shock -> consolidate in Phase 3, never re-shock!)
+          bCls = "ok";
+          titleHtml = `${previewTagHtml}🔥 หลุดหลุมจาก Mini Shock! ดึงกลับ ${r.phaseKey === "p3" ? "Phase 3" : "Phase 2"} แล้ว ปล่อยรันถึง Gen ${nextG} เพื่อขัดไลน์ใหม่`;
+          bodyHtml = `<div class="decision-sub">พักคูลดาวน์ไม่เขย่าซ้ำติดกัน — ปล่อยให้สไลเดอร์ละเอียดเก็บเสี้ยววินาทีจากไลน์ใหม่ก่อน</div>`;
         } else if (fb.postShockSettle) {
-          // Priority 4: Post-Shock Settle Round
+          // Priority 4b: Post-Shock Settle Round
           bCls = "info";
           titleHtml = `${previewTagHtml}✨ พักฟื้นหลัง Mini Shock → ดึงกลับ ${r.phaseKey === "p3" ? "Phase 3" : "Phase 2"} แล้ว ปล่อยรันถึง Gen ${nextG} ให้ไลน์เข้าที่`;
           if (fb.activeBestTime !== null && fb.activeBestTime !== undefined) {
             bodyHtml = `<div class="decision-sub">รอให้รถดึงเวลา PB (${fmtTime(fb.activeBestTime)} @G${fb.activeBestGen || 0}) กลับมาหรือทุบสถิติใหม่ก่อนค่อยประเมินรอบถัดไป</div>`;
           }
+        } else if (fb.shockCooldownActive && (r.stag >= 20 || fb.isMicroCreep)) {
+          // Priority 4c: Active Cooldown after Shock (prevents Micro-Creep ping-ponging back into Shock)
+          bCls = "ok";
+          titleHtml = `${previewTagHtml}🟢 พักคูลดาวน์หลัง Shock — คง ${r.phaseKey === "p3" ? "Phase 3" : "Phase 2"} ขัดไลน์ต่อถึง Gen ${nextG}`;
+          bodyHtml = `<div class="decision-sub">เพิ่งเขย่าไปเมื่อ ${fb.gensSinceLastShock} Gen ก่อน (Shock รวม ${fb.totalShocksInRun}/${fb.maxTotalShocks}) — ปล่อยขัดละเอียดก่อนยังไม่เขย่าซ้ำ</div>`;
         } else if (fb.auditIssues && fb.auditIssues.length > 0 && fb.worstSev !== "ok") {
           // Priority 5: Non-ceiling Sensor Audit Suggestion
           bCls = fb.worstSev === "crit" ? "crit" : "warn";
