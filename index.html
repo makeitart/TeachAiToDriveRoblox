@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.2.1</title>
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.2.2</title>
   <style>
     :root {
       --bg: #0F172A;
@@ -3063,8 +3063,8 @@
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.2.1</h1>
-        <p>กริด 16×16 • 1-Screen Live Cockpit • 4-Tab Brain Lab &amp; WR Analytics • Post-Shock Settle • Instant Live-Preview &amp; Full QA • Anti-Shock-Loop Cooldown &amp; Lifetime Cap • Release 3.2.1</p>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.2.2</h1>
+        <p>กริด 16×16 • 1-Screen Live Cockpit • 4-Tab Brain Lab &amp; WR Analytics • Post-Shock Settle • Instant Live-Preview &amp; Full QA • Anti-Shock-Loop Cooldown &amp; Lifetime Cap • Smart Climbing Micro-Creep Guard • Release 3.2.2</p>
       </div>
       <div class="header-actions">
         <button type="button" id="undoPillBtn" class="undo-pill" onclick="restoreLastUndoSnapshot()" title="กู้คืนข้อมูลล่าสุดที่เพิ่งลบ/ล้างแบบ Lossless">↩️ กู้คืนล่าสุด</button>
@@ -3911,7 +3911,7 @@
     // =========================================================================
     // 1. CONSTANTS: 6 SURFACES & 21 TRACK PIECES (EXACT ARC LENGTHS + FINISH)
     // =========================================================================
-    const APP_VERSION = "Release 3.2.1";
+    const APP_VERSION = "Release 3.2.2";
     const GRID_COLS = 16;
     const GRID_ROWS = 16;
     const CELL = 40;
@@ -9126,6 +9126,23 @@
       return Number(Math.max(0.02, Math.min(0.08, g * 0.0028)).toFixed(3));
     }
 
+    function countShockBlocks(rows) {
+      let count = 0;
+      let prevWasShock = false;
+      let lastShockGen = -999;
+      for (const l of (rows || [])) {
+        const isShockRow = l.phaseKey === "shock" || (typeof l.summary === "string" && l.summary.startsWith("Mini Shock"));
+        if (isShockRow) {
+          if (!prevWasShock && l.gen - lastShockGen >= 5) {
+            count++;
+          }
+          lastShockGen = l.gen;
+        }
+        prevWasShock = isShockRow;
+      }
+      return { count, lastShockGen };
+    }
+
     function evaluateClosedLoopFeedback(params) {
       const { track, model, gen, timeSec, stag, stagInfo, effectiveW, effectivePop, gapGoldPct, gapTargetPct, targetSec, activeObs, actualBrain } = params;
       const allLogs = loadLogsForId(track.id);
@@ -9199,46 +9216,39 @@
         }
         if (pt.time < runningBestTime) runningBestTime = pt.time;
       }
+      const justBrokePB = (stagInfo && stagInfo.status === "pb") || (timeSec > 0 && stag === 0);
       const creepGens = (series.length >= 2 && timeSec > 0) ? Math.max(0, gen - anchorGen) : 0;
       const creepDrop = (series.length >= 2 && timeSec > 0) ? Math.max(0, anchorTime - timeSec) : 0;
       const creepRatePer10Gen = creepGens > 0 ? (creepDrop / creepGens) * 10 : 0;
       const minCreepRate = Math.max(0.008, (anchorTime || timeSec || 6.5) * 0.0012);
+      // Release 3.2.2: If the car is CURRENTLY dropping at a healthy pace (e.g. -0.01s/10G), do NOT false-trigger Micro-Creep from an old anchor!
+      const lastStepRate10 = lastStepGens > 0 ? (lastStepDrop / lastStepGens) * 10 : 0;
+      const activelyClimbing = !!(
+        justBrokePB &&
+        (lastStepRate10 >= minCreepRate - 0.0005 || dropPer10Gen >= minCreepRate - 0.0005)
+      );
       const isMicroCreep = !!(
         timeSec > 0 &&
         stillNotAtTarget &&
         gapGoldPct !== null &&
         gapGoldPct <= 0.06 &&
         creepGens >= 40 &&
-        creepRatePer10Gen < minCreepRate
+        creepRatePer10Gen < minCreepRate &&
+        !activelyClimbing
       );
 
-      // 2. Smart Shock Counter (Release 3.2.1: BOTH plateau counter + lifetime cap + strict cooldown to kill Shock loops!)
-      const justBrokePB = (stagInfo && stagInfo.status === "pb") || (timeSec > 0 && stag === 0);
+      // 2. Smart Shock Counter (Release 3.2.2: consecutive Shock rows = 1 Shock block, plus lifetime cap + cooldown)
       const bestGen = (stagInfo && stagInfo.bestGen !== null) ? stagInfo.bestGen : 0;
       const maxTotalShocks = model === "Dante" ? 4 : 3;
 
-      let totalShocksInRun = 0;
-      let lastShockGenOverall = -999;
-      for (const l of priorLogs) {
-        const isShockRow = l.phaseKey === "shock" || (typeof l.summary === "string" && l.summary.startsWith("Mini Shock"));
-        if (isShockRow && l.gen - lastShockGenOverall >= 5) {
-          totalShocksInRun++;
-          lastShockGenOverall = l.gen;
-        }
-      }
+      const allShockBlocks = countShockBlocks(priorLogs);
+      const totalShocksInRun = allShockBlocks.count;
+      const lastShockGenOverall = allShockBlocks.lastShockGen;
       const gensSinceLastShock = lastShockGenOverall >= 0 ? Math.max(0, gen - lastShockGenOverall) : 999;
 
       const shockRefGen = isMicroCreep ? Math.min(anchorGen, bestGen || anchorGen) : bestGen;
       const logsSinceRef = (!isMicroCreep && justBrokePB) ? [] : priorLogs.filter(l => l.gen > shockRefGen);
-      let shockCyclesSincePB = 0;
-      let lastShockGen = -999;
-      for (const l of logsSinceRef) {
-        const isShockRow = l.phaseKey === "shock" || (typeof l.summary === "string" && l.summary.startsWith("Mini Shock"));
-        if (isShockRow && l.gen - lastShockGen >= 5) {
-          shockCyclesSincePB++;
-          lastShockGen = l.gen;
-        }
-      }
+      const shockCyclesSincePB = countShockBlocks(logsSinceRef).count;
       // Release 2.3+ / 3.0.1: Read Archive once for Hyperband Early-Stopping & duplicate-suggestion guard
       const archTargetSec = targetSec || track.wr || calcDefaultWrTarget(track.gold);
       const archSameModel = loadTrialsForId(track.id)
@@ -12400,14 +12410,13 @@
       });
       if (pb === null && maxGen < 20) return null;
 
-      let shockCount = 0, lastShockG = -999, maxStag = 0, dnfCount = 0;
+      let maxStag = 0, dnfCount = 0;
       modelLogs.forEach(l => {
         const stg = Number(l.stag) || 0;
         if (stg > maxStag) maxStag = stg;
         if (l.dnf || !l.time || l.time <= 0) dnfCount++;
-        const isShock = l.phaseKey === "shock" || (typeof l.summary === "string" && l.summary.startsWith("Mini Shock"));
-        if (isShock && l.gen - lastShockG >= 5) { shockCount++; lastShockG = l.gen; }
       });
+      const shockCount = countShockBlocks(modelLogs).count;
       const endStag = Number(modelLogs[modelLogs.length - 1].stag) || 0;
       const dnfRatio = Number((dnfCount / Math.max(1, modelLogs.length)).toFixed(2));
       let stopReason = "normal";
@@ -12760,17 +12769,13 @@
       const earlyTime = earlyTimed.length > 0 ? Math.min(...earlyTimed.map(l => l.time)) : null;
       const maxGen = Math.max(...modelLogs.map(l => Number(l.gen) || 0));
 
-      let shockCount = 0, lastShockG = -999, maxStag = 0, dnfCount = 0;
+      let maxStag = 0, dnfCount = 0;
       modelLogs.forEach(l => {
         const stg = Number(l.stag) || 0;
         if (stg > maxStag) maxStag = stg;
         if (l.dnf || !l.time || l.time <= 0) dnfCount++;
-        const isShock = l.phaseKey === "shock" || (typeof l.summary === "string" && l.summary.startsWith("Mini Shock"));
-        if (isShock && l.gen - lastShockG >= 5) {
-          shockCount++;
-          lastShockG = l.gen;
-        }
       });
+      const shockCount = countShockBlocks(modelLogs).count;
       const endStag = Number(modelLogs[modelLogs.length - 1].stag) || 0;
       const dnfRatio = Number((dnfCount / Math.max(1, modelLogs.length)).toFixed(2));
 
