@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.1</title>
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.2</title>
   <style>
     :root {
       --bg: #0F172A;
@@ -1961,11 +1961,21 @@
 
     .chart-wrap-v20 {
       width: 100%;
-      height: 122px;
+      height: 380px;
       background: var(--surface-dark);
       border: 1px solid var(--border-soft);
-      border-radius: 11px;
-      padding: 6px;
+      border-radius: 12px;
+      padding: 6px 8px;
+      overflow-x: auto;
+    }
+    .chart-wrap-v20 svg {
+      display: block;
+      width: 100%;
+      min-width: 680px;
+      height: 100%;
+    }
+    @media (max-width: 720px) {
+      .chart-wrap-v20 { height: 310px; }
     }
 
     .log-drawer {
@@ -2904,6 +2914,24 @@
       color: var(--text);
       line-height: 1.35;
     }
+    .preview-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 7px;
+      margin-right: 6px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.22);
+      border: 1px solid rgba(245, 158, 11, 0.6);
+      color: #FDE68A;
+      font-size: 0.67rem;
+      font-weight: 800;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    .decision-banner.is-preview {
+      border-style: dashed;
+    }
     .decision-meta {
       font-size: 0.71rem;
       color: var(--muted);
@@ -3035,8 +3063,8 @@
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.1</h1>
-        <p>กริด 16×16 • 1-Screen Live Cockpit • 4-Tab Brain Lab &amp; WR Analytics • Post-Shock Settle • Release 3.1</p>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.2</h1>
+        <p>กริด 16×16 • 1-Screen Live Cockpit • 4-Tab Brain Lab &amp; WR Analytics • Post-Shock Settle • Instant Live-Preview &amp; Full QA • Release 3.2</p>
       </div>
       <div class="header-actions">
         <button type="button" id="undoPillBtn" class="undo-pill" onclick="restoreLastUndoSnapshot()" title="กู้คืนข้อมูลล่าสุดที่เพิ่งลบ/ล้างแบบ Lossless">↩️ กู้คืนล่าสุด</button>
@@ -3609,12 +3637,17 @@
             <span class="chart-legend-item"><span class="chart-legend-swatch" style="background:#38BDF8;"></span>รอบปัจจุบัน</span>
           </div>
           <div class="btn-row" style="gap:6px;">
+            <div class="cadence-pills" title="โหมดสเกลแกน Y ของกราฟ (สลับระหว่างครบ 4 เหรียญตัดแกน กับ ซูมละเอียดโซน WR)">
+              <button type="button" id="chartScaleAuto" class="cadence-pill active" onclick="setChartScaleMode('auto')">✨ Auto</button>
+              <button type="button" id="chartScaleBroken" class="cadence-pill" onclick="setChartScaleMode('broken')">🏅 4 เหรียญ</button>
+              <button type="button" id="chartScaleZoom" class="cadence-pill" onclick="setChartScaleMode('zoom')">🔍 ซูม WR</button>
+            </div>
             <button type="button" id="overlayTrialsBtn" class="desc-toggle-pill on" onclick="toggleChartOverlay()" title="ซ้อนเส้นกราฟสมองเก่าที่เก็บไว้ในคลังทดลองเพื่อเทียบความเร็วการเรียนรู้">📈 ซ้อนกราฟสมองเก่า</button>
             <button type="button" class="warn" style="padding:4px 10px;font-size:0.72rem;" onclick="archiveCurrentRunAndReset()" title="บันทึกรอบที่กำลังรันเข้าคลังทดลอง (ให้ Bayesian Optimizer เรียนรู้) แล้วล้าง Active Log พร้อมเริ่มสมองตัวใหม่">📦 เก็บเข้าคลัง &amp; เริ่มสมองใหม่</button>
           </div>
         </div>
         <div class="chart-wrap-v20">
-          <svg id="progressChart" viewBox="0 0 800 116" width="100%" height="100%" preserveAspectRatio="none"></svg>
+          <svg id="progressChart" viewBox="0 0 1120 380" width="100%" height="100%" preserveAspectRatio="xMidYMid meet"></svg>
         </div>
 
         <details id="logTableDetails" class="log-drawer">
@@ -3878,7 +3911,7 @@
     // =========================================================================
     // 1. CONSTANTS: 6 SURFACES & 21 TRACK PIECES (EXACT ARC LENGTHS + FINISH)
     // =========================================================================
-    const APP_VERSION = "Release 3.1";
+    const APP_VERSION = "Release 3.2";
     const GRID_COLS = 16;
     const GRID_ROWS = 16;
     const CELL = 40;
@@ -4065,8 +4098,10 @@
     const ARCHIVE_KEY_PREFIX = "dv_console_trials_";
     const OPT_PREF_KEY     = "dv_console_opt_enabled";
     const OVERLAY_PREF_KEY = "dv_console_chart_overlay";
+    const CHART_SCALE_PREF_KEY = "dv_console_chart_scale";
     let onlineOptEnabled = true;
     let chartOverlayEnabled = true;
+    let chartScaleMode = "auto"; // "auto" | "broken" (Type 1: 4 medals broken axis) | "zoom" (Type 2: WR ultra-zoom)
     let lastBayesianCands = [];
     let trialsSortMode = "chrono"; // "chrono" (#1->#N) | "pb" (fastest first)
     const TRIALS_SORT_PREF_KEY = "dv_console_trials_sort";
@@ -6033,6 +6068,7 @@
         userLevelPop: getUserLevelPop(),
         onlineOptEnabled: !!onlineOptEnabled,
         chartOverlayEnabled: !!chartOverlayEnabled,
+        chartScaleMode: ["auto", "broken", "zoom"].includes(chartScaleMode) ? chartScaleMode : "auto",
         trialsSortMode: trialsSortMode === "pb" ? "pb" : "chrono",
         showParamDescriptions: !!showParamDescriptions,
         showChangedOnly: !!showChangedOnly
@@ -6049,6 +6085,10 @@
       if (typeof prefs.chartOverlayEnabled === "boolean") {
         chartOverlayEnabled = prefs.chartOverlayEnabled;
         safeSetStorage(OVERLAY_PREF_KEY, chartOverlayEnabled ? "1" : "0");
+      }
+      if (prefs.chartScaleMode === "auto" || prefs.chartScaleMode === "broken" || prefs.chartScaleMode === "zoom") {
+        chartScaleMode = prefs.chartScaleMode;
+        safeSetStorage(CHART_SCALE_PREF_KEY, chartScaleMode);
       }
       if (prefs.trialsSortMode === "pb" || prefs.trialsSortMode === "chrono") {
         trialsSortMode = prefs.trialsSortMode;
@@ -6786,7 +6826,7 @@
       const draftTrials = loadTrialsForId("draft");
       if (draftTrials.length > 0) trialsMap["draft"] = draftTrials;
       return {
-        version: "3.1",
+        version: "3.2",
         exportedAt: new Date().toISOString(),
         userLevelPop: getUserLevelPop(),
         tracks,
@@ -8147,6 +8187,7 @@
 
     let currentModel = "Virgil";
     let phaseOverride = "auto";
+    let phaseOverrideAutoRelease = false;
     let autoStagEnabled = true;
     let runStatus = "finished";     // "finished" | "dnf"
     let trainingStarted = false;    // true once user clicks "▶ เริ่มเทรน (Gen 0)" or has logs
@@ -8454,6 +8495,14 @@
       if (rawTime !== "" || runStatus === "dnf") {
         waitingForCheckpoint = false;
         lastLoggedFix = null;
+        if (phaseOverrideAutoRelease && phaseOverride === "p3") {
+          phaseOverride = "auto";
+          phaseOverrideAutoRelease = false;
+          ["auto", "p1", "p2", "p3", "shock"].forEach(id => {
+            const tab = document.getElementById("tab_" + id);
+            if (tab) tab.classList.toggle("active", id === "auto");
+          });
+        }
       } else {
         // User cleared the time back to empty -> go back to waiting state showing active settings
         waitingForCheckpoint = true;
@@ -9117,8 +9166,17 @@
       }
       const holdPhase1ForMomentum = (dropPer10Gen >= 0.25 && lastStepDrop >= 0.05) || (lastStepDrop >= 0.12 && lastStepGens <= 5);
 
-      // 1b. Micro-Creep Detector (v26.1: resets anchor immediately on real breakout steps, e.g. -0.02s in 15G after Shock!)
-      const stillNotAtTarget = (gapTargetPct === null || gapTargetPct > 0.002);
+      // 1b. Micro-Creep Detector (v26.1 + r3.2: check Target/Gold against TRUE PB so temporary dips don't misclassify!)
+      const refPbForGoals = (stagInfo && stagInfo.bestTime > 0)
+        ? (timeSec > 0 ? Math.min(timeSec, stagInfo.bestTime) : stagInfo.bestTime)
+        : (timeSec > 0 ? timeSec : null);
+      const bestGapTargetPct = (refPbForGoals !== null && targetSec > 0)
+        ? Math.max(0, (refPbForGoals - targetSec) / targetSec)
+        : gapTargetPct;
+      const bestGapGoldPct = (refPbForGoals !== null && track.gold > 0)
+        ? (refPbForGoals - track.gold) / track.gold
+        : gapGoldPct;
+      const stillNotAtTarget = (bestGapTargetPct === null || bestGapTargetPct > 0.002);
       let anchorGen = series.length > 0 ? series[0].gen : 0;
       let anchorTime = series.length > 0 ? series[0].time : 0;
       let runningBestTime = series.length > 0 ? series[0].time : Infinity;
@@ -9299,7 +9357,7 @@
       const trackComp = (lastGridAnalysis && lastGridAnalysis.valid) ? lastGridAnalysis.brain.complexity : 0;
 
       // 4a. Brain Ceiling & Saturation (Release 2.2: wait for Shock Lv.2 to finish, and DEFER next-brain choice to Bayesian Lab — zero contradiction!)
-      const stillSlowerThanGold = (gapGoldPct !== null && gapGoldPct > 0.005);
+      const stillSlowerThanGold = (bestGapGoldPct !== null && bestGapGoldPct > 0.005);
       const ceilingStuck = (!justBrokePB && (shockExhausted || stag >= 55)) || (isMicroCreep && shockExhausted);
       const stuckDesc = (isMicroCreep && stag < 20)
         ? `คืบช้า -${creepRatePer10Gen.toFixed(3)}s/10G มา ${creepGens} Gen`
@@ -9668,6 +9726,7 @@
 
     function setPhaseOverride(mode, skipSave) {
       phaseOverride = mode;
+      phaseOverrideAutoRelease = false;
       ["auto", "p1", "p2", "p3", "shock"].forEach(id => {
         document.getElementById("tab_" + id).classList.toggle("active", id === mode);
       });
@@ -9699,6 +9758,7 @@
     function finishShockToPhase3() {
       const oldApplied = lastAppliedParams ? { ...lastAppliedParams } : null;
       phaseOverride = "p3";
+      phaseOverrideAutoRelease = true;
       ["auto", "p1", "p2", "p3", "shock"].forEach(id => {
         const tab = document.getElementById("tab_" + id);
         if (tab) tab.classList.toggle("active", id === "p3");
@@ -10320,7 +10380,9 @@
       const onlineOpt = computeOnlineSliderOptimizer({
         track, model: currentModel, allModelLogs,
         effectiveW, effectivePop, phaseKey: activePhaseKey,
-        evalGen, evalTimeSec, stag, refGold, targetSec
+        evalGen, evalTimeSec, stag, refGold, targetSec,
+        includeEvalPoint: !!(isLivePreview || o.forceEvalInput),
+        evalTags: effectiveObsTags
       });
       const ctx = {
         track, wRaw, effectiveW, popRaw, effectivePop,
@@ -10569,9 +10631,9 @@
         diffRefSnap = prevAppliedParams;
       }
       const changedCount = diffRefSnap ? countChangedParams(currSnap, diffRefSnap) : -1;
-      const nextG = coachTargetGen || r.coachSched.targetGen;
+      const nextG = r.isLivePreview ? r.coachSched.targetGen : (coachTargetGen || r.coachSched.targetGen);
 
-      // 5. RULE: 1 ROUND = 1 SINGLE PRIORITY-RESOLVED DECISION BANNER (Zero Stacked Clutter!)
+      // 5. RULE: 1 ROUND = 1 SINGLE PRIORITY-RESOLVED DECISION BANNER (Release 3.2: Instant Live Preview!)
       const fb = r.feedback;
       const dBanner = document.getElementById("decisionBanner");
       const hasCeilingIssue = !!(fb.auditIssues && fb.auditIssues.some(it => it.isCeiling));
@@ -10579,6 +10641,9 @@
         const velStr = fb.priorCount > 0 ? `${fb.dropPer10Gen >= 0 ? "-" : "+"}${Math.abs(fb.dropPer10Gen).toFixed(2)}s/10G` : "";
         const pbMini = (fb.activeBestTime !== null && fb.activeBestTime !== undefined) ? `PB ${fmtTime(fb.activeBestTime)}` : "";
         const metaStr = [pbMini, velStr, fb.shockCyclesSincePB > 0 ? `Shock ${fb.shockCyclesSincePB}/2` : null].filter(Boolean).join(" • ");
+        const previewTagHtml = r.isLivePreview
+          ? `<span class="preview-pill">👁️ พรีวิว Gen ${r.inputGen} • กด Enter บันทึก</span>`
+          : "";
 
         let bCls = "ok";
         let titleHtml = "";
@@ -10588,43 +10653,46 @@
         if (!r.isCoachActive) {
           bCls = "info";
           titleHtml = `🎬 พร้อมเริ่ม Gen 0 — ตั้งสไลเดอร์ 3 คอลัมน์ด้านล่าง แล้วกด "▶ เริ่มเทรนแล้ว"`;
-        } else if (r.isLivePreview) {
-          bCls = "info";
-          titleHtml = `👁️ พรีวิวผล Gen ${r.inputGen} — กด Enter เพื่อบันทึก${changedCount > 0 ? ` (รอบหน้าจะเปลี่ยน ${changedCount} ตัว)` : ""}`;
         } else if (fb.shockExhausted || hasCeilingIssue) {
-          // Priority 1: Stop / Early-Stop / Brain Ceiling
+          // Priority 1: Stop / Early-Stop / Brain Ceiling (shown IMMEDIATELY even during Live Preview!)
           bCls = fb.worstSev === "crit" ? "crit" : "warn";
           const ceilItem = (fb.auditIssues || []).find(it => it.isCeiling) || fb.auditIssues[0];
-          titleHtml = fb.earlyStopShock1
+          titleHtml = `${previewTagHtml}${fb.earlyStopShock1
             ? `⚡ Early-Stop: ตัดจบสมอง ${r.actualBrain.weights}w ได้เลย (ประหยัดเวลาไม่รอ Shock 2)`
-            : `🛑 สมอง ${r.actualBrain.weights}w อิ่มตัวครบโควตาแล้ว`;
+            : `🛑 สมอง ${r.actualBrain.weights}w อิ่มตัวครบโควตาแล้ว`}`;
           bodyHtml = ceilItem ? `<div class="decision-sub">${escapeHtml(ceilItem.text)}</div>` : "";
           if (currentModel !== "Dante") {
-            actionsHtml = `
-              <div class="btn-row" style="gap:6px;margin-top:2px;">
-                <button type="button" class="warn" style="padding:4px 10px;font-size:0.73rem;" onclick="archiveCurrentRunAndReset()">📦 เก็บสมองนี้เข้าคลัง</button>
-                <button type="button" class="primary" style="padding:4px 10px;font-size:0.73rem;" onclick="scrollToExperimentLab()">🧪 ไปเลือกสมองตัวถัดไปใน Brain Lab →</button>
-              </div>
-            `;
+            if (r.isLivePreview) {
+              actionsHtml = `<div style="font-size:0.71rem;color:#FDE68A;">💡 กด <strong>Enter</strong> เพื่อบันทึก Gen ${r.inputGen} ก่อน แล้วค่อยกดเก็บสมองนี้เข้าคลัง</div>`;
+            } else {
+              actionsHtml = `
+                <div class="btn-row" style="gap:6px;margin-top:2px;">
+                  <button type="button" class="warn" style="padding:4px 10px;font-size:0.73rem;" onclick="archiveCurrentRunAndReset()">📦 เก็บสมองนี้เข้าคลัง</button>
+                  <button type="button" class="primary" style="padding:4px 10px;font-size:0.73rem;" onclick="scrollToExperimentLab()">🧪 ไปเลือกสมองตัวถัดไปใน Brain Lab →</button>
+                </div>
+              `;
+            }
           }
         } else if (r.phaseKey === "shock") {
           // Priority 2: Mini Shock Active
           bCls = "crit";
           const creepTag = (fb.isMicroCreep && r.stag < 20) ? ` (Micro-creep ${fb.creepGens}G)` : "";
-          titleHtml = `⚡ Mini Shock${fb.shockLevel >= 2 ? " Lv.2 (รอบสุดท้าย)" : " (รอบ 1/2)"}${creepTag} — เขย่าถึง Gen ${nextG} แล้วดึงกลับ Phase 3`;
+          titleHtml = `${previewTagHtml}⚡ Mini Shock${fb.shockLevel >= 2 ? " Lv.2 (รอบสุดท้าย)" : " (รอบ 1/2)"}${creepTag} — เขย่าถึง Gen ${nextG} แล้วดึงกลับ Phase 3`;
           const p3 = r.p3Preview;
           const p3Mini = `Phase 3 เตรียมดึงกลับ: Wall ${fmtHalf(p3.penalties[2].val)} • Rate ${p3.rate}% • Str ${p3.strength.toFixed(2)} • Cross ${p3.crossover}%`;
           bodyHtml = `<div class="decision-sub">${p3Mini}</div>`;
-          actionsHtml = `<div class="btn-row" style="margin-top:2px;"><button type="button" class="primary" style="padding:4px 10px;font-size:0.72rem;" onclick="finishShockToPhase3()">✅ จบ Shock → ดึงกลับ Phase 3</button></div>`;
+          if (!r.isLivePreview) {
+            actionsHtml = `<div class="btn-row" style="margin-top:2px;"><button type="button" class="primary" style="padding:4px 10px;font-size:0.72rem;" onclick="finishShockToPhase3()">✅ จบ Shock → ดึงกลับ Phase 3</button></div>`;
+          }
         } else if (fb.isFixRegression || (r.fieldNotes && r.fieldNotes.length > 0)) {
           // Priority 3: Fix Regression or Active On-Site Fix
           bCls = "fix";
           const isPureFixReg = r.activeObs.length === 0 && fb.isFixRegression;
-          titleHtml = isPureFixReg
+          titleHtml = `${previewTagHtml}${isPureFixReg
             ? `⚖️ ถอย Penalty อัตโนมัติ (เวลาถอย +${fb.fixRegressionDelta.toFixed(2)}s หลังแก้รอบก่อน) — รันต่อถึง Gen ${nextG}`
             : (r.usingLoggedCarryover
                 ? `🔧 ใช้สูตรแก้อาการจาก Gen ${r.evalGen} — ปล่อยรันถึง Gen ${nextG}`
-                : `🔧 ปรับแก้หน้างาน (${r.activeObs.length} อาการ)`);
+                : `🔧 ปรับแก้หน้างาน (${r.activeObs.length} อาการ) — รันต่อถึง Gen ${nextG}`)}`;
           const listHtml = (r.fieldNotes || []).map(item => {
             const obj = typeof item === "string" ? { type: "normal", text: item } : item;
             const prefix = obj.type === "lv2" ? `<span class="lv2-badge">Lv.2</span>`
@@ -10635,7 +10703,7 @@
             ? `<div style="margin-top:3px;color:#BAE6FD;font-size:0.72rem;">💡 ${r.brainHints.map(h => escapeHtml(h)).join(" • ")}</div>`
             : "";
           bodyHtml = `<div class="decision-sub"><ul>${listHtml}</ul>${hintLine}</div>`;
-          if (!isPureFixReg) {
+          if (!isPureFixReg && !r.isLivePreview) {
             actionsHtml = r.usingLoggedCarryover
               ? `<button type="button" class="secondary" style="padding:2px 8px;font-size:0.69rem;" onclick="clearLoggedFixCarryover()">ล้างสูตรแก้</button>`
               : `<button type="button" class="secondary" style="padding:2px 8px;font-size:0.69rem;" onclick="clearObservations()">ล้างอาการ</button>`;
@@ -10643,26 +10711,26 @@
         } else if (fb.postShockSettle) {
           // Priority 4: Post-Shock Settle Round
           bCls = "info";
-          titleHtml = `✨ พักฟื้นหลัง Mini Shock → ดึงกลับ ${r.phaseKey === "p3" ? "Phase 3" : "Phase 2"} แล้ว ปล่อยรันถึง Gen ${nextG} ให้ไลน์เข้าที่`;
+          titleHtml = `${previewTagHtml}✨ พักฟื้นหลัง Mini Shock → ดึงกลับ ${r.phaseKey === "p3" ? "Phase 3" : "Phase 2"} แล้ว ปล่อยรันถึง Gen ${nextG} ให้ไลน์เข้าที่`;
           if (fb.activeBestTime !== null && fb.activeBestTime !== undefined) {
             bodyHtml = `<div class="decision-sub">รอให้รถดึงเวลา PB (${fmtTime(fb.activeBestTime)} @G${fb.activeBestGen || 0}) กลับมาหรือทุบสถิติใหม่ก่อนค่อยประเมินรอบถัดไป</div>`;
           }
         } else if (fb.auditIssues && fb.auditIssues.length > 0 && fb.worstSev !== "ok") {
           // Priority 5: Non-ceiling Sensor Audit Suggestion
           bCls = fb.worstSev === "crit" ? "crit" : "warn";
-          titleHtml = fb.worstSev === "crit" ? `🔴 แนะนำเช็กเซ็นเซอร์สมอง (${r.actualBrain.weights}w)` : `🟡 ข้อเสนอแนะสมอง (${r.actualBrain.weights}w) • นัดตรวจ Gen ${nextG}`;
+          titleHtml = `${previewTagHtml}${fb.worstSev === "crit" ? `🔴 แนะนำเช็กเซ็นเซอร์สมอง (${r.actualBrain.weights}w)` : `🟡 ข้อเสนอแนะสมอง (${r.actualBrain.weights}w) • นัดตรวจ Gen ${nextG}`}`;
           bodyHtml = `<div class="decision-sub"><ul>${fb.auditIssues.map(it => `<li>${escapeHtml(it.text)}</li>`).join("")}</ul></div>`;
         } else if (r.momentumHeldP1 && r.phaseKey === "p1") {
           bCls = "info";
-          titleHtml = `🚀 เวลายังลงแรง — คง Phase 1 ต่อถึง Gen ${nextG}`;
+          titleHtml = `${previewTagHtml}🚀 เวลายังลงแรง — คง Phase 1 ต่อถึง Gen ${nextG}`;
         } else {
           // Priority 6: Clean Normal Run
           bCls = "ok";
-          titleHtml = changedCount === 0
+          titleHtml = `${previewTagHtml}${changedCount === 0
             ? `🟢 ไม่ต้องปรับสไลเดอร์ — ปล่อยรันต่อไปถึง Gen ${nextG}`
             : (changedCount > 0
                 ? `🟢 ปรับ ${changedCount} ตัวด้านล่าง แล้วปล่อยรันถึง Gen ${nextG}`
-                : `🟢 ตั้งค่าตามด้านล่าง แล้วปล่อยรันถึง Gen ${nextG}`);
+                : `🟢 ตั้งค่าตามด้านล่าง แล้วปล่อยรันถึง Gen ${nextG}`)}`;
         }
 
         // Optional compact 1-line Dante Guard footer (only in Dante mode!)
@@ -10678,7 +10746,7 @@
           `;
         }
 
-        dBanner.className = `decision-banner ${bCls}`;
+        dBanner.className = `decision-banner ${bCls}${r.isLivePreview ? " is-preview" : ""}`;
         dBanner.innerHTML = `
           <div class="decision-head">
             <span class="decision-title">${titleHtml}</span>
@@ -10846,6 +10914,15 @@
     }
 
     function logRun() {
+      // Auto-release temporary Post-Shock P3 override so Auto-Coach resumes cleanly on commit
+      if (phaseOverrideAutoRelease && phaseOverride === "p3") {
+        phaseOverride = "auto";
+        phaseOverrideAutoRelease = false;
+        ["auto", "p1", "p2", "p3", "shock"].forEach(id => {
+          const tab = document.getElementById("tab_" + id);
+          if (tab) tab.classList.toggle("active", id === "auto");
+        });
+      }
       // Force evaluation of the current user inputs (Gen + Finished/DNF + Time + Obs)
       let r = computeRecommendation({ forceEvalInput: true });
       const loggedComment = String(obsCommentText || "").trim();
@@ -10955,12 +11032,16 @@
       const tid = r.track.id;
       const logs = loadLogsForId(tid);
       if (idx < 0 || idx >= logs.length) return;
+      const targetRow = logs[idx];
+      saveUndoSnapshot(`ก่อนลบ Log Gen ${targetRow.gen} (${targetRow.model || "Virgil"})`);
       const removed = logs.splice(idx, 1)[0];
       saveLogsForId(tid, logs);
-      hydrateCoachFromModelLogs(tid, currentModel);
+      if ((removed.model || "Virgil") === currentModel) {
+        hydrateCoachFromModelLogs(tid, currentModel);
+      }
       saveDraftState();
       updateConsole();
-      showToast(`ลบ Log Gen ${removed.gen} แล้ว`);
+      showToast(`ลบ Log Gen ${removed.gen} แล้ว (กด ↩️ กู้คืนล่าสุด ได้ถ้ากดพลาด)`);
       scheduleGistAutoSync();
     }
 
@@ -11022,120 +11103,579 @@
       renderChart(r, logs);
     }
 
-    const TRIAL_COLORS = ["#C084FC", "#F472B6", "#FB923C", "#2DD4BF", "#FACC15"];
+    const TRIAL_COLORS = ["#EC4899", "#F97316", "#14B8A6", "#EAB308", "#818CF8"];
+
+    function setChartScaleMode(mode) {
+      chartScaleMode = (mode === "broken" || mode === "zoom") ? mode : "auto";
+      safeSetStorage(CHART_SCALE_PREF_KEY, chartScaleMode);
+      updateConsole();
+    }
+
+    function fmtAxisTime(sec) {
+      const s = Number(sec);
+      if (!isFinite(s) || s < 0) return "-";
+      if (s >= 60) {
+        const m = Math.floor(s / 60);
+        const rem = s - m * 60;
+        return `${m}:${rem < 10 ? "0" : ""}${rem.toFixed(1)}`;
+      }
+      return `${s.toFixed(2)}s`;
+    }
+
+    function computeNiceStep(span, targetTicks) {
+      const raw = span / Math.max(2, targetTicks);
+      const nice = [0.01, 0.02, 0.025, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 15, 20, 30, 60];
+      for (const st of nice) {
+        if (st >= raw * 0.92) return st;
+      }
+      return Math.ceil(raw / 10) * 10;
+    }
+
+    function computeNiceGenStep(span, targetTicks) {
+      const raw = span / Math.max(2, targetTicks);
+      const nice = [1, 2, 5, 10, 15, 20, 25, 50, 100, 200, 500];
+      for (const st of nice) {
+        if (st >= raw * 0.92) return st;
+      }
+      return Math.ceil(raw / 100) * 100;
+    }
+
+    function resolveChartLabelYs(items, minGap, yMin, yMax) {
+      const sorted = [...items].sort((a, b) => a.y - b.y);
+      const ys = sorted.map(it => it.y);
+      for (let iter = 0; iter < 18; iter++) {
+        for (let i = 1; i < ys.length; i++) {
+          if (ys[i] - ys[i - 1] < minGap) {
+            const mid = 0.5 * (ys[i] + ys[i - 1]);
+            ys[i - 1] = mid - minGap / 2;
+            ys[i] = mid + minGap / 2;
+          }
+        }
+        if (ys.length > 0 && ys[0] < yMin) {
+          const shift = yMin - ys[0];
+          for (let i = 0; i < ys.length; i++) ys[i] += shift;
+        }
+        if (ys.length > 0 && ys[ys.length - 1] > yMax) {
+          const shift = ys[ys.length - 1] - yMax;
+          for (let i = 0; i < ys.length; i++) ys[i] -= shift;
+        }
+      }
+      return sorted.map((it, i) => ({ ...it, labelY: Math.max(yMin, Math.min(yMax, ys[i])) }));
+    }
+
+    function buildStarPath(cx, cy, rOuter, rInner) {
+      const pts = [];
+      for (let i = 0; i < 10; i++) {
+        const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+        const r = i % 2 === 0 ? rOuter : rInner;
+        pts.push(`${(cx + r * Math.cos(ang)).toFixed(1)},${(cy + r * Math.sin(ang)).toFixed(1)}`);
+      }
+      return pts.join(" ");
+    }
 
     function renderChart(r, logs) {
       const svg = document.getElementById("progressChart");
       const legendEl = document.getElementById("chartLegendStrip");
       const overlayBtn = document.getElementById("overlayTrialsBtn");
-      const W = 800, H = 116, pad = 16;
+      if (!svg) return;
 
-      // Filter active logs to current model for clean curve, and fetch up to 5 archived trials for overlay
-      const activeLogs = logs.filter(l => (l.model || "Virgil") === currentModel);
+      const W = 1120, H = 380;
+      const padL = 62, padR = 154, padT = 22, padB = 30;
+      const plotW = W - padL - padR;
+      const xStart = padL;
+      const xEnd = W - padR;
+
+      // Sync scale mode pills UI
+      const scAuto = document.getElementById("chartScaleAuto");
+      const scBrk = document.getElementById("chartScaleBroken");
+      const scZm = document.getElementById("chartScaleZoom");
+      if (scAuto) scAuto.classList.toggle("active", chartScaleMode === "auto");
+      if (scBrk) scBrk.classList.toggle("active", chartScaleMode === "broken");
+      if (scZm) scZm.classList.toggle("active", chartScaleMode === "zoom");
+
+      // Active logs + enriched archived trials (with true #1..#N displayNum & pbRank!)
+      const activeLogs = logs.filter(l => (l.model || "Virgil") === currentModel).sort((a, b) => a.gen - b.gen);
       const allTrials = loadTrialsForId(r.track.id).filter(t => (t.model || "Virgil") === currentModel);
-      const overlayTrials = chartOverlayEnabled
-        ? [...allTrials]
-            .filter(t => Array.isArray(t.points) && t.points.some(p => p.t > 0 && !p.d))
-            .sort((a, b) => (a.pb || 9999) - (b.pb || 9999))
+      const enriched = enrichTrialsChronology(allTrials);
+      const overlayMeta = chartOverlayEnabled
+        ? [...enriched.pbList]
+            .filter(m => m.trial && Array.isArray(m.trial.points) && m.trial.points.some(p => p.t > 0 && !p.d))
             .slice(0, 5)
         : [];
+
+      // Assign stable distinct colors: Champion = crisp purple (#A855F7), others = pink/orange/teal/amber/indigo
+      let nonChampColorIdx = 0;
+      const overlayEntries = overlayMeta.map(m => {
+        const isChamp = m.pbRank === 1;
+        const col = isChamp ? "#A855F7" : TRIAL_COLORS[(nonChampColorIdx++) % TRIAL_COLORS.length];
+        const tr = m.trial;
+        const w = (tr.brain && tr.brain.weights) || "?";
+        const pbTxt = tr.pb ? fmtTime(tr.pb) : "DNF";
+        const shortPb = tr.pb ? (tr.pb >= 60 ? fmtTime(tr.pb) : tr.pb.toFixed(2)) : "DNF";
+        return {
+          meta: m,
+          trial: tr,
+          displayNum: m.displayNum,
+          isChamp,
+          color: col,
+          w,
+          pbTxt,
+          shortTag: `#${m.displayNum} ${w}w ${isChamp ? "★" : "•"} ${shortPb}`,
+          pts: tr.points.filter(p => p.t > 0 && !p.d).sort((a, b) => a.g - b.g)
+        };
+      });
 
       if (overlayBtn) {
         overlayBtn.classList.toggle("on", chartOverlayEnabled);
         overlayBtn.textContent = `📈 ซ้อนกราฟสมองเก่า (${allTrials.length})`;
       }
 
+      const timedLogs = activeLogs.filter(l => l.time > 0 && !l.dnf);
+      const dnfLogs = activeLogs.filter(l => !l.time || l.time <= 0 || l.dnf);
+      const activePb = timedLogs.length > 0 ? Math.min(...timedLogs.map(l => l.time)) : null;
+
       if (legendEl) {
-        const items = [`<span class="chart-legend-item"><span class="chart-legend-swatch" style="background:#38BDF8;"></span>รอบนี้ (${r.effectiveW}w)</span>`];
-        overlayTrials.forEach((tr, idx) => {
-          const col = TRIAL_COLORS[idx % TRIAL_COLORS.length];
-          const w = (tr.brain && tr.brain.weights) || "?";
-          const pbTxt = tr.pb ? fmtTime(tr.pb) : "DNF";
-          items.push(`<span class="chart-legend-item"><span class="chart-legend-swatch" style="background:${col};opacity:0.8;"></span>${w}w (${pbTxt})</span>`);
+        const activePbTxt = activePb !== null ? ` (${fmtTime(activePb)})` : "";
+        const items = [`<span class="chart-legend-item"><span class="chart-legend-swatch" style="background:#38BDF8;height:4px;"></span><strong>รอบนี้ ${r.effectiveW}w${activePbTxt}</strong></span>`];
+        // Show in chronological order (#1, #2, #3...) in legend for effortless lookup
+        [...overlayEntries].sort((a, b) => a.displayNum - b.displayNum).forEach(e => {
+          const swStyle = e.isChamp
+            ? `background:${e.color};height:3.5px;`
+            : `background:transparent;border-top:2px dashed ${e.color};height:0;`;
+          items.push(`<span class="chart-legend-item"><span class="chart-legend-swatch" style="${swStyle}"></span>#${e.displayNum} ${e.w}w${e.isChamp ? " ★" : ""} (${e.pbTxt})</span>`);
         });
         legendEl.innerHTML = items.join("");
       }
 
-      const timedLogs = activeLogs.filter(l => l.time > 0 && !l.dnf);
-      const dnfLogs = activeLogs.filter(l => !l.time || l.time <= 0 || l.dnf);
-
-      if (activeLogs.length === 0 && overlayTrials.length === 0) {
-        svg.innerHTML = `<text x="400" y="62" fill="#64748B" font-size="13" text-anchor="middle">กรอก Gen (ใส่เวลาหรือ 0/DNF) แล้วกด "บันทึก Run Log" เพื่อแสดงกราฟ</text>`;
+      if (activeLogs.length === 0 && overlayEntries.length === 0) {
+        svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" fill="#64748B" font-size="14" font-weight="600" text-anchor="middle">กรอก Gen (ใส่เวลาหรือ 🚧 ไม่จบ) แล้วกดบันทึกเพื่อแสดงกราฟพัฒนาการ</text>`;
         return;
       }
 
+      // X-Axis range & nice Gen ticks
       const allGens = activeLogs.map(l => l.gen);
-      overlayTrials.forEach(tr => tr.points.forEach(p => allGens.push(p.g)));
-      const minG = Math.min(...allGens), maxG = Math.max(...allGens);
-      const rangeG = Math.max(1, maxG - minG);
-      const xOf = g => (minG === maxG) ? W / 2 : pad + ((g - minG) / rangeG) * (W - pad * 2);
-
-      const dnfMarkers = dnfLogs.map(l => {
-        const cx = xOf(l.gen).toFixed(1);
-        const cy = (H - 10).toFixed(1);
-        return `<g opacity="0.88"><title>Gen ${l.gen}: DNF (วิ่งไม่จบ)</title><line x1="${(Number(cx)-4).toFixed(1)}" y1="${(Number(cy)-4).toFixed(1)}" x2="${(Number(cx)+4).toFixed(1)}" y2="${(Number(cy)+4).toFixed(1)}" stroke="#EF4444" stroke-width="2"/><line x1="${(Number(cx)+4).toFixed(1)}" y1="${(Number(cy)-4).toFixed(1)}" x2="${(Number(cx)-4).toFixed(1)}" y2="${(Number(cy)+4).toFixed(1)}" stroke="#EF4444" stroke-width="2"/></g>`;
-      }).join("");
+      overlayEntries.forEach(e => e.pts.forEach(p => allGens.push(p.g)));
+      const rawMinG = Math.min(...allGens);
+      const rawMaxG = Math.max(...allGens);
+      const gPad = Math.max(2, Math.round((rawMaxG - rawMinG) * 0.04));
+      const xMinG = Math.max(0, rawMinG - (rawMinG === rawMaxG ? 5 : gPad));
+      const xMaxG = rawMaxG + (rawMinG === rawMaxG ? 5 : gPad);
+      const xSpanG = Math.max(1, xMaxG - xMinG);
+      const xOf = g => xStart + ((g - xMinG) / xSpanG) * plotW;
 
       const overlayTimedAll = [];
-      overlayTrials.forEach(tr => tr.points.forEach(p => { if (p.t > 0 && !p.d) overlayTimedAll.push(p.t); }));
+      overlayEntries.forEach(e => e.pts.forEach(p => overlayTimedAll.push(p.t)));
+      const allDataTimes = timedLogs.map(l => l.time).concat(overlayTimedAll);
 
-      if (timedLogs.length === 0 && overlayTimedAll.length === 0) {
+      const dnfMarkers = dnfLogs.map(l => {
+        const cx = xOf(l.gen);
+        const cy = H - padB - 10;
+        return `<g opacity="0.9"><title>Gen ${l.gen}: DNF (วิ่งไม่จบ)</title><line x1="${(cx - 4.5).toFixed(1)}" y1="${(cy - 4.5).toFixed(1)}" x2="${(cx + 4.5).toFixed(1)}" y2="${(cy + 4.5).toFixed(1)}" stroke="#EF4444" stroke-width="2.2"/><line x1="${(cx + 4.5).toFixed(1)}" y1="${(cy - 4.5).toFixed(1)}" x2="${(cx - 4.5).toFixed(1)}" y2="${(cy + 4.5).toFixed(1)}" stroke="#EF4444" stroke-width="2.2"/></g>`;
+      }).join("");
+
+      if (allDataTimes.length === 0) {
         svg.innerHTML = `
-          <text x="400" y="52" fill="#94A3B8" font-size="13" text-anchor="middle">บันทึก DNF แล้ว ${dnfLogs.length} รอบ — กราฟเส้นเวลาจะเริ่มวาดเมื่อมี Gen ที่วิ่งเข้าเส้นชัย</text>
-          <text x="400" y="72" fill="#64748B" font-size="11" text-anchor="middle">(กากบาทสีแดงด้านล่าง = Gen ที่วิ่งไม่จบ)</text>
+          <text x="${W / 2}" y="${H / 2 - 12}" fill="#94A3B8" font-size="14" font-weight="700" text-anchor="middle">บันทึก DNF แล้ว ${dnfLogs.length} รอบ — กราฟเส้นเวลาจะเริ่มวาดเมื่อมี Gen ที่วิ่งเข้าเส้นชัย</text>
+          <text x="${W / 2}" y="${H / 2 + 12}" fill="#64748B" font-size="12" text-anchor="middle">(กากบาทสีแดงด้านล่าง = Gen ที่วิ่งไม่จบ)</text>
           ${dnfMarkers}
         `;
         return;
       }
 
-      const refTimes = [r.refGold, r.targetSec].filter(x => x && x > 0);
-      const times = timedLogs.map(l => l.time).concat(overlayTimedAll).concat(refTimes);
-      const minT = Math.min(...times) - 0.12, maxT = Math.max(...times) + 0.12;
-      const rangeT = Math.max(0.25, maxT - minT);
-      const yOf = t => H - pad - ((maxT - t) / rangeT) * (H - pad * 2);
+      // Collect all 4 medal reference lines (WR/Target, Gold, Silver, Bronze)
+      const wrVal = (r.targetSec && r.targetSec > 0) ? r.targetSec : 0;
+      const goldVal = (r.refGold && r.refGold > 0) ? r.refGold : 0;
+      const silverVal = (r.track && r.track.silver > 0) ? r.track.silver : 0;
+      const bronzeVal = (r.track && r.track.bronze > 0) ? r.track.bronze : 0;
+      const showWrLine = wrVal > 0 && (!goldVal || Math.abs(wrVal - goldVal) > 0.01);
 
-      const goldY = yOf(r.refGold);
-      const fastY = yOf(r.targetSec);
-      const showFastLine = Math.abs(r.targetSec - r.refGold) > 0.01;
+      const bestDataT = Math.min(...allDataTimes);
+      const worstDataT = Math.max(...allDataTimes);
+      const fastAnchor = Math.min(...[wrVal, goldVal, bestDataT].filter(x => x > 0));
 
-      const halo = `paint-order="stroke" stroke="#0B1220" stroke-width="3.5" stroke-linejoin="round" font-weight="700"`;
-      let linesHtml = `
-        <line x1="${pad}" y1="${goldY.toFixed(1)}" x2="${W - pad}" y2="${goldY.toFixed(1)}" stroke="#F59E0B" stroke-width="1.5" stroke-dasharray="6,4" />
-        <text x="${W - pad}" y="${Math.max(13, goldY - 4).toFixed(1)}" fill="#F59E0B" font-size="11" text-anchor="end" ${halo}>Gold ${r.track.isUserGold ? "" : "~"}${fmtTime(r.refGold)}</text>
+      // Decide effective mode:
+      //  - "auto": defaults to Type 1 (4-Medal Broken Axis) so user sees ALL 4 medals + wide WR zone cleanly!
+      //  - "broken": Type 1 (4-Medal Broken Axis)
+      //  - "zoom": Type 2 (Ultra-Zoom WR/Gold)
+      const effectiveMode = chartScaleMode === "zoom" ? "zoom" : "broken";
+
+      // Compute Y-axis bounds & broken-axis geometry
+      let useBroken = false;
+      let yTop0 = padT, yTop1 = H - padB;
+      let yBot0 = H - padB, yBot1 = H - padB;
+      let topMinT, topMaxT, botMinT = 0, botMaxT = 0;
+      const botInnerPad = 12;
+
+      if (effectiveMode === "zoom") {
+        // Type 2: Ultra-Zoom around WR & Gold (auto-includes best active point if not yet near Gold)
+        const baseSpan = Math.max(0.10, (goldVal || bestDataT) - fastAnchor);
+        let zoomLow = (goldVal || bestDataT) + Math.max(0.06, baseSpan * 0.42);
+        if (activePb !== null && activePb > zoomLow - 0.02) {
+          zoomLow = activePb + Math.max(0.05, baseSpan * 0.25);
+        } else if (bestDataT > zoomLow - 0.02) {
+          zoomLow = bestDataT + Math.max(0.05, baseSpan * 0.25);
+        }
+        topMinT = fastAnchor - Math.max(0.02, (zoomLow - fastAnchor) * 0.085);
+        topMaxT = zoomLow;
+      } else {
+        // Type 1: Show WR + Gold + Silver in tall upper zone, and compress Bronze / slow outliers into clean bottom band!
+        const upperMedalLow = (silverVal > 0 && silverVal > goldVal)
+          ? silverVal + Math.max(0.055, (silverVal - fastAnchor) * 0.14)
+          : ((goldVal || bestDataT) + Math.max(0.16, (goldVal || bestDataT) * 0.032));
+        let focusLow = upperMedalLow;
+        // If even the best time so far is slower than focusLow, pull focusLow down to include bestDataT
+        if (bestDataT > focusLow - 0.02) {
+          focusLow = bestDataT + Math.max(0.10, (bestDataT - fastAnchor) * 0.15);
+        }
+        const allWithMedals = allDataTimes.concat([wrVal, goldVal, silverVal, bronzeVal].filter(x => x > 0));
+        const lowerOutliers = allWithMedals.filter(t => t > focusLow + 0.035);
+        const maxOverall = Math.max(...allWithMedals);
+
+        if (lowerOutliers.length > 0 && (maxOverall - focusLow) > Math.max(0.10, (focusLow - fastAnchor) * 0.35)) {
+          useBroken = true;
+          const totalPlotH = H - padT - padB; // 328px
+          const gapH = 16;
+          const botH = 66;
+          const topH = totalPlotH - gapH - botH; // 246px (wide crisp WR/Gold/Silver zone!)
+          yTop0 = padT;
+          yTop1 = padT + topH;
+          yBot0 = yTop1 + gapH;
+          yBot1 = H - padB;
+
+          topMinT = fastAnchor - Math.max(0.022, (focusLow - fastAnchor) * 0.075);
+          topMaxT = focusLow;
+
+          const rawBotMin = Math.min(...lowerOutliers);
+          const rawBotMax = Math.max(...lowerOutliers);
+          if (rawBotMax - rawBotMin < 0.05) {
+            // Single value in bottom band (e.g. Bronze only) -> anchor nicely in lower half instead of floating at top of break
+            botMinT = Math.max(topMaxT + 0.05, rawBotMin - Math.max(0.25, (rawBotMin - topMaxT) * 0.45));
+            botMaxT = rawBotMax + Math.max(0.08, (rawBotMax - botMinT) * 0.18);
+          } else {
+            botMinT = Math.max(topMaxT + 0.02, rawBotMin);
+            botMaxT = Math.max(botMinT + 0.15, rawBotMax);
+          }
+        } else {
+          // Everything fits naturally on a single continuous tall axis without needing a break
+          const span = Math.max(0.18, maxOverall - fastAnchor);
+          topMinT = fastAnchor - Math.max(0.02, span * 0.08);
+          topMaxT = maxOverall + Math.max(0.03, span * 0.09);
+        }
+      }
+
+      const topRangeT = Math.max(0.05, topMaxT - topMinT);
+      const botRangeT = Math.max(0.05, botMaxT - botMinT);
+      const yOfTop = t => yTop0 + ((t - topMinT) / topRangeT) * (yTop1 - yTop0);
+      const yOfBot = t => {
+        if (Math.abs(botMaxT - botMinT) < 0.001) return 0.5 * (yBot0 + yBot1);
+        const usableH = Math.max(10, (yBot1 - yBot0) - botInnerPad * 2);
+        return (yBot0 + botInnerPad) + ((t - botMinT) / botRangeT) * usableH;
+      };
+      const yOfUnified = t => (useBroken && t > topMaxT) ? yOfBot(t) : yOfTop(t);
+
+      // Build SVG defs (clipPaths for top & bottom axes so crossing lines break cleanly!)
+      let defsHtml = `
+        <defs>
+          <clipPath id="chartTopClip"><rect x="${xStart}" y="${yTop0}" width="${plotW}" height="${Math.max(1, yTop1 - yTop0)}" /></clipPath>
+          ${useBroken ? `<clipPath id="chartBotClip"><rect x="${xStart}" y="${yBot0}" width="${plotW}" height="${Math.max(1, yBot1 - yBot0)}" /></clipPath>` : ""}
+        </defs>
       `;
 
-      if (showFastLine) {
-        const fastLabelY = Math.abs(fastY - goldY) < 14 ? Math.min(H - 5, fastY + 13) : Math.max(13, fastY - 4);
-        linesHtml += `
-          <line x1="${pad}" y1="${fastY.toFixed(1)}" x2="${W - pad}" y2="${fastY.toFixed(1)}" stroke="#10B981" stroke-width="1.5" stroke-dasharray="4,3" />
-          <text x="${pad + 4}" y="${fastLabelY.toFixed(1)}" fill="#34D399" font-size="11" text-anchor="start" ${halo}>⚡ เป้า ${r.fastestCustom > 0 ? "" : "~"}${fmtTime(r.targetSec)}</text>
+      // Background zones (WR Zone = WR..Gold, Silver Zone = Gold..Silver)
+      let bgHtml = `<rect x="${xStart}" y="${yTop0}" width="${plotW}" height="${(yTop1 - yTop0).toFixed(1)}" fill="#0A1324" />`;
+      if (useBroken) {
+        bgHtml += `<rect x="${xStart}" y="${yBot0}" width="${plotW}" height="${(yBot1 - yBot0).toFixed(1)}" fill="#09101F" />`;
+      }
+      if (goldVal > 0) {
+        const yWrTop = Math.max(yTop0, Math.min(yTop1, yOfTop(wrVal > 0 ? wrVal : topMinT)));
+        const yGoldClamped = Math.max(yTop0, Math.min(yTop1, yOfTop(goldVal)));
+        if (yGoldClamped > yWrTop) {
+          bgHtml += `<rect x="${xStart}" y="${yWrTop.toFixed(1)}" width="${plotW}" height="${(yGoldClamped - yWrTop).toFixed(1)}" fill="#10B981" opacity="0.065" />`;
+        }
+        if (silverVal > goldVal && silverVal <= topMaxT + 0.05) {
+          const ySilClamped = Math.max(yTop0, Math.min(yTop1, yOfTop(silverVal)));
+          if (ySilClamped > yGoldClamped) {
+            bgHtml += `<rect x="${xStart}" y="${yGoldClamped.toFixed(1)}" width="${plotW}" height="${(ySilClamped - yGoldClamped).toFixed(1)}" fill="#FACC15" opacity="0.028" />`;
+          }
+        }
+      }
+
+      // Major & minor Y gridlines + Y labels (Top Panel)
+      let gridHtml = "";
+      const yStep = computeNiceStep(topRangeT, useBroken ? 7 : 8);
+      const firstTick = Math.ceil(topMinT / yStep) * yStep;
+      const minorStep = yStep / 2;
+      for (let t = Math.ceil(topMinT / minorStep) * minorStep; t <= topMaxT + 1e-6; t += minorStep) {
+        const yy = yOfTop(t);
+        if (yy < yTop0 + 2 || yy > yTop1 - 2) continue;
+        const isMajor = Math.abs(Math.round(t / yStep) * yStep - t) < yStep * 0.05;
+        if (!isMajor) {
+          gridHtml += `<line x1="${xStart}" y1="${yy.toFixed(1)}" x2="${xEnd}" y2="${yy.toFixed(1)}" stroke="#162133" stroke-width="0.7" stroke-dasharray="2,3" />`;
+        }
+      }
+      for (let t = firstTick; t <= topMaxT + 1e-6; t += yStep) {
+        const yy = yOfTop(t);
+        if (yy < yTop0 + 4 || yy > yTop1 - 3) continue;
+        gridHtml += `<line x1="${xStart}" y1="${yy.toFixed(1)}" x2="${xEnd}" y2="${yy.toFixed(1)}" stroke="#1E293B" stroke-width="0.95" />`;
+        gridHtml += `<text x="${xStart - 8}" y="${(yy + 3.5).toFixed(1)}" fill="#94A3B8" font-size="10.5" font-weight="600" text-anchor="end">${fmtAxisTime(t)}</text>`;
+      }
+
+      // Bottom panel Y ticks (when Broken Axis is active)
+      if (useBroken) {
+        const botTicks = [];
+        if (bronzeVal > topMaxT) botTicks.push(bronzeVal);
+        const lowDataMin = Math.min(...allDataTimes.filter(t => t > topMaxT));
+        if (isFinite(lowDataMin) && (!bronzeVal || Math.abs(lowDataMin - bronzeVal) > botRangeT * 0.25)) {
+          botTicks.push(lowDataMin);
+        }
+        if (botTicks.length === 1) {
+          const midB = 0.5 * (botMinT + botMaxT);
+          if (Math.abs(midB - botTicks[0]) > botRangeT * 0.22) botTicks.push(midB);
+        }
+        botTicks.forEach(bt => {
+          const yy = yOfBot(bt);
+          gridHtml += `<line x1="${xStart}" y1="${yy.toFixed(1)}" x2="${xEnd}" y2="${yy.toFixed(1)}" stroke="#1E293B" stroke-width="0.85" />`;
+          gridHtml += `<text x="${xStart - 8}" y="${(yy + 3.5).toFixed(1)}" fill="#94A3B8" font-size="10" font-weight="600" text-anchor="end">${fmtAxisTime(bt)}</text>`;
+        });
+      }
+
+      // X-Axis Gen gridlines & ticks
+      const xStep = computeNiceGenStep(xSpanG, 9);
+      const firstG = Math.ceil(xMinG / xStep) * xStep;
+      for (let g = firstG; g <= xMaxG + 1e-6; g += xStep) {
+        const xx = xOf(g);
+        if (xx < xStart + 4 || xx > xEnd - 4) continue;
+        gridHtml += `<line x1="${xx.toFixed(1)}" y1="${yTop0}" x2="${xx.toFixed(1)}" y2="${yTop1}" stroke="#1E293B" stroke-width="0.75" stroke-dasharray="2,3" />`;
+        if (useBroken) {
+          gridHtml += `<line x1="${xx.toFixed(1)}" y1="${yBot0}" x2="${xx.toFixed(1)}" y2="${yBot1}" stroke="#1E293B" stroke-width="0.75" stroke-dasharray="2,3" />`;
+        }
+        gridHtml += `<text x="${xx.toFixed(1)}" y="${H - 10}" fill="#94A3B8" font-size="10.5" font-weight="600" text-anchor="middle">G${Math.round(g)}</text>`;
+      }
+
+      // Axes spines + Right gutter divider + Broken-axis diagonal slash marks (//)
+      let axesHtml = `
+        <line x1="${xStart}" y1="${yTop0}" x2="${xStart}" y2="${yTop1}" stroke="#334155" stroke-width="1.2" />
+        <line x1="${xEnd}" y1="${yTop0}" x2="${xEnd}" y2="${yTop1}" stroke="#1E293B" stroke-width="1" />
+        <line x1="${xStart}" y1="${H - padB}" x2="${xEnd}" y2="${H - padB}" stroke="#334155" stroke-width="1.2" />
+      `;
+      if (useBroken) {
+        axesHtml += `
+          <line x1="${xStart}" y1="${yBot0}" x2="${xStart}" y2="${yBot1}" stroke="#334155" stroke-width="1.2" />
+          <line x1="${xEnd}" y1="${yBot0}" x2="${xEnd}" y2="${yBot1}" stroke="#1E293B" stroke-width="1" />
+          <line x1="${xStart - 6}" y1="${yTop1 + 3}" x2="${xStart + 6}" y2="${yTop1 - 5}" stroke="#64748B" stroke-width="1.6" />
+          <line x1="${xStart - 6}" y1="${yBot0 + 5}" x2="${xStart + 6}" y2="${yBot0 - 3}" stroke="#64748B" stroke-width="1.6" />
+          <text x="${(xStart + xEnd) / 2}" y="${((yTop1 + yBot0) / 2 + 3.5).toFixed(1)}" fill="#64748B" font-size="9.5" font-style="italic" text-anchor="middle">✂ ตัดแกน (${fmtAxisTime(topMaxT)} – ${fmtAxisTime(botMinT)}) เพื่อขยายโซน WR และยังคงแสดงครบ 4 เหรียญ</text>
         `;
       }
 
-      // Draw archived trial overlay curves behind active run
-      let overlaySvg = "";
-      overlayTrials.forEach((tr, idx) => {
-        const col = TRIAL_COLORS[idx % TRIAL_COLORS.length];
-        const tPts = tr.points.filter(p => p.t > 0 && !p.d).sort((a, b) => a.g - b.g);
-        if (tPts.length === 0) return;
-        const poly = tPts.map(p => `${xOf(p.g).toFixed(1)},${yOf(p.t).toFixed(1)}`).join(" ");
-        const w = (tr.brain && tr.brain.weights) || "?";
-        const pbStr = tr.pb ? fmtTime(tr.pb) : "-";
-        if (tPts.length > 1) {
-          overlaySvg += `<polyline fill="none" stroke="${col}" stroke-width="1.7" stroke-dasharray="4,3" opacity="0.58" points="${poly}"><title>คลังทดลอง ${w}w • PB ${pbStr}</title></polyline>`;
+      // Draw ALL 4 Medal Reference Lines (WR / Gold / Silver / Bronze)
+      const halo = `paint-order="stroke" stroke="#0B1220" stroke-width="3.5" stroke-linejoin="round" font-weight="700"`;
+      let medalsHtml = "";
+      const usedRightMedalYs = [];
+      const drawMedalLine = (val, col, labelTxt, alignLeft, dash) => {
+        if (!val || val <= 0) return;
+        const inTop = (val >= topMinT - 0.001 && val <= topMaxT + 0.001);
+        const inBot = (useBroken && val > topMaxT + 0.001 && val <= botMaxT + 0.05);
+        if (!inTop && !inBot) return;
+        const yy = inTop ? yOfTop(val) : yOfBot(val);
+        const yMinB = inTop ? yTop0 : yBot0;
+        const yMaxB = inTop ? yTop1 : yBot1;
+        let lblY = (yy - yMinB < 14) ? Math.min(yMaxB - 3, yy + 13) : (yy - 4);
+        if (!alignLeft && usedRightMedalYs.some(py => Math.abs(py - lblY) < 13)) {
+          lblY = Math.min(yMaxB - 3, yy + 13);
         }
+        if (!alignLeft) usedRightMedalYs.push(lblY);
+        const tx = alignLeft ? (xStart + 8) : (xEnd - 6);
+        const anchor = alignLeft ? "start" : "end";
+        medalsHtml += `
+          <line x1="${xStart}" y1="${yy.toFixed(1)}" x2="${xEnd}" y2="${yy.toFixed(1)}" stroke="${col}" stroke-width="1.45" stroke-dasharray="${dash}" opacity="0.9" />
+          <text x="${tx}" y="${lblY.toFixed(1)}" fill="${col}" font-size="11" text-anchor="${anchor}" ${halo}>${labelTxt}</text>
+        `;
+      };
+
+      if (showWrLine) drawMedalLine(wrVal, "#10B981", `⚡ WR / เป้า ${r.fastestCustom > 0 ? "" : "~"}${fmtTime(wrVal)}`, true, "5,4");
+      drawMedalLine(goldVal, "#FACC15", `Gold ${r.track.isUserGold ? "" : "~"}${fmtTime(goldVal)}`, false, "6,4");
+      if (silverVal > 0) drawMedalLine(silverVal, "#CBD5E1", `Silver ${fmtTime(silverVal)}`, false, "5,4");
+      if (bronzeVal > 0) drawMedalLine(bronzeVal, "#F59E0B", `Bronze ${fmtTime(bronzeVal)}`, false, "6,4");
+
+      // Draw Curves (Top Panel + Bottom Panel if Broken Axis!)
+      let topCurvesHtml = "";
+      let botCurvesHtml = "";
+      let topPointsHtml = "";
+      let botPointsHtml = "";
+      const rightLabelsRaw = [];
+
+      // Helper to render one polyline into both top and bottom clipped panels
+      const addCurve = (pts, stroke, width, dash, opacity, titleStr) => {
+        if (pts.length < 2) return;
+        const dashAttr = dash ? `stroke-dasharray="${dash}"` : "";
+        const polyTop = pts.map(p => `${xOf(p.g).toFixed(1)},${yOfTop(p.t).toFixed(1)}`).join(" ");
+        topCurvesHtml += `<polyline fill="none" stroke="${stroke}" stroke-width="${width}" ${dashAttr} opacity="${opacity}" stroke-linejoin="round" stroke-linecap="round" points="${polyTop}"><title>${escapeHtml(titleStr)}</title></polyline>`;
+        if (useBroken) {
+          // Exact X interpolation across the topMaxT cut so bottom-band segments align vertically with top-panel exits!
+          for (let i = 1; i < pts.length; i++) {
+            const a = pts[i - 1], b = pts[i];
+            const aBot = a.t > topMaxT, bBot = b.t > topMaxT;
+            if (!aBot && !bBot) continue;
+            let x1 = xOf(a.g), y1 = aBot ? yOfBot(a.t) : yBot0;
+            let x2 = xOf(b.g), y2 = bBot ? yOfBot(b.t) : yBot0;
+            if (aBot !== bBot && Math.abs(b.t - a.t) > 1e-6) {
+              const frac = (topMaxT - a.t) / (b.t - a.t);
+              const crossX = xOf(a.g + frac * (b.g - a.g));
+              if (!aBot) { x1 = crossX; y1 = yBot0; }
+              else { x2 = crossX; y2 = yBot0; }
+            }
+            botCurvesHtml += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" stroke-width="${width}" ${dashAttr} opacity="${opacity}" stroke-linecap="round"><title>${escapeHtml(titleStr)}</title></line>`;
+          }
+        }
+      };
+
+      // 1. Archived overlay trials
+      overlayEntries.forEach(e => {
+        const tPts = e.pts;
+        if (tPts.length === 0) return;
+        const dash = e.isChamp ? "" : "5,4";
+        const lw = e.isChamp ? "2.4" : "1.7";
+        const op = e.isChamp ? "0.95" : "0.78";
+        addCurve(tPts, e.color, lw, dash, op, `#${e.displayNum} ${e.w}w • PB ${e.pbTxt}`);
+
         const bestPt = tPts.reduce((acc, p) => (p.t < acc.t ? p : acc), tPts[0]);
-        overlaySvg += `<circle cx="${xOf(bestPt.g).toFixed(1)}" cy="${yOf(bestPt.t).toFixed(1)}" r="3.4" fill="${col}" opacity="0.82"><title>คลังทดลอง ${w}w • PB ${fmtTime(bestPt.t)} @ Gen ${bestPt.g}</title></circle>`;
+        tPts.forEach(p => {
+          const cx = xOf(p.g);
+          const isBest = p === bestPt;
+          const inTop = p.t <= topMaxT;
+          const inBot = useBroken && p.t > topMaxT;
+          if (!inTop && !inBot) return;
+          const cy = inTop ? yOfTop(p.t) : yOfBot(p.t);
+          const tip = `#${e.displayNum} ${e.w}w • Gen ${p.g}: ${fmtTime(p.t)}`;
+          let markerHtml = "";
+          if (isBest && e.isChamp) {
+            markerHtml = `<polygon points="${buildStarPath(cx, cy, 7.2, 3.2)}" fill="#FDE047" stroke="${e.color}" stroke-width="1.1"><title>👑 แชมป์ ${tip}</title></polygon>`;
+          } else if (isBest) {
+            markerHtml = `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.6" fill="${e.color}" stroke="#F8FAFC" stroke-width="1.2"><title>PB ${tip}</title></circle>`;
+          } else {
+            markerHtml = `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${e.isChamp ? "3.2" : "2.6"}" fill="${e.color}" stroke="#0B1220" stroke-width="0.8" opacity="0.92"><title>${tip}</title></circle>`;
+          }
+          if (inTop) topPointsHtml += markerHtml;
+          else {
+            botPointsHtml += markerHtml;
+            botPointsHtml += `<text x="${(cx + 8).toFixed(1)}" y="${(cy + 3.5).toFixed(1)}" fill="${e.color}" font-size="10" font-weight="700" ${halo}>#${e.displayNum} (${fmtAxisTime(p.t)})</text>`;
+          }
+        });
+
+        const lastPt = tPts[tPts.length - 1];
+        const endY = Math.max(yTop0 + 10, Math.min(yTop1 - 10, yOfUnified(lastPt.t)));
+        rightLabelsRaw.push({
+          y: endY,
+          ex: xOf(lastPt.g),
+          ey: yOfUnified(lastPt.t),
+          inBot: useBroken && lastPt.t > topMaxT,
+          color: e.color,
+          text: e.shortTag,
+          isActive: false
+        });
       });
 
-      const pts = timedLogs.map(l => `${xOf(l.gen).toFixed(1)},${yOf(l.time).toFixed(1)}`).join(" ");
-      const dots = timedLogs.map(l => `<circle cx="${xOf(l.gen).toFixed(1)}" cy="${yOf(l.time).toFixed(1)}" r="4.5" fill="#38BDF8"><title>Gen ${l.gen}: ${fmtTime(l.time)}</title></circle>`).join("");
+      // 2. Active Run curve & value callouts on top
+      const actPts = timedLogs.map(l => ({ g: l.gen, t: l.time }));
+      if (actPts.length > 0) {
+        addCurve(actPts, "#38BDF8", "3.2", "", "1", `รอบนี้ ${r.effectiveW}w`);
+        actPts.forEach((p, idx) => {
+          const cx = xOf(p.g);
+          const inTop = p.t <= topMaxT;
+          const inBot = useBroken && p.t > topMaxT;
+          if (!inTop && !inBot) return;
+          const cy = inTop ? yOfTop(p.t) : yOfBot(p.t);
+          const dotHtml = `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5.2" fill="#38BDF8" stroke="#0B1220" stroke-width="1.6"><title>รอบนี้ Gen ${p.g}: ${fmtTime(p.t)}</title></circle>`;
+          // Smart value label offset to avoid overlapping curve / medal lines
+          const prevT = idx > 0 ? actPts[idx - 1].t : p.t;
+          const nextT = idx < actPts.length - 1 ? actPts[idx + 1].t : p.t;
+          let lx = cx, ly = cy - 11, lAnchor = "middle";
+          if (idx === 0 && cy > yTop1 - 24 && inTop) {
+            lx = cx + 10; ly = cy + 3; lAnchor = "start";
+          } else if (p.t >= prevT && p.t >= nextT && idx > 0) {
+            // Local valley (slower dip) -> place label below dot
+            ly = Math.min((inTop ? yTop1 : yBot1) - 4, cy + 16);
+          } else if (cy < (inTop ? yTop0 : yBot0) + 22) {
+            ly = cy + 16;
+          } else if (idx > 0 && idx < actPts.length - 1 && Math.abs(p.t - nextT) < 0.005) {
+            // Flat plateau -> place below dot so it stays clear of overlay curves above
+            ly = Math.min((inTop ? yTop1 : yBot1) - 4, cy + 16);
+          }
+          const lblTxt = p.t >= 60 ? fmtTime(p.t) : p.t.toFixed(2);
+          const valLbl = `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" fill="#7DD3FC" font-size="10.5" text-anchor="${lAnchor}" ${halo}>${lblTxt}</text>`;
+          if (inTop) topPointsHtml += dotHtml + valLbl;
+          else botPointsHtml += dotHtml + `<text x="${(cx + 9).toFixed(1)}" y="${(cy + 3.5).toFixed(1)}" fill="#7DD3FC" font-size="10.5" text-anchor="start" ${halo}>${lblTxt}</text>`;
+        });
+
+        const lastA = actPts[actPts.length - 1];
+        const actPbShort = activePb !== null ? (activePb >= 60 ? fmtTime(activePb) : activePb.toFixed(2)) : "-";
+        const endY = Math.max(yTop0 + 10, Math.min((useBroken ? yBot1 : yTop1) - 10, yOfUnified(lastA.t)));
+        rightLabelsRaw.push({
+          y: endY,
+          ex: xOf(lastA.g),
+          ey: yOfUnified(lastA.t),
+          inBot: useBroken && lastA.t > topMaxT,
+          color: "#38BDF8",
+          text: `รอบนี้ ${r.effectiveW}w • ${actPbShort}`,
+          isActive: true
+        });
+      }
+
+      // 3. Collision-free Right Gutter Endpoint Pills
+      let rightGutterHtml = "";
+      const hasBotEnd = rightLabelsRaw.some(it => it.inBot);
+      const maxLabelY = (useBroken && hasBotEnd) ? (yBot1 - 12) : (yTop1 - 12);
+      const resolvedLabels = resolveChartLabelYs(rightLabelsRaw, 24, yTop0 + 14, maxLabelY);
+      resolvedLabels.forEach(item => {
+        const pillX = xEnd + 10;
+        const pillW = padR - 16;
+        const pillH = 20;
+        const py = item.labelY;
+        const leaderStartY = Math.max(yTop0, Math.min(H - padB, item.ey));
+        rightGutterHtml += `
+          <line x1="${item.ex.toFixed(1)}" y1="${leaderStartY.toFixed(1)}" x2="${(pillX - 2).toFixed(1)}" y2="${py.toFixed(1)}" stroke="${item.color}" stroke-width="0.9" stroke-dasharray="2,3" opacity="0.52" />
+          <rect x="${pillX}" y="${(py - pillH / 2).toFixed(1)}" width="${pillW}" height="${pillH}" rx="5" fill="#0F172A" stroke="${item.color}" stroke-width="${item.isActive ? "1.35" : "0.95"}" opacity="0.95" />
+          <text x="${pillX + 7}" y="${(py + 3.6).toFixed(1)}" fill="${item.color}" font-size="10.2" font-weight="800">${escapeHtml(item.text)}</text>
+        `;
+      });
+
+      // 4. In WR-Zoom mode, add compact bottom callout showing hidden Silver/Bronze medals & slow early points
+      let zoomFooterHtml = "";
+      if (effectiveMode === "zoom") {
+        const belowParts = [];
+        if (silverVal > topMaxT) belowParts.push(`Silver ${fmtTime(silverVal)}`);
+        if (bronzeVal > topMaxT) belowParts.push(`Bronze ${fmtTime(bronzeVal)}`);
+        const hiddenPts = [];
+        if (actPts.length > 0 && actPts[0].t > topMaxT) hiddenPts.push(`รอบนี้ G${actPts[0].g}=${fmtAxisTime(actPts[0].t)}`);
+        overlayEntries.forEach(e => {
+          if (e.pts.length > 0 && e.pts[0].t > topMaxT) hiddenPts.push(`#${e.displayNum} G${e.pts[0].g}=${fmtAxisTime(e.pts[0].t)}`);
+        });
+        const chunks = [];
+        if (belowParts.length > 0) chunks.push(`↓ เลยกรอบล่าง: ${belowParts.join(" • ")}`);
+        if (hiddenPts.length > 0) chunks.push(`จุดเปิดหัว: ${hiddenPts.slice(0, 3).join(" • ")}`);
+        if (chunks.length > 0) {
+          const footTxt = chunks.join("   |   ");
+          const boxW = Math.min(plotW - 20, Math.max(260, footTxt.length * 6.2 + 20));
+          zoomFooterHtml = `
+            <rect x="${xStart + 8}" y="${yTop1 - 24}" width="${boxW.toFixed(0)}" height="19" rx="5" fill="#1E293B" stroke="#334155" stroke-width="0.9" opacity="0.92" />
+            <text x="${xStart + 16}" y="${yTop1 - 11}" fill="#94A3B8" font-size="9.8" font-weight="600">${escapeHtml(footTxt)}</text>
+          `;
+        }
+      }
 
       svg.innerHTML = `
-        ${linesHtml}
-        ${overlaySvg}
-        ${timedLogs.length > 1 ? `<polyline fill="none" stroke="#38BDF8" stroke-width="2.5" points="${pts}" />` : ""}
-        ${dots}
+        ${defsHtml}
+        ${bgHtml}
+        ${gridHtml}
+        ${axesHtml}
+        ${medalsHtml}
+        <g clip-path="url(#chartTopClip)">${topCurvesHtml}</g>
+        ${useBroken ? `<g clip-path="url(#chartBotClip)">${botCurvesHtml}</g>` : ""}
+        ${topPointsHtml}
+        ${botPointsHtml}
+        ${rightGutterHtml}
+        ${zoomFooterHtml}
         ${dnfMarkers}
       `;
     }
@@ -11404,15 +11944,29 @@
     }
 
     function computeOnlineSliderOptimizer(params) {
-      const { track, model, allModelLogs, effectiveW, phaseKey, stag, refGold, targetSec } = params;
+      const { track, model, allModelLogs, effectiveW, phaseKey, stag, refGold, targetSec, evalGen, evalTimeSec, includeEvalPoint, evalTags } = params;
       if (!onlineOptEnabled) {
         return { enabled: false, active: false, multK: 1, multS: 1, deltaCross: 0, confidence: 0, transitionsCount: 0, archivePairs: 0, crossTrackPairs: 0, reason: "ปิดอยู่", shortSummary: "OFF" };
       }
 
       // 1. Collect consecutive transitions from ACTIVE run (only same-brain rows within ±15% weights!)
-      const cleanLogs = (allModelLogs || [])
+      // Release 3.2: Include live-preview / committing point & exclude overwritten future/duplicate gen so Preview == Post-Commit 100%!
+      const baseFiltered = (allModelLogs || [])
         .filter(l => !l.weights || Math.abs(l.weights - effectiveW) <= Math.max(6, effectiveW * 0.15))
+        .filter(l => !includeEvalPoint || !(evalGen > 0) || l.gen < evalGen)
         .sort((a, b) => a.gen - b.gen);
+      const cleanLogs = [...baseFiltered];
+      if (includeEvalPoint && evalGen > 0) {
+        cleanLogs.push({
+          gen: evalGen,
+          time: evalTimeSec > 0 ? evalTimeSec : 0,
+          dnf: !(evalTimeSec > 0),
+          weights: effectiveW,
+          tags: Array.isArray(evalTags) ? evalTags : [],
+          recParams: null,
+          prevParams: null
+        });
+      }
 
       const transitions = [];
       for (let i = 1; i < cleanLogs.length; i++) {
@@ -12186,7 +12740,7 @@
       let stopReason = "normal";
       if (!pb || pb <= 0) stopReason = "dnf_only";
       else if (r.targetSec && pb <= r.targetSec + 0.005) stopReason = "target_hit";
-      else if (shockCount >= 2 || endStag >= 25 || (r.feedback && r.feedback.shockExhausted) || (shockCount >= 1 && endStag >= 20 && bestArchBefore < Infinity && pb >= bestArchBefore - 0.004)) stopReason = "saturated";
+      else if (shockCount >= 2 || endStag >= 25 || (!r.isLivePreview && r.feedback && r.feedback.shockExhausted) || (shockCount >= 1 && endStag >= 20 && bestArchBefore < Infinity && pb >= bestArchBefore - 0.004)) stopReason = "saturated";
       else if (maxGen < 45 && shockCount === 0 && endStag < 15) stopReason = "early_stop";
 
       const tagCounts = {};
@@ -12245,6 +12799,7 @@
         note: notes.slice(-1)[0] || ""
       };
 
+      saveUndoSnapshot(`ก่อนเก็บสมอง #${nextTrialNum} (${trial.brain.weights}w) เข้าคลัง`);
       existingTrials.unshift(trial);
       saveTrialsForId(tid, existingTrials);
 
@@ -12256,6 +12811,9 @@
       lastAppliedParams = null;
       prevAppliedParams = null;
       lastLoggedFix = null;
+      autoStagEnabled = true;
+      const aBtn = document.getElementById("autoStagBtn");
+      if (aBtn) aBtn.classList.add("on");
       document.getElementById("genInput").value = 0;
       document.getElementById("timeInput").value = "";
       document.getElementById("stagInput").value = 0;
@@ -12266,7 +12824,12 @@
       const cEl = document.getElementById("obsCommentInput");
       if (cEl) cEl.value = "";
       renderObsUi();
-      setPhaseOverride("auto", true);
+      phaseOverride = "auto";
+      phaseOverrideAutoRelease = false;
+      ["auto", "p1", "p2", "p3", "shock"].forEach(id => {
+        const tab = document.getElementById("tab_" + id);
+        if (tab) tab.classList.toggle("active", id === "auto");
+      });
 
       saveDraftState();
       updateConsole();
@@ -13152,6 +13715,8 @@
     showChangedOnly = safeGetStorage(CHANGED_ONLY_KEY) === "1";
     onlineOptEnabled = safeGetStorage(OPT_PREF_KEY) !== "0";
     chartOverlayEnabled = safeGetStorage(OVERLAY_PREF_KEY) !== "0";
+    const __savedScale = safeGetStorage(CHART_SCALE_PREF_KEY);
+    chartScaleMode = (__savedScale === "broken" || __savedScale === "zoom") ? __savedScale : "auto";
     trialsSortMode = safeGetStorage(TRIALS_SORT_PREF_KEY) === "pb" ? "pb" : "chrono";
     renderParamGlossary();
     applyParamDescUi();
