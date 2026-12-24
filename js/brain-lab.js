@@ -595,12 +595,14 @@ function runBayesianBrainOptimizer(r) {
 
     // During Waves 1-2 (< 8 active archived trials), guide Card #2 to cleanly sweep untested active axes with a Δ1 test!
     if (archivedTrials.length < 8 && untestedActiveAxes.length > 0) {
+      const axisToChangedKey = { curvePreview: "curve", hiddenKey: "hidden" };
       for (const targetAx of untestedActiveAxes) {
-        if (targetAx === ax1Key) continue;
+        const changedKey = axisToChangedKey[targetAx] || targetAx;
+        if (changedKey === ax1Key) continue;
         const covPool = loc1.filter(c =>
           !usedKeys.has(brainSigKey(c.brain)) &&
           c.changedAxes.length === 1 &&
-          c.changedAxes[0] === targetAx
+          c.changedAxes[0] === changedKey
         );
         if (covPool.length > 0) {
           pick2 = [...covPool].sort((a, b) => (b.ei - a.ei) || (b.pWin - a.pWin))[0];
