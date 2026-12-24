@@ -1,6 +1,6 @@
 // =========================================================================
 // js/app.js — Application Boot & Startup Initialization
-// Dante & Virgil AI Tuning Console (Release 3.2.2)
+// Dante & Virgil AI Tuning Console (Release 3.4)
 // =========================================================================
 
 

@@ -1,6 +1,6 @@
 // =========================================================================
 // js/tuning-engine.js — AI Coach, Closed-Loop Feedback, Shock & Online Opt
-// Dante & Virgil AI Tuning Console (Release 3.2.2)
+// Dante & Virgil AI Tuning Console (Release 3.4)
 // =========================================================================
 
 
@@ -47,10 +47,16 @@ const OBSERVATIONS = [
     keywords: ["ขับช้า", "วิ่งช้า", "ไม่จม", "ไม่เต็มคันเร่ง", "ยกคันเร่ง", "ไม่เหยียบสุด", "ไม่กดสุด", "ไม่มิด", "too slow", "slow"]
   },
   {
+    id: "wall_ride",
+    label: "🧱 ไต่ขอบ/ไถกำแพง",
+    short: "ไต่ขอบ/ไถกำแพง",
+    keywords: ["ไต่ขอบ", "ไถกำแพง", "ถูขอบ", "ถูกำแพง", "พิงกำแพง", "nascar", "wall ride", "wall-ride", "wallride"]
+  },
+  {
     id: "hitting_wall",
-    label: "💥 ชน/ไถกำแพง",
-    short: "ชน/ไถกำแพง",
-    keywords: ["ชนกำแพง", "ไถกำแพง", "เบียดกำแพง", "ชนขอบ", "แหกโค้ง", "ตกขอบ", "ตกเหว", "เบรกช้า", "เลยโค้ง", "hit wall", "crash"]
+    label: "💥 พุ่งอัดกำแพง/เบรกไม่ทัน",
+    short: "พุ่งอัดกำแพง",
+    keywords: ["ชนกำแพง", "อัดกำแพง", "เบียดกำแพง", "ชนขอบ", "แหกโค้ง", "ตกขอบ", "ตกเหว", "เบรกช้า", "เบรกไม่ทัน", "เลยโค้ง", "hit wall", "crash"]
   },
   {
     id: "stuck_cant_finish",
@@ -932,6 +938,8 @@ function clearLoggedFixCarryover() {
 const OPPOSITE_OBS_PAIRS = [
   ["hitting_wall", "slow_drive"],
   ["hitting_wall", "mid_corner_brake"],
+  ["wall_ride", "slow_drive"],
+  ["wall_ride", "mid_corner_brake"],
   ["wobbly", "slow_drive"],
   ["wobbly", "mid_corner_brake"],
   ["bad_line", "slow_drive"],
@@ -1039,7 +1047,7 @@ function evaluateClosedLoopFeedback(params) {
   const creepDrop = (series.length >= 2 && timeSec > 0) ? Math.max(0, anchorTime - timeSec) : 0;
   const creepRatePer10Gen = creepGens > 0 ? (creepDrop / creepGens) * 10 : 0;
   const minCreepRate = Math.max(0.008, (anchorTime || timeSec || 6.5) * 0.0012);
-  // Release 3.2.2: If the car is CURRENTLY dropping at a healthy pace (e.g. -0.01s/10G), do NOT false-trigger Micro-Creep from an old anchor!
+  // Release 3.4: If the car is CURRENTLY dropping at a healthy pace (e.g. -0.01s/10G), do NOT false-trigger Micro-Creep from an old anchor!
   const lastStepRate10 = lastStepGens > 0 ? (lastStepDrop / lastStepGens) * 10 : 0;
   const activelyClimbing = !!(
     justBrokePB &&
@@ -1055,7 +1063,7 @@ function evaluateClosedLoopFeedback(params) {
     !activelyClimbing
   );
 
-  // 2. Smart Shock Counter (Release 3.2.2: consecutive Shock rows = 1 Shock block, plus lifetime cap + cooldown)
+  // 2. Smart Shock Counter (Release 3.4: consecutive Shock rows = 1 Shock block, plus lifetime cap + cooldown)
   const bestGen = (stagInfo && stagInfo.bestGen !== null) ? stagInfo.bestGen : 0;
   const maxTotalShocks = model === "Dante" ? 4 : 3;
 
@@ -1122,8 +1130,10 @@ function evaluateClosedLoopFeedback(params) {
   const stepSlowdown = (timeSec > 0 && lastPriorLog && lastPriorLog.time > 0 && !lastPriorLog.dnf)
     ? Number((timeSec - lastPriorLog.time).toFixed(3))
     : 0;
+  const prevWasWallRideFix = lastPriorNormTags.includes("wall_ride");
   const isFixRegression = !!(
     timeSec > 0 &&
+    !prevWasWallRideFix &&
     stepSlowdown >= regThreshold &&
     (prevPenaltyFixTags.length > 0 || prevPenaltyBumped)
   );
@@ -1901,7 +1911,7 @@ function calcForPhase(ctx, phaseKey) {
     const has = id => activeObs.includes(id);
     const isLv2 = id => escalatedSet.has(id) && !backoffCurrSet.has(id) && !(fb.isFixRegression && fixRegSet.has(id));
     const isBackoff = id => backoffCurrSet.has(id) || (fb.isFixRegression && fixRegSet.has(id));
-    const isUnsafe = has("hitting_wall");
+    const isUnsafe = has("hitting_wall") || has("wall_ride");
     const ab = ctx.actualBrain || null;
     const doneSigSet = new Set((fb && Array.isArray(fb.testedDoneSigs)) ? fb.testedDoneSigs : []);
     const isHintPatchDone = (patch) => {
@@ -2003,27 +2013,44 @@ function calcForPhase(ctx, phaseKey) {
       });
     }
 
+    if (has("wall_ride")) {
+      const lv2 = isLv2("wall_ride");
+      const bo = isBackoff("wall_ride");
+      const targetRoad = bo ? 1.0 : (lv2 ? 2.5 : 1.5);
+      adj.road = Math.min(3.5, Math.max(targetRoad, adj.road + (lv2 ? 1.0 : 1.5)));
+      adj.wall = Math.min(2.5, Math.max(1.0, adj.wall + (lv2 ? 1.0 : 0.5)));
+      if (!has("slow_drive") && !has("mid_corner_brake")) adj.speed = Math.min(adj.speed, hasLoop ? 0.5 : 0.0);
+      adj.rate = adj.rate + (bo ? 1 : (lv2 ? 3 : 2));
+      adj.strength = adj.strength + (bo ? 0.01 : (lv2 ? 0.03 : 0.02));
+      adj.elites = 1;
+      fieldNotes.push({
+        type: lv2 ? "lv2" : "normal",
+        text: `🧱 ไต่ขอบ/ไถกำแพง${lv2 ? " (ซ้ำรอบ 2 → อัด Stay on road แรงขึ้นเพื่อดัดนิสัย)" : ""} → ดัน Stay on the road เป็น ${fmtHalf(adj.road)} + Wall ${fmtHalf(adj.wall)} และเขย่า Rate/Str เล็กน้อย (พักถอย Penalty ชั่วคราว 1 รอบ)`
+      });
+    }
+
     if (has("hitting_wall")) {
       const lv2 = isLv2("hitting_wall");
       const bo = isBackoff("hitting_wall");
-      const wallAdd = bo ? 0.5 : (lv2 ? 1.5 : (adj.wall <= 0.5 ? 1.0 : 0.5));
-      adj.wall = Math.min(lv2 ? 3.0 : 2.5, adj.wall + wallAdd);
+      const wallAdd = bo ? 0.5 : (lv2 ? 1.5 : 1.0);
+      adj.wall = Math.min(3.0, Math.max(bo ? 1.5 : 2.0, adj.wall + wallAdd));
       if (hasPlat) adj.road = Math.min(3.5, Math.max(1.0, adj.road + (lv2 ? 1.0 : 0.5)));
-      if (!has("slow_drive") && !has("mid_corner_brake")) adj.speed = lv2 ? (hasLoop ? 0.5 : 0.0) : Math.max(hasLoop ? 0.5 : 0.0, adj.speed - 0.5);
+      if (!has("slow_drive") && !has("mid_corner_brake")) adj.speed = hasLoop ? 0.5 : 0.0;
       if (lv2) {
         adj.smooth = Math.min(1.5, Math.max(0.5, adj.smooth + 0.5));
         adj.strength = Math.max(0.03, adj.strength - 0.02);
       }
-      if (phaseKey === "p1" || phaseKey === "p2" || phaseKey === "idle") adj.progress = Math.min(2.0, adj.progress + 0.5);
       fieldNotes.push({
         type: lv2 ? "lv2" : "normal",
-        text: `💥 ชน/ไถกำแพง${lv2 ? " (ซ้ำรอบ 2 → ดัน Wall เต็มที่ + ลด Speed/Strength)" : ""} → Wall เป็น ${fmtHalf(adj.wall)}${hasPlat ? ` + Stay on road ${fmtHalf(adj.road)}` : ""} และลด Speed`
+        text: `💥 พุ่งอัดกำแพง/เบรกไม่ทัน${lv2 ? " (ซ้ำรอบ 2 → อัด Wall เต็ม 3.0 + เพิ่ม Smooth)" : ""} → ดัน Wall เป็น ${fmtHalf(adj.wall)}${hasPlat ? ` + Stay on road ${fmtHalf(adj.road)}` : ""} และกด Speed = ${fmtHalf(adj.speed)} (ไม่บวก Progress เพิ่ม)`
       });
       if (ab) {
         const needSpd = !ab.speed && !isHintPatchDone({ speed: true });
         const needCrv = ab.curvePreview < 2 && !isHintPatchDone({ curvePreview: ab.curvePreview + 1 });
-        if (needSpd || needCrv) {
-          brainHints.push(`เช็กสมองจริง: ตอนนี้ ${needSpd ? "Speed = OFF" : ""}${needSpd && needCrv ? ", " : ""}${needCrv ? `Curve Preview = ${ab.curvePreview}` : ""} — ถ้าชนก่อนเข้าโค้งทุก Gen แนะนำเปิดเพิ่ม`);
+        const needFov = ab.fov < 120 && !isHintPatchDone({ fov: 125 });
+        const hints = [needSpd ? "Speed = OFF" : null, needCrv ? `Curve Preview = ${ab.curvePreview}` : null, needFov ? `FOV = ${ab.fov}°` : null].filter(Boolean);
+        if (hints.length > 0) {
+          brainHints.push(`เช็กสมองจริง: ตอนนี้ ${hints.join(", ")} — ถ้าพุ่งอัดโค้งหักศอกทุก Gen แนะนำเปิดเพิ่ม/ถ่าง FOV ≥ 120°`);
         }
       }
     }

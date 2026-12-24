@@ -1,13 +1,13 @@
 // =========================================================================
 // js/core.js — Constants, Storage, Lossless JSON Center, Undo & Gist Sync
-// Dante & Virgil AI Tuning Console (Release 3.2.2)
+// Dante & Virgil AI Tuning Console (Release 3.4)
 // =========================================================================
 
 
 // =========================================================================
 // 1. CONSTANTS: 6 SURFACES & 21 TRACK PIECES (EXACT ARC LENGTHS + FINISH)
 // =========================================================================
-const APP_VERSION = "Release 3.2.2";
+const APP_VERSION = "Release 3.4";
 const GRID_COLS = 16;
 const GRID_ROWS = 16;
 const CELL = 40;

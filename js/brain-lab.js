@@ -1,6 +1,6 @@
 // =========================================================================
 // js/brain-lab.js — Bayesian GP+EI Brain Optimizer & WR Analytics (fANOVA)
-// Dante & Virgil AI Tuning Console (Release 3.2.2)
+// Dante & Virgil AI Tuning Console (Release 3.4)
 // =========================================================================
 
 
@@ -117,7 +117,7 @@ function enrichTrialsChronology(trialsList) {
     const prevBest = runningBest < Infinity ? runningBest : null;
     let brokePb = false;
     let deltaVsPrevBest = null;
-    if (tr.pb && tr.pb > 0) {
+    if (tr.pb && tr.pb > 0 && !tr.excludedFromLab) {
       if (prevBest === null) {
         runningBest = tr.pb;
         brokePb = true;
@@ -143,14 +143,22 @@ function enrichTrialsChronology(trialsList) {
   });
 
   const byPb = [...chrono].sort((a, b) => {
-    const pa = (a.pb && a.pb > 0) ? a.pb : 9999;
-    const pb = (b.pb && b.pb > 0) ? b.pb : 9999;
+    const pa = (a.pb && a.pb > 0 && !a.excludedFromLab) ? a.pb : 9999;
+    const pb = (b.pb && b.pb > 0 && !b.excludedFromLab) ? b.pb : 9999;
     if (pa !== pb) return pa - pb;
     return (Number(a.pbGen) || 9999) - (Number(b.pbGen) || 9999);
   });
-  byPb.forEach((tr, i) => {
+  let validRank = 0;
+  byPb.forEach((tr) => {
     const m = byIdMeta.get(tr.id);
-    if (m) m.pbRank = (tr.pb && tr.pb > 0) ? (i + 1) : 999;
+    if (m) {
+      if (tr.pb && tr.pb > 0 && !tr.excludedFromLab) {
+        validRank++;
+        m.pbRank = validRank;
+      } else {
+        m.pbRank = 999;
+      }
+    }
   });
 
   const chronoList = chrono.map(tr => byIdMeta.get(tr.id));
@@ -274,7 +282,9 @@ function runBayesianBrainOptimizer(r) {
   const hasPlatform = !!(track.tuneMods && track.tuneMods.hasPlatform);
   const refGold = r.refGold || 10.0;
   const targetSec = r.targetSec || calcDefaultWrTarget(refGold);
-  const archivedTrials = loadTrialsForId(track.id).filter(t => (t.model || "Virgil") === currentModel && t.brain);
+  const allModelArchived = loadTrialsForId(track.id).filter(t => (t.model || "Virgil") === currentModel && t.brain);
+  const archivedTrials = allModelArchived.filter(t => !t.excludedFromLab);
+  const excludedCnt = allModelArchived.length - archivedTrials.length;
 
   // Include current active run as a temporary live preview point so GP sees it immediately
   const liveTrial = buildLiveActiveTrialPreview(r);
@@ -505,7 +515,7 @@ function runBayesianBrainOptimizer(r) {
   }
 
   if (cands.length === 0) {
-    return { nTrials: archivedTrials.length, nTotalPoints: nTr, hasLivePreview: !!liveTrial, liveTrial, bestPb, saturatedCnt, earlyStopCnt, mode: nTr > 0 ? "gp" : "prior", picks: [] };
+    return { nTrials: archivedTrials.length, excludedCnt, nTotalPoints: nTr, hasLivePreview: !!liveTrial, liveTrial, bestPb, saturatedCnt, earlyStopCnt, mode: nTr > 0 ? "gp" : "prior", picks: [] };
   }
 
   // Release 2.3 TuRBO Trust-Region Selection:
@@ -540,15 +550,60 @@ function runBayesianBrainOptimizer(r) {
     });
     usedKeys.add(brainSigKey(pick1.brain));
 
+    // Release 3.4: Disciplined 3-Wave Coverage-Aware Card #2!
+    // Identify active tunable axes that have NOT yet been varied in archivedTrials (priority order for 8-10 trial high-confidence Lab)
+    const domainMapLocal = {
+      rays: rayOpts, fov: fovOpts, range: rangeOpts, curvePreview: crvOpts,
+      speed: spdOpts, steering: steOpts, slip: slpOpts, trackPos: uniqPosOpts, hiddenKey: hlKeys
+    };
+    const wavePriority = ["fov", "curvePreview", "rays", "hiddenKey", "steering", "speed", "range", "trackPos", "slip"];
+    const axisLabelsShort = {
+      fov: "FOV", curvePreview: "Curve", rays: "Rays", hiddenKey: "Hidden",
+      steering: "Steering", speed: "Speed", range: "Range", trackPos: "TrackPos", slip: "Slip"
+    };
+    const testedTimed = timedTrials.filter(t => !t.isLivePreview);
+    const untestedActiveAxes = wavePriority.filter(ax => {
+      if ((domainMapLocal[ax] || []).length < 2) return false;
+      const vals = new Set(testedTimed.map(t => {
+        const v = t.brain[ax];
+        return (ax === "speed" || ax === "steering" || ax === "slip" || ax === "trackPos") ? !!v : (ax === "hiddenKey" ? (v || "direct") : Number(v));
+      }));
+      return vals.size < 2;
+    });
+
     const ax1Key = pick1.changedAxes.join(",");
-    let pool2 = locPool.filter(c => !usedKeys.has(brainSigKey(c.brain)) && c.changedAxes.join(",") !== ax1Key && c.pWin >= pick1.pWin - 3.5);
-    if (pool2.length === 0) pool2 = locPool.filter(c => !usedKeys.has(brainSigKey(c.brain)));
-    const pool2D1 = pool2.filter(c => c.diffCount === 1);
-    const pick2 = [...(pool2D1.length > 0 ? pool2D1 : pool2)].sort((a, b) => b.ei - a.ei)[0];
+    let pick2 = null;
+    let pick2Role = "";
+
+    // During Waves 1-2 (< 8 active archived trials), guide Card #2 to cleanly sweep untested active axes with a Δ1 test!
+    if (archivedTrials.length < 8 && untestedActiveAxes.length > 0) {
+      for (const targetAx of untestedActiveAxes) {
+        if (targetAx === ax1Key) continue;
+        const covPool = loc1.filter(c =>
+          !usedKeys.has(brainSigKey(c.brain)) &&
+          c.changedAxes.length === 1 &&
+          c.changedAxes[0] === targetAx
+        );
+        if (covPool.length > 0) {
+          pick2 = [...covPool].sort((a, b) => (b.ei - a.ei) || (b.pWin - a.pWin))[0];
+          pick2Role = `🧭 กวาดแกนใหม่: ${axisLabelsShort[targetAx] || targetAx} (Δ1)`;
+          break;
+        }
+      }
+    }
+
+    if (!pick2) {
+      let pool2 = locPool.filter(c => !usedKeys.has(brainSigKey(c.brain)) && c.changedAxes.join(",") !== ax1Key && c.pWin >= pick1.pWin - 3.5);
+      if (pool2.length === 0) pool2 = locPool.filter(c => !usedKeys.has(brainSigKey(c.brain)));
+      const pool2D1 = pool2.filter(c => c.diffCount === 1);
+      pick2 = [...(pool2D1.length > 0 ? pool2D1 : pool2)].sort((a, b) => b.ei - a.ei)[0];
+      if (pick2) pick2Role = `🔬 A/B แกนสำคัญ (Local Δ${pick2.diffCount})`;
+    }
+
     if (pick2) {
       picks.push({
         ...pick2,
-        role: `🔬 A/B แกนสำคัญ (Local Δ${pick2.diffCount})`,
+        role: pick2Role,
         isTop1: false
       });
       usedKeys.add(brainSigKey(pick2.brain));
@@ -564,7 +619,7 @@ function runBayesianBrainOptimizer(r) {
   }
 
   return {
-    nTrials: archivedTrials.length, nTotalPoints: nTr, hasLivePreview: !!liveTrial, liveTrial,
+    nTrials: archivedTrials.length, excludedCnt, nTotalPoints: nTr, hasLivePreview: !!liveTrial, liveTrial,
     bestPb, bestTrial, rec, archivedTrials, timedTrials, tpeModel,
     priorMean, predictGP,
     optDomains: { rays: rayOpts, fov: fovOpts, range: rangeOpts, curvePreview: crvOpts, speed: spdOpts, steering: steOpts, slip: slpOpts, trackPos: uniqPosOpts, hiddenKey: hlKeys },
@@ -920,6 +975,22 @@ function resumeArchivedTrial(trialId) {
   scheduleGistAutoSync();
 }
 
+function toggleTrialExclude(trialId) {
+  const r = lastRec || computeRecommendation();
+  const all = loadTrialsForId(r.track.id);
+  const idx = all.findIndex(x => x.id === trialId);
+  if (idx < 0) return;
+  const nextVal = !all[idx].excludedFromLab;
+  all[idx] = { ...all[idx], excludedFromLab: nextVal };
+  saveTrialsForId(r.track.id, all);
+  updateConsole();
+  const w = (all[idx].brain && all[idx].brain.weights) || "?";
+  showToast(nextVal
+    ? `🚫 เว้นสมอง ${w}w ออกจากการคำนวณ GP/fANOVA แล้ว (ยังเก็บประวัติไว้ครบ)`
+    : `✅ นำสมอง ${w}w กลับมาร่วมคำนวณ GP/fANOVA แล้ว!`);
+  scheduleGistAutoSync();
+}
+
 function deleteArchivedTrial(trialId) {
   const r = lastRec || computeRecommendation();
   const target = loadTrialsForId(r.track.id).find(x => x.id === trialId);
@@ -1026,9 +1097,10 @@ function copyExperimentLabReport() {
   const trials = loadTrialsForId(r.track.id).filter(t => (t.model || "Virgil") === currentModel);
   const enriched = enrichTrialsChronology(trials);
   const bo = runBayesianBrainOptimizer(r);
+  const exclNote = bo.excludedCnt > 0 ? ` • เว้นไว้ ${bo.excludedCnt}` : "";
   const lines = [
     `### 🧪 Experiment Lab & 9D Trust-Region GP: ${r.track.name} (${currentModel}) • Console ${APP_VERSION}`,
-    `- Archived Trials: ${trials.length} (ตันจริง/เป้า ${bo.saturatedCnt} • หยุดก่อน ${bo.earlyStopCnt}) | Best PB: ${bo.nTrials > 0 ? fmtTime(bo.bestPb) : "-"} | Gold: ${fmtTime(r.refGold)}`,
+    `- Archived Trials: ${bo.nTrials}/${trials.length} ใช้งานจริง (ตันจริง/เป้า ${bo.saturatedCnt} • หยุดก่อน ${bo.earlyStopCnt}${exclNote}) | Best PB: ${bo.nTrials > 0 ? fmtTime(bo.bestPb) : "-"} | Gold: ${fmtTime(r.refGold)}`,
     "",
     `#### Bayesian Top Recommendations:`
   ];
@@ -1040,7 +1112,7 @@ function copyExperimentLabReport() {
     enriched.chronoList.forEach(m => {
       const tr = m.trial;
       const stopR = inferTrialStopReason(tr, r.targetSec);
-      const champTag = m.pbRank === 1 ? " [👑 แชมป์]" : "";
+      const champTag = tr.excludedFromLab ? " [🚫 เว้นจาก Lab]" : (m.pbRank === 1 ? " [👑 แชมป์]" : "");
       lines.push(`- ลองที่ #${m.displayNum}${champTag}: ${formatBrainLine(tr.brain)} | PB ${tr.pb ? fmtTime(tr.pb) + " @G" + tr.pbGen : "DNF"} | Early≤30G ${tr.earlyTime ? fmtTime(tr.earlyTime) : "-"} | MaxGen ${tr.maxGen} | Shocks ${tr.shockCount || 0} | MaxStag ${tr.maxStag || 0} | Status ${stopR}${tr.note ? " | " + tr.note : ""}`);
     });
   }
@@ -1116,12 +1188,13 @@ const WR_PARAM_META = [
 
 function computeWrBrainAnalytics(r, bo) {
   const archived = (bo && Array.isArray(bo.archivedTrials)) ? bo.archivedTrials : [];
-  const timedArch = archived.filter(t => t.pb && t.pb > 0 && t.brain);
+  const timedArch = archived.filter(t => t.pb && t.pb > 0 && t.brain && !t.excludedFromLab);
+  const excludedCnt = (bo && Number(bo.excludedCnt)) || 0;
   const nArch = timedArch.length;
   const stage = nArch >= 8 ? 3 : (nArch >= 5 ? 2 : 1);
   const anchorB = (bo && bo.bestTrial && bo.bestTrial.brain) ? bo.bestTrial.brain : (bo ? bo.rec : getRecommendedBrainObj(r.track, currentModel));
 
-  // Build background sample set of realistic brain configs (observed + local perturbations) for marginalization (fANOVA)
+  // Build background sample set of realistic brain configs (observed + baseline) for marginalization (fANOVA)
   const bgSamples = [];
   timedArch.forEach(t => bgSamples.push(t.brain));
   if (bo && bo.rec) bgSamples.push(bo.rec);
@@ -1140,7 +1213,9 @@ function computeWrBrainAnalytics(r, bo) {
     });
     const testedVals = Array.from(obsMap.keys());
     const isVaried = testedVals.length >= 2;
-    const domVals = Array.from(new Set([...(domains[k] || []), ...testedVals]));
+    const legalDom = domains[k] || [];
+    const isTrackActive = legalDom.length >= 2 || isVaried;
+    const domVals = Array.from(new Set([...legalDom, ...testedVals]));
 
     // Marginal Partial Dependence over bgSamples using the fitted 9D GP surrogate
     const valueProfiles = domVals.map(val => {
@@ -1169,7 +1244,10 @@ function computeWrBrainAnalytics(r, bo) {
     let rawVar = 0;
     let effectSpan = 0;
     let bestProf = valueProfiles[0] || null;
+    let testedBestProf = testedProfiles.length > 0 ? [...testedProfiles].sort((a, b) => a.predMean - b.predMean)[0] : null;
+    let sweetSource = "prior"; // "verified" | "extrapolated" | "prior"
     let worstTestedProf = null;
+
     if (isVaried && testedProfiles.length >= 2) {
       const meanAll = testedProfiles.reduce((a, p) => a + p.predMean, 0) / testedProfiles.length;
       rawVar = testedProfiles.reduce((a, p) => a + Math.pow(p.predMean - meanAll, 2), 0) / testedProfiles.length;
@@ -1177,10 +1255,25 @@ function computeWrBrainAnalytics(r, bo) {
       effectSpan = Math.max(0, sortedT[sortedT.length - 1].predMean - sortedT[0].predMean);
       worstTestedProf = sortedT[sortedT.length - 1];
     }
-    if (valueProfiles.length > 0) {
-      // Optimal sweet spot prefers tested values if available, or global surrogate minimum in Stage 3
-      const poolForOpt = stage >= 3 ? valueProfiles : (testedProfiles.length > 0 ? testedProfiles : valueProfiles);
-      bestProf = [...poolForOpt].sort((a, b) => a.predMean - b.predMean)[0];
+
+    // Release 3.4: Zero Prior Hallucination in Sweet Spots!
+    // - Untested / unvaried axes stay locked to their observed value (tagged "prior") — never jump to an untested Prior guess (e.g. Range 240)!
+    // - Hidden Layers ALWAYS pick from actually tested topologies (never hallucinate untested 1L(4) into Sweet Spot)!
+    if (!isVaried) {
+      bestProf = testedBestProf || valueProfiles[0] || null;
+      sweetSource = "prior";
+    } else if (k === "hiddenKey") {
+      bestProf = testedBestProf || valueProfiles[0] || null;
+      sweetSource = "verified";
+    } else if (valueProfiles.length > 0) {
+      const globalBest = [...valueProfiles].sort((a, b) => a.predMean - b.predMean)[0];
+      if (stage >= 3 && globalBest && testedBestProf && globalBest.obsCount === 0 && (testedBestProf.predMean - globalBest.predMean) >= 0.004) {
+        bestProf = globalBest;
+        sweetSource = "extrapolated";
+      } else {
+        bestProf = testedBestProf || globalBest;
+        sweetSource = (bestProf && bestProf.obsCount > 0) ? "verified" : "extrapolated";
+      }
     }
 
     return {
@@ -1190,10 +1283,13 @@ function computeWrBrainAnalytics(r, bo) {
       testedCount: testedVals.length,
       testedVals,
       isVaried,
+      isTrackActive,
       rawVar,
       effectSpan,
       importancePct: 0,
       bestProf,
+      testedBestProf,
+      sweetSource,
       worstTestedProf,
       valueProfiles
     };
@@ -1211,14 +1307,25 @@ function computeWrBrainAnalytics(r, bo) {
     if (topP) topP.importancePct = Math.max(1, topP.importancePct + (100 - pctSum));
   }
 
-  const sortedByImportance = [...paramStats].sort((a, b) => (b.importancePct - a.importancePct) || (b.testedCount - a.testedCount));
+  const activeParams = paramStats.filter(p => p.isTrackActive);
+  const variedActiveParams = activeParams.filter(p => p.isVaried);
+  const untestedActiveParams = activeParams.filter(p => !p.isVaried);
 
-  // Stage 3: Consensus "Ultimate WR Brain" via Global Argmin over full 9D legal space (INCLUDING tested champions!)
+  const sortedByImportance = [...paramStats].sort((a, b) =>
+    (b.importancePct - a.importancePct) ||
+    (Number(b.isTrackActive) - Number(a.isTrackActive)) ||
+    (b.testedCount - a.testedCount)
+  );
+
+  // Release 3.4: 3-Wave Sampling Status (Target: 8-10 high-coverage trials)
+  const currentWave = nArch < 4 ? 1 : (nArch < 8 ? 2 : 3);
+
+  // Stage 3: Strict Verified Consensus "Ultimate WR Brain" + Optional Experimental Challenger
   let consensusWr = null;
+  let experimentalChallenger = null;
+
   if (stage >= 3 && bo && bo.priorMean && bo.predictGP) {
     const d = domains;
-    const evalAll = [];
-    const seen = new Set();
     const testedBySig = new Map();
     timedArch.forEach(tr => {
       const s = brainSigKey(tr.brain);
@@ -1226,29 +1333,56 @@ function computeWrBrainAnalytics(r, bo) {
       if (!prev || tr.pb < prev.pb) testedBySig.set(s, tr);
     });
 
-    for (const rays of (d.rays || [anchorB.rays])) {
-      for (const fov of (d.fov || [anchorB.fov])) {
-        for (const range of (d.range || [anchorB.range])) {
-          for (const curvePreview of (d.curvePreview || [anchorB.curvePreview])) {
-            for (const speed of (d.speed || [anchorB.speed])) {
-              for (const steering of (d.steering || [anchorB.steering])) {
-                for (const slip of (d.slip || [anchorB.slip])) {
-                  for (const trackPos of (d.trackPos || [anchorB.trackPos])) {
-                    for (const hiddenKey of (d.hiddenKey || [anchorB.hiddenKey])) {
-                      const cb = {
-                        rays, fov, range, curvePreview, speed, steering, slip, trackPos,
-                        hiddenKey, hiddenLayers: keyToHiddenLayers(hiddenKey), hiddenLabel: hiddenKeyToLabel(hiddenKey)
-                      };
-                      cb.weights = calcWeightsForBrain(cb);
-                      const sig = brainSigKey(cb);
-                      if (seen.has(sig)) continue;
-                      seen.add(sig);
-                      const mu = bo.priorMean(cb) + bo.predictGP(brainToFeatureVec(cb)).muR;
-                      const std = bo.predictGP(brainToFeatureVec(cb)).std;
-                      const tpeScore = bo.tpeModel ? bo.tpeModel.score(cb) : 0;
-                      // Consensus score: lowest GP mu + gentle TPE pull (max ±0.008s)
-                      const consensusObj = mu - Math.max(-0.008, Math.min(0.008, tpeScore * 0.0028));
-                      evalAll.push({ brain: cb, mu, std, tpeScore, consensusObj, testedMatch: testedBySig.get(sig) || null });
+    const statByKey = {};
+    paramStats.forEach(p => { statByKey[p.key] = p; });
+
+    // Strict Consensus Domains:
+    // 1) Hidden Layers STRICTLY locked to values actually tested in active trials (zero untested 46w hallucination!)
+    // 2) Any unvaried axis (isVaried === false) is strictly locked to its observed value (zero Range 240 Prior jump!)
+    // 3) Varied axes search within legal domain (tested values + adjacent GP neighborhood)
+    const lockDomain = (key, fallbackVal) => {
+      const st = statByKey[key];
+      if (!st) return [fallbackVal];
+      if (key === "hiddenKey") {
+        return st.testedVals.length > 0 ? st.testedVals : [fallbackVal];
+      }
+      if (!st.isVaried) {
+        return st.testedVals.length > 0 ? [st.testedVals[0]] : [fallbackVal];
+      }
+      return Array.from(new Set([...(d[key] || []), ...st.testedVals]));
+    };
+
+    const evalGrid = (gridDoms) => {
+      const arr = [];
+      const seen = new Set();
+      for (const rays of gridDoms.rays) {
+        for (const fov of gridDoms.fov) {
+          for (const range of gridDoms.range) {
+            for (const curvePreview of gridDoms.curvePreview) {
+              for (const speed of gridDoms.speed) {
+                for (const steering of gridDoms.steering) {
+                  for (const slip of gridDoms.slip) {
+                    for (const trackPos of gridDoms.trackPos) {
+                      for (const hiddenKey of gridDoms.hiddenKey) {
+                        const cb = {
+                          rays, fov, range, curvePreview, speed, steering, slip, trackPos,
+                          hiddenKey, hiddenLayers: keyToHiddenLayers(hiddenKey), hiddenLabel: hiddenKeyToLabel(hiddenKey)
+                        };
+                        cb.weights = calcWeightsForBrain(cb);
+                        const sig = brainSigKey(cb);
+                        if (seen.has(sig)) continue;
+                        seen.add(sig);
+                        const fv = brainToFeatureVec(cb);
+                        const gpPred = bo.predictGP(fv);
+                        const mu = bo.priorMean(cb) + gpPred.muR;
+                        const std = gpPred.std;
+                        const tpeScore = bo.tpeModel ? bo.tpeModel.score(cb) : 0;
+                        // Gentle TPE pull (max ±0.006s) + tiny conservatism penalty for untested extrapolation
+                        const testedMatch = testedBySig.get(sig) || null;
+                        const extrapPen = testedMatch ? 0 : Math.min(0.004, std * 0.15);
+                        const consensusObj = mu + extrapPen - Math.max(-0.006, Math.min(0.006, tpeScore * 0.0022));
+                        arr.push({ brain: cb, mu, std, tpeScore, consensusObj, testedMatch });
+                      }
                     }
                   }
                 }
@@ -1257,35 +1391,120 @@ function computeWrBrainAnalytics(r, bo) {
           }
         }
       }
-    }
-    evalAll.sort((a, b) => a.consensusObj - b.consensusObj);
-    if (evalAll.length > 0) {
-      const top1 = evalAll[0];
-      const top2 = evalAll[1] || null;
+      arr.sort((a, b) => a.consensusObj - b.consensusObj);
+      return arr;
+    };
+
+    const strictDoms = {
+      rays: lockDomain("rays", anchorB.rays),
+      fov: lockDomain("fov", anchorB.fov),
+      range: lockDomain("range", anchorB.range),
+      curvePreview: lockDomain("curvePreview", anchorB.curvePreview),
+      speed: lockDomain("speed", anchorB.speed),
+      steering: lockDomain("steering", anchorB.steering),
+      slip: lockDomain("slip", anchorB.slip),
+      trackPos: lockDomain("trackPos", anchorB.trackPos),
+      hiddenKey: lockDomain("hiddenKey", anchorB.hiddenKey)
+    };
+
+    const strictEval = evalGrid(strictDoms);
+    if (strictEval.length > 0) {
+      const top1 = strictEval[0];
+      const top2 = strictEval[1] || null;
       const rngTie = !!(top2 && Math.abs(top2.mu - top1.mu) <= 0.015);
-      const coverageRatio = variedParams.length / WR_PARAM_META.length;
-      const stdConf = Math.max(0.25, Math.min(1.0, 1 - (top1.std / Math.max(0.04, r.refGold * 0.012))));
-      const confidencePct = Math.round(Math.min(96, Math.max(45, (0.55 * stdConf + 0.45 * coverageRatio) * 100)));
-      consensusWr = { ...top1, runnerUp: top2, rngTie, confidencePct };
+
+      // Release 3.4 Calibrated Honest Confidence Engine + Hard Caps
+      const activeCovRatio = activeParams.length > 0 ? (variedActiveParams.length / activeParams.length) : 1;
+      const stdConf = Math.max(0.20, Math.min(1.0, 1 - (top1.std / Math.max(0.04, r.refGold * 0.012))));
+      const sampleDepth = Math.min(1.0, nArch / 10);
+      const testedBonus = top1.testedMatch ? 0.10 : 0.0;
+      let rawConf = (0.35 * stdConf + 0.40 * activeCovRatio + 0.15 * sampleDepth + testedBonus) * 100;
+
+      const capReasons = [];
+      const hlStat = statByKey.hiddenKey;
+      const hlVaried = !!(hlStat && hlStat.isVaried);
+
+      if (variedActiveParams.length < Math.min(4, activeParams.length)) {
+        rawConf = Math.min(rawConf, 55);
+        capReasons.push(`เปลี่ยนค่าไปแค่ ${variedActiveParams.length}/${activeParams.length} แกนใช้งาน`);
+      }
+      if (!hlVaried && hlStat && hlStat.isTrackActive) {
+        rawConf = Math.min(rawConf, 65);
+        capReasons.push("ยังไม่เคยเทสต์เทียบขนาด Hidden Layers");
+      }
+      if (!top1.testedMatch) {
+        rawConf = Math.min(rawConf, 78);
+        capReasons.push("สเปก Consensus นี้ยังไม่เคยรันจริง (รันยืนยัน 1 รอบเพื่อปลดเพดาน)");
+      }
+      if (untestedActiveParams.length > 0 && capReasons.length < 3) {
+        const missList = untestedActiveParams.filter(p => p.key !== "hiddenKey").map(p => p.label);
+        if (missList.length > 0) capReasons.push(`แกนที่ยังไม่ได้ลองเปลี่ยนค่า: ${missList.join(", ")}`);
+      }
+
+      const confidencePct = Math.round(Math.min(95, Math.max(35, rawConf)));
+      const lockedAxes = paramStats.filter(p => !p.isVaried).map(p => `${p.label}=${p.bestProf ? p.fmt(p.bestProf.val) : "-"}`);
+      consensusWr = {
+        ...top1,
+        runnerUp: top2,
+        rngTie,
+        confidencePct,
+        capReasons,
+        lockedAxes,
+        activeCovRatio
+      };
+
+      // Check unconstrained global argmin ONLY as a separate optional Experimental Challenger (never mixed into Verified Consensus!)
+      const fullDoms = {
+        rays: d.rays || [anchorB.rays],
+        fov: d.fov || [anchorB.fov],
+        range: d.range || [anchorB.range],
+        curvePreview: d.curvePreview || [anchorB.curvePreview],
+        speed: d.speed || [anchorB.speed],
+        steering: d.steering || [anchorB.steering],
+        slip: d.slip || [anchorB.slip],
+        trackPos: d.trackPos || [anchorB.trackPos],
+        hiddenKey: d.hiddenKey || [anchorB.hiddenKey]
+      };
+      const fullEval = evalGrid(fullDoms);
+      if (fullEval.length > 0) {
+        const uTop = fullEval[0];
+        if (brainSigKey(uTop.brain) !== brainSigKey(top1.brain) && (top1.mu - uTop.mu) >= 0.005) {
+          experimentalChallenger = uTop;
+        }
+      }
     }
   }
 
   return {
     nArch,
+    excludedCnt,
     stage,
+    currentWave,
     variedCount: variedParams.length,
     totalAxes: WR_PARAM_META.length,
+    variedActiveCount: variedActiveParams.length,
+    activeAxesCount: activeParams.length,
     untestedLabels: paramStats.filter(p => !p.isVaried).map(p => p.label),
+    untestedActiveLabels: untestedActiveParams.map(p => p.label),
     paramStats,
     sortedByImportance,
-    consensusWr
+    consensusWr,
+    experimentalChallenger
   };
 }
 
 function applyUltimateWrBrain() {
   if (!lastWrAnalytics || !lastWrAnalytics.consensusWr) return;
   const b = lastWrAnalytics.consensusWr.brain;
-  applyBrainSpecToConsole(b, `🏆 โหลดสุดยอดสมอง WR (${b.weights}w • ${b.hiddenLabel}) เข้าช่องสมองใช้จริงแล้ว!`);
+  applyBrainSpecToConsole(b, `🏆 โหลดสุดยอดสมอง WR ที่ยืนยันแล้ว (${b.weights}w • ${b.hiddenLabel}) เข้าช่องสมองใช้จริงแล้ว!`);
+  switchView("console");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function applyExperimentalWrBrain() {
+  if (!lastWrAnalytics || !lastWrAnalytics.experimentalChallenger) return;
+  const b = lastWrAnalytics.experimentalChallenger.brain;
+  applyBrainSpecToConsole(b, `🧪 โหลดสูตรทดลองนอกกรอบ (${b.weights}w • ${b.hiddenLabel}) ไปเทสต์แล้ว!`);
   switchView("console");
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -1294,24 +1513,34 @@ function copyWrAnalyticsReport() {
   if (!lastWrAnalytics) { showToast("ยังไม่มีผลวิเคราะห์ WR Analytics"); return; }
   const r = lastRec || computeRecommendation();
   const wr = lastWrAnalytics;
+  const exclStr = wr.excludedCnt > 0 ? ` • เว้นไว้ ${wr.excludedCnt}` : "";
   const lines = [
-    `### 🔬 WR Brain Analytics (${r.track.name} • ${currentModel} • ${wr.nArch} สมอง • Console ${APP_VERSION})`,
-    `- Unlock Stage: ${wr.stage}/3 | Varied Axes: ${wr.variedCount}/${wr.totalAxes}`,
+    `### 🔬 WR Brain Analytics (${r.track.name} • ${currentModel} • ${wr.nArch} สมองใช้งาน${exclStr} • Console ${APP_VERSION})`,
+    `- Unlock Stage: ${wr.stage}/3 (Wave ${wr.currentWave}/3) | Active Varied Axes: ${wr.variedActiveCount}/${wr.activeAxesCount} (รวมทั้งหมด ${wr.variedCount}/${wr.totalAxes})`,
     "",
     `#### Parameter Importance (fANOVA) & Sweet Spots:`
   ];
   wr.sortedByImportance.forEach(p => {
-    const optTxt = p.bestProf ? `${p.fmt(p.bestProf.val)} (pred ${fmtTime(p.bestProf.predMean)} ± ${p.bestProf.predStd.toFixed(2)}s)` : "-";
-    lines.push(`- ${p.label}: ${p.isVaried ? `${p.importancePct}%` : "ยังไม่เคยเทสต์ (0%)"} → Sweet Spot: ${optTxt}`);
+    const srcTag = p.sweetSource === "verified" ? "[วัดจริง]" : (p.sweetSource === "extrapolated" ? "[GP พยากรณ์]" : "[คงที่/Prior]");
+    const optTxt = p.bestProf ? `${p.fmt(p.bestProf.val)} ${srcTag} (pred ${fmtTime(p.bestProf.predMean)} ± ${p.bestProf.predStd.toFixed(2)}s)` : "-";
+    const impTxt = p.isVaried ? `${p.importancePct}%` : (p.isTrackActive ? "ยังไม่เคยเทสต์ (0%)" : "ปิดตามสนาม (Locked)");
+    lines.push(`- ${p.label}: ${impTxt} → Sweet Spot: ${optTxt}`);
   });
   if (wr.consensusWr) {
     const c = wr.consensusWr;
     lines.push(
       "",
-      `#### 🏆 Consensus Ultimate WR Brain (Confidence ${c.confidencePct}%):`,
+      `#### 🏆 Verified Consensus WR Brain (Confidence ${c.confidencePct}% • Strict Hidden Lock):`,
       `- ${formatBrainLine(c.brain)}`,
       `- Predicted WR: ${fmtTime(c.mu)} ± ${c.std.toFixed(2)}s${c.testedMatch ? ` (เคยลองแล้วได้ ${fmtTime(c.testedMatch.pb)})` : " (ยังไม่เคยลองจริง!)"}`
     );
+    if (c.capReasons && c.capReasons.length > 0) {
+      lines.push(`- Confidence Notes: ${c.capReasons.join(" | ")}`);
+    }
+    if (wr.experimentalChallenger) {
+      const ex = wr.experimentalChallenger;
+      lines.push(`- 🧪 Experimental Challenger (นอกกรอบที่เคยเทสต์): ${formatBrainLine(ex.brain)} → Pred ${fmtTime(ex.mu)} ± ${ex.std.toFixed(2)}s`);
+    }
   }
   copyText(lines.join("\n"), "📋 คัดลอกผลวิเคราะห์ WR Brain Analytics แล้ว!");
 }
@@ -1332,45 +1561,69 @@ function renderWrBrainAnalytics(r, bo) {
   box.classList.toggle("unlocked", wr.stage >= 3);
   if (copyBtn) copyBtn.style.display = wr.stage >= 2 ? "inline-block" : "none";
 
+  const w1Cls = wr.currentWave > 1 ? "done" : "active";
+  const w2Cls = wr.currentWave > 2 ? "done" : (wr.currentWave === 2 ? "active" : "");
+  const w3Cls = wr.currentWave === 3 ? "active" : "";
+  const waveBarHtml = `
+    <div class="wr-wave-bar">
+      <div class="wr-wave-step ${w1Cls}">
+        <strong>${wr.currentWave > 1 ? "✅" : "1️⃣"} Wave 1: ฐาน & มุมมอง (#1–3)</strong>
+        <span>วางแชมป์ฐาน + เช็ก FOV / Curve</span>
+      </div>
+      <div class="wr-wave-step ${w2Cls}">
+        <strong>${wr.currentWave > 2 ? "✅" : "2️⃣"} Wave 2: กวาดแกนให้ครบ (#4–7)</strong>
+        <span>เก็บแกนใช้งานจริง (${wr.variedActiveCount}/${wr.activeAxesCount}) ให้ครบ Hidden/Range</span>
+      </div>
+      <div class="wr-wave-step ${w3Cls}">
+        <strong>3️⃣ Wave 3: ยืนยัน WR (#8–10)</strong>
+        <span>A/B Δ1 ปิดจ๊อบ + รันยืนยัน Consensus</span>
+      </div>
+    </div>
+  `;
+
   if (wr.stage === 1) {
-    badge.textContent = `⏳ สะสมข้อมูล ${wr.nArch}/8 สมอง`;
+    badge.textContent = `⏳ Wave 1 • สะสม ${wr.nArch}/8 สมอง`;
     badge.className = "badge neutral";
-    const missTxt = wr.untestedLabels.length > 0
-      ? `<div style="margin-top:6px;"><strong>แกนที่ยังไม่เคยลองเปลี่ยนค่า (${wr.untestedLabels.length} แกน):</strong> <span style="color:#94A3B8;">${escapeHtml(wr.untestedLabels.join(", "))}</span></div>`
+    const missTxt = wr.untestedActiveLabels.length > 0
+      ? `<div style="margin-top:6px;"><strong>แกนใช้งานที่ยังไม่เคยลองเปลี่ยนค่า (${wr.untestedActiveLabels.length}/${wr.activeAxesCount} แกน):</strong> <span style="color:#94A3B8;">${escapeHtml(wr.untestedActiveLabels.join(", "))}</span></div>`
       : "";
     content.innerHTML = `
-      <div>เก็บข้อมูลครบ <strong>5 สมอง</strong> จะเริ่มปลดล็อก <em>แนวโน้มรายพารามิเตอร์</em> และครบ <strong>8 สมอง</strong> จะปลดล็อกเต็มรูปแบบ: <strong>Parameter Importance (%) + ค่า Sweet Spot ทุกตัว + สุดยอดสมอง WR ประจำสนาม</strong> (ตอนนี้เปลี่ยนค่าแล้ว ${wr.variedCount}/${wr.totalAxes} แกน)</div>
+      ${waveBarHtml}
+      <div>เก็บข้อมูลครบ <strong>5 สมอง</strong> จะเริ่มปลดล็อกแนวโน้มรายแกน และครบ <strong>8 สมอง</strong> จะปลดล็อก <strong>fANOVA + Verified Consensus WR Brain</strong> (ตอนนี้กวาดแกนใช้งานแล้ว <strong>${wr.variedActiveCount}/${wr.activeAxesCount}</strong> แกน • ใช้การ์ด <strong>🧭 กวาดแกนใหม่</strong> ด้านบนได้เลย)</div>
       ${missTxt}
     `;
     return;
   }
 
   if (wr.stage === 2) {
-    badge.textContent = `📈 แนวโน้มเบื้องต้น (${wr.nArch}/8 สมอง)`;
+    badge.textContent = `📈 Wave 2 • แนวโน้ม (${wr.nArch}/8 สมอง • แกน ${wr.variedActiveCount}/${wr.activeAxesCount})`;
     badge.className = "badge amber";
-    const pills = wr.sortedByImportance.map(p => {
+    const pills = wr.sortedByImportance.filter(p => p.isTrackActive).map(p => {
       if (!p.isVaried) {
-        return `<span class="wr-trend-pill untested">${escapeHtml(p.label)}: ยังไม่เคยเปลี่ยนค่า</span>`;
+        return `<span class="wr-trend-pill untested">⬜ ${escapeHtml(p.label)}: ยังไม่เคยเปลี่ยนค่า</span>`;
       }
       const bestLbl = p.bestProf ? p.fmt(p.bestProf.val) : "-";
       const spanMs = p.effectSpan > 0 ? ` (-${p.effectSpan.toFixed(2)}s)` : "";
       return `<span class="wr-trend-pill"><strong>${escapeHtml(p.label)}:</strong> โน้มเอียงไป ${escapeHtml(bestLbl)}${spanMs}</span>`;
     }).join("");
     content.innerHTML = `
-      <div style="margin-bottom:7px;color:#FDE68A;">⚡ ปลดล็อกระยะที่ 2 (ความมั่นใจระดับกลาง) — อีก <strong>${8 - wr.nArch} สมอง</strong> จะปลดล็อกกราฟความสำคัญ (%) + สุดยอดสมอง WR เต็มระบบ:</div>
+      ${waveBarHtml}
+      <div style="margin-bottom:7px;color:#FDE68A;">⚡ ปลดล็อกระยะที่ 2 — อีก <strong>${8 - wr.nArch} สมอง</strong> จะปลดล็อกเต็มระบบ แนะนำกดการ์ด <strong>🧭 กวาดแกนใหม่</strong> เพื่อเก็บแกนสีเทาให้ครบก่อนครบ 8 สมอง:</div>
       <div class="wr-trend-grid">${pills}</div>
     `;
     return;
   }
 
-  // STAGE 3: FULL WR ANALYTICS UNLOCKED (8+ ARCHIVED TRIALS)!
-  badge.textContent = `🏆 ปลดล็อกเต็มระบบ (${wr.nArch} สมอง • GP+TPE)`;
+  // STAGE 3: FULL HIGH-CONFIDENCE WR ANALYTICS UNLOCKED (8+ ACTIVE ARCHIVED TRIALS)!
+  badge.textContent = `🏆 Wave 3 • ปลดล็อกเต็มระบบ (${wr.nArch} สมอง • แกน ${wr.variedActiveCount}/${wr.activeAxesCount})`;
   badge.className = "badge green";
 
   const impBarsHtml = wr.sortedByImportance.map((p, idx) => {
     const pct = p.importancePct;
     const barW = p.isVaried ? Math.max(4, pct) : 0;
-    const valLbl = p.isVaried ? `${pct}%` : `<span style="color:#64748B;font-size:0.65rem;">ยังไม่เทสต์</span>`;
+    const valLbl = p.isVaried
+      ? `${pct}%`
+      : (p.isTrackActive ? `<span style="color:#F59E0B;font-size:0.65rem;">ยังไม่เทสต์</span>` : `<span style="color:#64748B;font-size:0.65rem;">ล็อกตามสนาม</span>`);
     return `
       <div class="imp-row">
         <span style="color:${p.isVaried ? "#E2E8F0" : "#64748B"};font-weight:${idx < 3 && p.isVaried ? 800 : 600};">${escapeHtml(p.label)}</span>
@@ -1382,10 +1635,19 @@ function renderWrBrainAnalytics(r, bo) {
 
   const sweetRowsHtml = wr.sortedByImportance.map(p => {
     const testedStr = p.testedVals.length > 0 ? p.testedVals.map(v => p.fmt(v)).join(", ") : "-";
+    const srcBadge = p.sweetSource === "verified"
+      ? `<span class="wr-src-tag verified">✅ วัดจริง</span>`
+      : (p.sweetSource === "extrapolated"
+        ? `<span class="wr-src-tag extrap">✨ GP เดา</span>`
+        : `<span class="wr-src-tag prior">🔒 คงที่</span>`);
     const optStr = p.bestProf
-      ? `<strong style="color:${p.isVaried ? "#6EE7B7" : "#94A3B8"};">${escapeHtml(p.fmt(p.bestProf.val))}</strong> <span style="font-size:0.67rem;color:var(--muted);">(${fmtTime(p.bestProf.predMean)})</span>`
+      ? `<strong style="color:${p.sweetSource === "verified" ? "#6EE7B7" : (p.sweetSource === "extrapolated" ? "#E9D5FF" : "#94A3B8")};">${escapeHtml(p.fmt(p.bestProf.val))}</strong>${srcBadge} <span style="font-size:0.67rem;color:var(--muted);">(${fmtTime(p.bestProf.predMean)})</span>`
       : "-";
-    const obsBestStr = (p.bestProf && p.bestProf.obsBest) ? fmtTime(p.bestProf.obsBest) : `<span style="color:#64748B;">ยังไม่เคยลองค่านี้</span>`;
+    const obsBestStr = (p.bestProf && p.bestProf.obsBest)
+      ? fmtTime(p.bestProf.obsBest)
+      : (p.testedBestProf && p.testedBestProf.obsBest
+        ? `<span style="color:#94A3B8;">วัดจริงดีสุด ${fmtTime(p.testedBestProf.obsBest)}</span>`
+        : `<span style="color:#64748B;">-</span>`);
     return `
       <tr>
         <td style="font-weight:700;color:var(--text);font-size:0.74rem;">${escapeHtml(p.label)}</td>
@@ -1402,17 +1664,33 @@ function renderWrBrainAnalytics(r, bo) {
     const b = c.brain;
     const senses = [b.speed ? "Speed" : null, b.steering ? "Steering" : null, b.slip ? "Slip" : null, b.trackPos ? "TrackPos" : null].filter(Boolean);
     const sTxt = senses.length ? senses.join(" + ") : "OFF";
+    const confBadgeCls = c.confidencePct >= 80 ? "badge green" : (c.confidencePct >= 65 ? "badge amber" : "badge red");
     const matchNote = c.testedMatch
-      ? `✅ สเปกนี้เคยลองแล้วทำได้จริง <strong>${fmtTime(c.testedMatch.pb)}</strong> (ยืนยันโดย GP+TPE ว่าเป็นจุดสูงสุดของสนาม)`
-      : `✨ สเปกนี้<strong>ยังไม่เคยรันจริง</strong> — เกิดจากการประกอบ Sweet Spot ที่ดีที่สุดจากทุกสมองเข้าด้วยกัน!`;
-    const rngNote = c.rngTie
-      ? `<div style="font-size:0.71rem;color:#FDE68A;">🎲 <strong>Seed Replication Tip:</strong> ตัวเต็งอันดับ 1–2 พยากรณ์ห่างกันไม่เกิน 0.015s (เข้าโซนดวง RNG แล้ว) — แนะนำรันสเปกนี้ซ้ำ 2–3 Seed ใหม่เพื่อทุบ WR</div>`
+      ? `✅ สเปกนี้เคยรันจริงแล้วทำได้ <strong>${fmtTime(c.testedMatch.pb)}</strong> (ยืนยันโดย Strict Consensus + GP/TPE)`
+      : `✨ สเปกนี้ประกอบในกรอบที่ยืนยันแล้ว (ล็อก Hidden Layer + แกนคงที่) — <strong>รันยืนยัน 1 รอบเพื่อปลดล็อกความมั่นใจเต็ม!</strong>`;
+    const capNote = (c.capReasons && c.capReasons.length > 0)
+      ? `<div class="wr-conf-note">🎯 <strong>เหตุผลที่ความมั่นใจอยู่ที่ ${c.confidencePct}%:</strong> ${escapeHtml(c.capReasons.join(" • "))}</div>`
       : "";
+    const rngNote = c.rngTie
+      ? `<div style="font-size:0.71rem;color:#FDE68A;">🎲 <strong>Seed Replication Tip:</strong> อันดับ 1–2 ห่างกันไม่เกิน 0.015s (โซน RNG) — แนะนำรันสเปกนี้ซ้ำ 2–3 Seed ใหม่เพื่อทุบ WR</div>`
+      : "";
+    let expHtml = "";
+    if (wr.experimentalChallenger) {
+      const ex = wr.experimentalChallenger;
+      const eb = ex.brain;
+      const eSenses = [eb.speed ? "Speed" : null, eb.steering ? "Steering" : null, eb.slip ? "Slip" : null, eb.trackPos ? "TrackPos" : null].filter(Boolean);
+      expHtml = `
+        <div class="wr-exp-hint">
+          🧪 <strong>สูตรทดลองนอกกรอบ (Unverified Extrapolation):</strong> ${eb.rays}R • FOV ${eb.fov}° • Range ${eb.range} • C${eb.curvePreview} • ${escapeHtml(eSenses.join("+") || "OFF")} • ${escapeHtml(eb.hiddenLabel)} (~${eb.weights}w) → เดา ${fmtTime(ex.mu)} ± ${ex.std.toFixed(2)}s
+          <button type="button" class="secondary" style="padding:2px 8px;font-size:0.68rem;margin-left:6px;" onclick="applyExperimentalWrBrain()">ลองสูตรนอกกรอบ</button>
+        </div>
+      `;
+    }
     consensusHtml = `
       <div class="wr-consensus-card">
         <div class="card-header">
-          <strong style="color:#6EE7B7;font-size:0.86rem;">👑 สุดยอดสมอง WR ประจำสนาม (Consensus Ultimate WR Brain)</strong>
-          <span class="badge green">ความมั่นใจ ${c.confidencePct}% • ~${b.weights}w</span>
+          <strong style="color:#6EE7B7;font-size:0.86rem;">👑 สุดยอดสมอง WR ประจำสนาม (Strict Verified Consensus)</strong>
+          <span class="${confBadgeCls}">ความมั่นใจ ${c.confidencePct}% • ~${b.weights}w</span>
         </div>
         <div style="font-size:0.82rem;color:#F8FAFC;font-weight:800;">
           ${b.rays} Rays • FOV ${b.fov}° • Range ${b.range} studs • Curve ${b.curvePreview} • Senses: ${escapeHtml(sTxt)} • ${escapeHtml(b.hiddenLabel)}
@@ -1420,7 +1698,9 @@ function renderWrBrainAnalytics(r, bo) {
         <div style="font-size:0.75rem;color:#A7F3D0;">
           เวลาพยากรณ์: <strong>${fmtTime(c.mu)} ± ${c.std.toFixed(2)}s</strong> • ${matchNote}
         </div>
+        ${capNote}
         ${rngNote}
+        ${expHtml}
         <div class="btn-row" style="margin-top:2px;">
           <button type="button" class="primary" style="padding:5px 12px;font-size:0.75rem;" onclick="applyUltimateWrBrain()">⚡ โหลดสุดยอดสมอง WR นี้ไปรัน</button>
           <button type="button" class="secondary" style="padding:5px 10px;font-size:0.73rem;" onclick="copyWrAnalyticsReport()">📋 ก๊อปสรุป WR Analytics</button>
@@ -1430,6 +1710,7 @@ function renderWrBrainAnalytics(r, bo) {
   }
 
   content.innerHTML = `
+    ${waveBarHtml}
     ${consensusHtml}
     <div class="wr-full-grid">
       <div style="display:flex;flex-direction:column;gap:6px;">
@@ -1437,10 +1718,10 @@ function renderWrBrainAnalytics(r, bo) {
         ${impBarsHtml}
       </div>
       <div style="overflow-x:auto;">
-        <strong style="font-size:0.76rem;color:var(--accent);display:block;margin-bottom:5px;">🎯 ค่าที่เหมาะสมที่สุดรายพารามิเตอร์ (Sweet Spot)</strong>
+        <strong style="font-size:0.76rem;color:var(--accent);display:block;margin-bottom:5px;">🎯 ค่าที่เหมาะสมที่สุดรายพารามิเตอร์ (Sweet Spot • แยกวัดจริง vs คงที่)</strong>
         <table style="font-size:0.74rem;">
           <thead>
-            <tr><th>พารามิเตอร์</th><th>ค่าที่เคยเทสต์</th><th>ค่าเหมาะสม (GP)</th><th>PB จริงดีสุด</th></tr>
+            <tr><th>พารามิเตอร์</th><th>ค่าที่เคยเทสต์</th><th>ค่าเหมาะสม &amp; แหล่งที่มา</th><th>PB จริงดีสุด</th></tr>
           </thead>
           <tbody>${sweetRowsHtml}</tbody>
         </table>
@@ -1486,8 +1767,9 @@ function renderExperimentLab(r) {
     const liveNote = bo.hasLivePreview && bo.liveTrial
       ? ` <span style="color:#7DD3FC;">(+ พรีวิวรอบปัจจุบัน ${bo.liveTrial.brain.weights}w: ${bo.liveTrial.pb ? fmtTime(bo.liveTrial.pb) : "DNF"} แล้ว)</span>`
       : "";
+    const exclInline = bo.excludedCnt > 0 ? ` <span style="color:#FCA5A5;">(เว้นไว้ ${bo.excludedCnt})</span>` : "";
     statusLine.innerHTML = bo.nTotalPoints > 0
-      ? `🧠 <strong>ตัวตัดสินใจสมองรอบถัดไป (9D Trust-Region Local Search):</strong> เรียนรู้จากคลัง <strong>${trials.length} สมอง</strong>${liveNote} • PB ดีสุด: <strong style="color:#6EE7B7;">${fmtTime(bo.bestPb)}</strong> — การ์ดสีเขียวคือ <strong>A/B ปรับเนียนจากแชมป์ที่โอกาสชนะสูงสุด</strong>:`
+      ? `🧠 <strong>ตัวตัดสินใจสมองรอบถัดไป (9D Trust-Region + Wave Coverage):</strong> เรียนรู้จากคลัง <strong>${bo.nTrials} สมองใช้งาน</strong>${exclInline}${liveNote} • PB ดีสุด: <strong style="color:#6EE7B7;">${fmtTime(bo.bestPb)}</strong> — การ์ดสีเขียวคือ <strong>ตัวเต็งชนะ PB สูงสุด</strong> และการ์ด #2 ช่วย <strong>กวาดแกนที่ยังไม่เคยลอง</strong>:`
       : `🧠 <strong>ตัวตัดสินใจสมองรอบถัดไป (Hybrid Prior):</strong> เริ่มจากสมองฐานด้านล่างได้เลย — หลังจบแต่ละสมอง กดปุ่มในการ์ดที่อยากลองเพื่อ <strong>เก็บเข้าคลัง + โหลดสมองใหม่ในคลิกเดียว</strong>`;
   }
 
@@ -1520,7 +1802,7 @@ function renderExperimentLab(r) {
     }).join("");
   }
 
-  if (sumEl) sumEl.textContent = `📊 ตารางเทียบสมองที่เคยทดลองบนสนามนี้ (${trials.length} สมอง • ${currentModel})`;
+  if (sumEl) sumEl.textContent = `📊 ตารางเทียบสมองที่เคยทดลองบนสนามนี้ (${bo.nTrials}/${trials.length} สมองใช้งาน${bo.excludedCnt > 0 ? ` • เว้นไว้ ${bo.excludedCnt}` : ""} • ${currentModel})`;
   if (trials.length === 0) {
     tbody.innerHTML = `<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:12px;">ยังไม่มีประวัติสมองในคลังของ "${escapeHtml(r.track.name)}" — เมื่อจะเปลี่ยนสมอง ให้กด <strong>📦 เก็บเข้าคลัง &amp; เริ่มสมองใหม่</strong> แทนการล้างทิ้ง</td></tr>`;
     return;
@@ -1532,10 +1814,13 @@ function renderExperimentLab(r) {
     const b = tr.brain || {};
     const senses = [b.speed ? "Spd" : null, b.steering ? "Str" : null, b.slip ? "Slp" : null, b.trackPos ? "Pos" : null].filter(Boolean);
     const sTxt = senses.length ? senses.join("+") : "OFF";
-    const isChamp = m.pbRank === 1;
+    const isExcl = !!tr.excludedFromLab;
+    const isChamp = !isExcl && m.pbRank === 1;
     const rankCell = `
       <div><span class="trial-num-pill">ลองที่ #${m.displayNum}</span></div>
-      ${isChamp ? `<span class="pb-champ-tag">👑 แชมป์ PB</span>` : (m.pbRank < 999 ? `<div style="font-size:0.66rem;color:var(--muted);margin-top:2px;">อันดับ ${m.pbRank}</div>` : "")}
+      ${isExcl
+        ? `<div style="font-size:0.65rem;color:#FCA5A5;font-weight:700;margin-top:2px;">🚫 เว้นจาก Lab</div>`
+        : (isChamp ? `<span class="pb-champ-tag">👑 แชมป์ PB</span>` : (m.pbRank < 999 ? `<div style="font-size:0.66rem;color:var(--muted);margin-top:2px;">อันดับ ${m.pbRank}</div>` : ""))}
     `;
     let deltaHtml = "";
     if (tr.pb && tr.pb > 0) {
@@ -1560,7 +1845,7 @@ function renderExperimentLab(r) {
     }).join("");
     const noteHtml = [tagHtml, tr.note ? `<span>${escapeHtml(tr.note)}</span>` : ""].filter(Boolean).join(" ") || `<span style="color:#475569;">-</span>`;
     return `
-      <tr>
+      <tr class="${isExcl ? "trial-excluded-row" : ""}">
         <td>${rankCell}</td>
         <td>
           <div style="font-weight:700;color:var(--text);font-size:0.78rem;">${b.rays}R / ${b.fov}° / Rng ${b.range} / C${b.curvePreview} • ${escapeHtml(b.hiddenLabel || hiddenKeyToLabel(b.hiddenKey))}</div>
@@ -1573,6 +1858,7 @@ function renderExperimentLab(r) {
         <td class="log-note-cell">${noteHtml}</td>
         <td>
           <div class="btn-row" style="gap:4px;flex-wrap:nowrap;">
+            <button type="button" class="mini-launch-btn ${isExcl ? "excl-on" : "excl-off"}" onclick="toggleTrialExclude('${tr.id}')" title="${isExcl ? "คลิกเพื่อนำสมองนี้กลับมาร่วมคำนวณใน GP/fANOVA" : "เว้นสมองนี้ออกจาก GP/fANOVA ชั่วคราวโดยไม่ลบประวัติ"}">${isExcl ? "🚫 เว้น" : "🧪 คิด"}</button>
             <button type="button" class="mini-launch-btn dante" onclick="applyArchivedTrialBrain('${tr.id}')" title="โหลดเฉพาะสเปกสมองนี้ไปเริ่ม Gen 0 ใหม่">🎯 สเปก</button>
             <button type="button" class="mini-launch-btn virgil" onclick="resumeArchivedTrial('${tr.id}')" title="ดึงสมอง + Run Log เต็มชุดกลับมารันต่อจาก Gen เดิม (Lossless)">↩️ รันต่อ</button>
             <button type="button" class="mini-launch-btn" onclick="openJsonCenter('single_trial', '${tr.id}')" title="Export สมองนี้เป็นไฟล์ JSON แบบ Lossless">💾</button>

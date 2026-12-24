@@ -1,4 +1,4 @@
-/* Dante & Virgil — 16×16 Track Analyzer & AI Tuning Console (Release 3.2.2) */
+/* Dante & Virgil — 16×16 Track Analyzer & AI Tuning Console (Release 3.4) */
 
 :root {
   --bg: #0F172A;
@@ -3051,4 +3051,93 @@ th { color: var(--muted); font-weight: 700; font-size: 0.74rem; }
   background: var(--accent);
   color: #0B1220;
   border-color: var(--accent);
+}
+
+/* Release 3.4 — High-Confidence Brain Lab, Wave Guide & Non-Destructive Exclude */
+.trial-excluded-row {
+  opacity: 0.48;
+  background: rgba(15, 23, 42, 0.35);
+}
+.trial-excluded-row:hover {
+  opacity: 0.85;
+}
+.mini-launch-btn.excl-off {
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #6EE7B7;
+  background: rgba(16, 185, 129, 0.10);
+}
+.mini-launch-btn.excl-on {
+  border-color: rgba(239, 68, 68, 0.55);
+  color: #FCA5A5;
+  background: rgba(239, 68, 68, 0.14);
+}
+.wr-wave-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.wr-wave-step {
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 10px;
+  padding: 7px 10px;
+  font-size: 0.71rem;
+  color: #94A3B8;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wr-wave-step.active {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(14, 165, 233, 0.12);
+  color: #E0F2FE;
+}
+.wr-wave-step.done {
+  border-color: rgba(16, 185, 129, 0.5);
+  background: rgba(16, 185, 129, 0.10);
+  color: #A7F3D0;
+}
+.wr-src-tag {
+  display: inline-block;
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+.wr-src-tag.verified {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6EE7B7;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+.wr-src-tag.extrap {
+  background: rgba(192, 132, 252, 0.16);
+  color: #E9D5FF;
+  border: 1px solid rgba(192, 132, 252, 0.4);
+}
+.wr-src-tag.prior {
+  background: rgba(148, 163, 184, 0.14);
+  color: #94A3B8;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+}
+.wr-conf-note {
+  font-size: 0.71rem;
+  color: #FDE68A;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  border-radius: 8px;
+  padding: 6px 9px;
+}
+.wr-exp-hint {
+  font-size: 0.71rem;
+  color: #E9D5FF;
+  background: rgba(168, 85, 247, 0.10);
+  border: 1px solid rgba(192, 132, 252, 0.35);
+  border-radius: 8px;
+  padding: 6px 9px;
+}
+@media (max-width: 720px) {
+  .wr-wave-bar { grid-template-columns: 1fr; }
 }

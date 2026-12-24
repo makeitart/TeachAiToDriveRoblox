@@ -1,6 +1,6 @@
 // =========================================================================
 // js/grid-builder.js — 16×16 Grid Builder, 1D Physics & Saved Tracks Shelf
-// Dante & Virgil AI Tuning Console (Release 3.2.2)
+// Dante & Virgil AI Tuning Console (Release 3.4)
 // =========================================================================
 
 
@@ -726,25 +726,28 @@ function analyzePiecesArray(rawPieces) {
     reasons.push(`ทางตรงไร้กำแพง (Platform) → เปิด Track position = ON (ระยะห่างเส้นกลาง + มุมรถเทียบถนน) เพื่อเกาะกลางแผ่นไม่ให้ตกเหว`);
     reasons.push(`ปิด Curve = 0 และใช้ ${rays} Rays / FOV ${fov}° พร้อมเปิด Penalty "Stay on the road" ช่วยประคอง`);
   } else {
-    // CASE C: Tracks with Corners / Loops (Release 1.3 All-Track Optimal: zero wasted inputs!)
-    needSpeed = needBraking || loopCount > 0 || hairpinCount > 0 || platCornerCount > 0 || hasJumpIntoCorner || hasMultiSpeedCorners || (sbendCount > 0 && phys.maxV > 45);
-    needSlip = hasIceCorner || hasDirtCorner || (hasIce && (totalCorners > 0 || platformCount > 0));
+    // CASE C: Tracks with Corners / Loops (Release 3.4: Extreme Multi-Hazard & Boost-into-Corner ready!)
+    needSpeed = needBraking || hasBoostIntoCorner || loopCount > 0 || hairpinCount > 0 || platCornerCount > 0 || hasJumpIntoCorner || hasMultiSpeedCorners || (sbendCount > 0 && phys.maxV > 45);
+    needSlip = hasIceCorner || hasDirtCorner || (hasIce && (totalCorners > 0 || platformCount > 0)) || (hasSand && totalCorners > 0 && (hasIce || hasDirt || hasBoostIntoCorner));
     // Steering: only when alternating turns, hairpins, platform corners, or multi-speed cornering (keep OFF on 1-dir uniform Ice oval like Frost Rink!)
     needSteering = (hasBothDirs && (totalCorners >= 3 || sbendCount > 0 || needBraking || platCornerCount > 0 || hasIceCorner || hasDirtCorner))
       || hairpinCount > 0
       || platCornerCount > 0
-      || hasMultiSpeedCorners;
-    if (totalCorners <= 1 && hairpinCount === 0 && platCornerCount === 0 && sbendCount === 0) {
+      || hasMultiSpeedCorners
+      || hasBoostIntoCorner;
+    if (totalCorners <= 1 && hairpinCount === 0 && platCornerCount === 0 && sbendCount === 0 && !hasBoostIntoCorner) {
       needSteering = false;
     }
     // Track position (2 in = Distance to center line + Angle to road) for Virgil single-track:
-    // Enable ONLY where wall rays alone are insufficient (no-wall platforms, jumps with corners, 180° hairpins, or alternating L+R ice/dirt spins)
+    // Enable where wall rays alone are insufficient (platforms, jumps, hairpins, boost-into-corner, or multi-surface low-grip)
     needTrackPos = (platformCount > 0)
       || hasJumpIntoCorner
+      || hasBoostIntoCorner
       || (jumpCount > 0 && totalCorners > 0)
       || hairpinCount > 0
       || (hasIceCorner && hasBothDirs)
-      || (hasDirtCorner && hasBothDirs && needBraking);
+      || (hasDirtCorner && hasBothDirs && needBraking)
+      || (surfaceTransitions >= 2 && (hasIce || hasDirt || hasSand) && totalCorners >= 2);
 
     // Archetype classification
     if (platformCount > 0) archetype = { id: "platform", label: "🧱 No-Wall Platform", badgeClass: "badge red" };
@@ -756,8 +759,10 @@ function analyzePiecesArray(rawPieces) {
     else if (hasMultiSpeedCorners) archetype = { id: "ms_flow", label: "🏎️ Multi-Speed Flow", badgeClass: "badge green" };
     else archetype = { id: "flow", label: "🏎️ Full-Throttle Flow", badgeClass: "badge green" };
 
-    // Curve Preview driven by braking distance & alternating corners
-    if (phys.maxBrakeDist >= 55 || hasJumpIntoCorner || (hasBoostIntoCorner && (hasBothDirs || minRadius <= 20))) {
+    // Curve Preview driven by braking distance, Boost-into-Corner & alternating corners
+    if (hasBoostIntoCorner) {
+      curvePreview = 3;
+    } else if (phys.maxBrakeDist >= 55 || hasJumpIntoCorner) {
       curvePreview = (hasBothDirs || hairpinCount > 0 || hasIceCorner) ? 3 : 2;
     } else if (needBraking || hairpinCount > 0 || platCornerCount > 0 || (hasBothDirs && totalCorners >= 4)) {
       curvePreview = (hasBothDirs || hairpinCount > 0 || phys.maxBrakeDist >= 36) ? 2 : 1;
@@ -794,7 +799,7 @@ function analyzePiecesArray(rawPieces) {
       lookaheadM = Math.min(lookaheadM, Math.max(36.0, totalDistExact * 0.60));
     }
     const rawRangeStuds = lookaheadM / STUD_TO_M;
-    range = Math.min(300, Math.max(120, Math.round(rawRangeStuds / 10) * 10));
+    range = hasBoostIntoCorner ? 300 : Math.min(300, Math.max(120, Math.round(rawRangeStuds / 10) * 10));
 
     // Complexity score -> Hidden Layers
     if (needBraking) complexity += 2;
@@ -813,7 +818,9 @@ function analyzePiecesArray(rawPieces) {
     if (platformCount > 0) complexity += 2;
     if (platCornerCount > 0) complexity += 2;
     if (hasJumpIntoCorner) complexity += 2;
-    if (surfaceTransitions >= 3) complexity += 1;
+    if (hasBoostIntoCorner) complexity += 3;
+    if (surfaceTransitions >= 2 && (hasIce || hasDirt || hasSand)) complexity += 2;
+    else if (surfaceTransitions >= 3) complexity += 1;
 
     // Release 1.2 Virgil Sweet-Spot + Anti-Bottleneck Floor:
     // Never crush >= 9 inputs into only 4 neurons (causes severe underfitting bottleneck on multi-speed corners!)
@@ -903,7 +910,8 @@ function analyzePiecesArray(rawPieces) {
   // 5. TRACK-ADAPTIVE TUNING MODIFIERS (PHASE 1, 2, 3 & MINI SHOCK)
   // =======================================================================
   const isHeavyBraking = hasHardBraking || (phys.brakeZones >= 2 && phys.maxBrakeDrop >= 10);
-  const needSmoothP12 = (isPureStraight && (hasBoost || hasIce)) || hasIce || roughCount > 0 || jumpCount > 0;
+  const isExtremeHazard = hasBoostIntoCorner || (hasIceCorner && isHeavyBraking) || (isSlip && surfaceTransitions >= 3);
+  const needSmoothP12 = (isPureStraight && (hasBoost || hasIce)) || hasIce || roughCount > 0 || jumpCount > 0 || isExtremeHazard;
   const needSmoothP3 = (hasIceCorner && iceRatio >= 0.30);
 
   const tuneMods = {
@@ -918,22 +926,23 @@ function analyzePiecesArray(rawPieces) {
     hasRough: roughCount > 0,
     needBraking,
     isHeavyBraking,
+    isExtremeHazard,
     p1EndGen: isPureStraight ? 10 : (estWeights <= 24 ? 20 : (estWeights <= 150 ? 25 : 30)),
 
-    // Rewards per phase (v27: Finish bonus 3.0–4.0 in P1 prevents Wall penalty from shrinking finish reward below DNF!)
-    progressP1: (isHeavyBraking || hasIceCorner || platformCount > 0) ? 1.5 : 1.0,
+    // Rewards per phase (Release 3.4: Extreme Multi-Hazard tracks use P1 Survival Mode: Speed=0, Finish=5.0, Wall=2.0)
+    progressP1: (isHeavyBraking || hasIceCorner || platformCount > 0 || isExtremeHazard) ? 1.5 : 1.0,
     progressP2: isPureStraight ? 0.0 : 0.5,
-    finishP1: (isHeavyBraking || hasIceCorner || platformCount > 0) ? 4.0 : 3.0,
+    finishP1: isExtremeHazard ? 5.0 : ((isHeavyBraking || hasIceCorner || platformCount > 0) ? 4.0 : 3.0),
     finishP2: 2.5,
     finishP3: 2.0,
-    speedP1: (loopCount > 0 || (isPureStraight && !hasIce)) ? 2.0 : ((isHeavyBraking || hasIceCorner) ? 1.0 : 1.5),
-    speedP2: loopCount > 0 ? 0.5 : ((isPureStraight || isHeavyBraking || hasIceCorner) ? 0.0 : 0.5),
+    speedP1: isExtremeHazard ? (loopCount > 0 ? 1.0 : 0.0) : ((loopCount > 0 || (isPureStraight && !hasIce)) ? 2.0 : ((isHeavyBraking || hasIceCorner) ? 1.0 : 1.5)),
+    speedP2: loopCount > 0 ? 0.5 : ((isPureStraight || isHeavyBraking || hasIceCorner || isExtremeHazard) ? 0.0 : 0.5),
 
-    // Penalties per phase (v27: Stay on the road = strip lap-time penalty; light 0.5 in P1 on corner tracks, 0.0 in P3 walled WR!)
-    wallP1: (hasIceCorner || isHeavyBraking) ? 1.5 : 1.0,
-    wallP2: (hasIceCorner || hasDirtCorner || isHeavyBraking) ? 1.0 : 0.5,
+    // Penalties per phase (v27 + r3.3: Stay on the road = strip lap-time penalty; Wall=2.0 in P1 for Extreme Hazard)
+    wallP1: isExtremeHazard ? 2.0 : ((hasIceCorner || isHeavyBraking) ? 1.5 : 1.0),
+    wallP2: (hasIceCorner || hasDirtCorner || isHeavyBraking || isExtremeHazard) ? 1.0 : 0.5,
     wallP3: (hasIceCorner || hasDirtCorner) ? 1.0 : 0.5,
-    smoothP1: needSmoothP12 ? 0.5 : 0.0,
+    smoothP1: isExtremeHazard ? 1.0 : (needSmoothP12 ? 0.5 : 0.0),
     smoothP2: needSmoothP12 ? 0.5 : 0.0,
     smoothP3: needSmoothP3 ? 0.5 : 0.0,
     centerP1: (isPureStraight && !platformCount) ? 0.5 : 0.0,
