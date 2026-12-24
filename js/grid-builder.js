@@ -1,6 +1,6 @@
 // =========================================================================
 // js/grid-builder.js — 16×16 Grid Builder, 1D Physics & Saved Tracks Shelf
-// Dante & Virgil AI Tuning Console (Release 3.4)
+// Dante & Virgil AI Tuning Console (Release 3.4.1)
 // =========================================================================
 
 
@@ -726,7 +726,7 @@ function analyzePiecesArray(rawPieces) {
     reasons.push(`ทางตรงไร้กำแพง (Platform) → เปิด Track position = ON (ระยะห่างเส้นกลาง + มุมรถเทียบถนน) เพื่อเกาะกลางแผ่นไม่ให้ตกเหว`);
     reasons.push(`ปิด Curve = 0 และใช้ ${rays} Rays / FOV ${fov}° พร้อมเปิด Penalty "Stay on the road" ช่วยประคอง`);
   } else {
-    // CASE C: Tracks with Corners / Loops (Release 3.4: Extreme Multi-Hazard & Boost-into-Corner ready!)
+    // CASE C: Tracks with Corners / Loops (Release 3.4.1: Extreme Multi-Hazard & Boost-into-Corner ready!)
     needSpeed = needBraking || hasBoostIntoCorner || loopCount > 0 || hairpinCount > 0 || platCornerCount > 0 || hasJumpIntoCorner || hasMultiSpeedCorners || (sbendCount > 0 && phys.maxV > 45);
     needSlip = hasIceCorner || hasDirtCorner || (hasIce && (totalCorners > 0 || platformCount > 0)) || (hasSand && totalCorners > 0 && (hasIce || hasDirt || hasBoostIntoCorner));
     // Steering: only when alternating turns, hairpins, platform corners, or multi-speed cornering (keep OFF on 1-dir uniform Ice oval like Frost Rink!)
@@ -929,7 +929,7 @@ function analyzePiecesArray(rawPieces) {
     isExtremeHazard,
     p1EndGen: isPureStraight ? 10 : (estWeights <= 24 ? 20 : (estWeights <= 150 ? 25 : 30)),
 
-    // Rewards per phase (Release 3.4: Extreme Multi-Hazard tracks use P1 Survival Mode: Speed=0, Finish=5.0, Wall=2.0)
+    // Rewards per phase (Release 3.4.1: Extreme Multi-Hazard tracks use P1 Survival Mode: Speed=0, Finish=5.0, Wall=2.0)
     progressP1: (isHeavyBraking || hasIceCorner || platformCount > 0 || isExtremeHazard) ? 1.5 : 1.0,
     progressP2: isPureStraight ? 0.0 : 0.5,
     finishP1: isExtremeHazard ? 5.0 : ((isHeavyBraking || hasIceCorner || platformCount > 0) ? 4.0 : 3.0),
@@ -1429,6 +1429,7 @@ function getConsoleInputsObj() {
     coachTargetReason: String(coachTargetReason || ""),
     lastAppliedParams: lastAppliedParams ? { ...lastAppliedParams } : null,
     prevAppliedParams: prevAppliedParams ? { ...prevAppliedParams } : null,
+    lastLoggedFix: lastLoggedFix ? { ...lastLoggedFix, tags: Array.isArray(lastLoggedFix.tags) ? [...lastLoggedFix.tags] : [] } : null,
     obsTags: [...selectedObsTags],
     obsComment: String(obsCommentText || ""),
     actualBrain: actualBrainCustom ? { ...actualBrainCustom } : null,
@@ -1480,7 +1481,9 @@ function applyConsoleInputsUI(cs) {
   coachTargetReason = typeof s.coachTargetReason === "string" ? s.coachTargetReason : "";
   lastAppliedParams = (s.lastAppliedParams && typeof s.lastAppliedParams === "object") ? { ...s.lastAppliedParams } : null;
   prevAppliedParams = (s.prevAppliedParams && typeof s.prevAppliedParams === "object") ? { ...s.prevAppliedParams } : null;
-  lastLoggedFix = null;
+  lastLoggedFix = (s.lastLoggedFix && typeof s.lastLoggedFix === "object")
+    ? { ...s.lastLoggedFix, tags: Array.isArray(s.lastLoggedFix.tags) ? s.lastLoggedFix.tags.map(normalizeObsTagId).filter(Boolean) : [], dismissed: !!s.lastLoggedFix.dismissed }
+    : null;
 
   renderObsUi();
 

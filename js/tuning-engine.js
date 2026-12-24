@@ -1,6 +1,6 @@
 // =========================================================================
 // js/tuning-engine.js — AI Coach, Closed-Loop Feedback, Shock & Online Opt
-// Dante & Virgil AI Tuning Console (Release 3.4)
+// Dante & Virgil AI Tuning Console (Release 3.4.1)
 // =========================================================================
 
 
@@ -19,6 +19,20 @@ let selectedObsTags = [];
 let obsCommentText = "";
 let actualBrainCustom = null;   // null = auto-follow recommended brain (Virgil grid or Dante 512w)
 let lastLoggedFix = null;       // remembers just-logged Gen's fix while waiting for next checkpoint
+
+function buildLoggedFixFromLog(trackId, model, logEntry) {
+  if (!logEntry || !Array.isArray(logEntry.tags) || logEntry.tags.length === 0) return null;
+  const normTags = Array.from(new Set(logEntry.tags.map(normalizeObsTagId).filter(Boolean)));
+  if (normTags.length === 0) return null;
+  return {
+    trackId,
+    model: model || "Virgil",
+    gen: Number(logEntry.gen) || 0,
+    tags: normTags,
+    comment: String(logEntry.comment || ""),
+    dismissed: false
+  };
+}
 let lastRec = null;
 
 const OBSERVATIONS = [
@@ -146,7 +160,6 @@ function renderObsUi() {
 }
 
 function toggleObsTag(id) {
-  lastLoggedFix = null;
   if (selectedObsTags.includes(id)) {
     selectedObsTags = selectedObsTags.filter(x => x !== id);
   } else {
@@ -158,7 +171,6 @@ function toggleObsTag(id) {
 }
 
 function onObsCommentInput() {
-  lastLoggedFix = null;
   const el = document.getElementById("obsCommentInput");
   obsCommentText = el ? el.value : "";
   renderObsUi();
@@ -167,7 +179,6 @@ function onObsCommentInput() {
 }
 
 function clearObservations() {
-  lastLoggedFix = null;
   selectedObsTags = [];
   obsCommentText = "";
   const el = document.getElementById("obsCommentInput");
@@ -318,7 +329,6 @@ function onCoachInputEdited() {
   const rawTime = (document.getElementById("timeInput").value || "").trim();
   if (rawTime !== "" || runStatus === "dnf") {
     waitingForCheckpoint = false;
-    lastLoggedFix = null;
     if (phaseOverrideAutoRelease && phaseOverride === "p3") {
       phaseOverride = "auto";
       phaseOverrideAutoRelease = false;
@@ -363,7 +373,6 @@ function setRunStatus(status) {
   runStatus = status === "dnf" ? "dnf" : "finished";
   if (runStatus === "dnf") {
     waitingForCheckpoint = false;
-    lastLoggedFix = null;
   } else {
     const rawTime = (document.getElementById("timeInput").value || "").trim();
     if (rawTime === "") waitingForCheckpoint = true;
@@ -927,8 +936,22 @@ function toggleSingleParamTip(btn, evt) {
 }
 
 function clearLoggedFixCarryover() {
-  lastLoggedFix = null;
+  const cur = lastRec || computeRecommendation();
+  const trackId = cur && cur.track ? cur.track.id : "";
+  const evalGen = (cur && cur.lastLog) ? (Number(cur.lastLog.gen) || 0) : 0;
+  lastLoggedFix = {
+    trackId,
+    model: currentModel,
+    gen: evalGen,
+    tags: [],
+    comment: "",
+    dismissed: true
+  };
+  const rClean = computeRecommendation();
+  lastAppliedParams = extractParamsSnapshot(rClean);
+  saveDraftState();
   updateConsole();
+  showToast("ล้างสูตรแก้อาการของรอบล่าสุดแล้ว (ซิงก์ค่าตั้งต้นให้ตรงกับหน้าจอ)");
 }
 
 // =========================================================================
@@ -1047,7 +1070,7 @@ function evaluateClosedLoopFeedback(params) {
   const creepDrop = (series.length >= 2 && timeSec > 0) ? Math.max(0, anchorTime - timeSec) : 0;
   const creepRatePer10Gen = creepGens > 0 ? (creepDrop / creepGens) * 10 : 0;
   const minCreepRate = Math.max(0.008, (anchorTime || timeSec || 6.5) * 0.0012);
-  // Release 3.4: If the car is CURRENTLY dropping at a healthy pace (e.g. -0.01s/10G), do NOT false-trigger Micro-Creep from an old anchor!
+  // Release 3.4.1: If the car is CURRENTLY dropping at a healthy pace (e.g. -0.01s/10G), do NOT false-trigger Micro-Creep from an old anchor!
   const lastStepRate10 = lastStepGens > 0 ? (lastStepDrop / lastStepGens) * 10 : 0;
   const activelyClimbing = !!(
     justBrokePB &&
@@ -1063,7 +1086,7 @@ function evaluateClosedLoopFeedback(params) {
     !activelyClimbing
   );
 
-  // 2. Smart Shock Counter (Release 3.4: consecutive Shock rows = 1 Shock block, plus lifetime cap + cooldown)
+  // 2. Smart Shock Counter (Release 3.4.1: consecutive Shock rows = 1 Shock block, plus lifetime cap + cooldown)
   const bestGen = (stagInfo && stagInfo.bestGen !== null) ? stagInfo.bestGen : 0;
   const maxTotalShocks = model === "Dante" ? 4 : 3;
 
@@ -1521,6 +1544,8 @@ function hydrateCoachFromModelLogs(trackId, model) {
     waitingForCheckpoint = true;
     coachTargetGen = sched.targetGen;
     coachTargetReason = sched.reason;
+    const sameDismissed = !!(lastLoggedFix && lastLoggedFix.dismissed && lastLoggedFix.trackId === trackId && lastLoggedFix.model === model && lastLoggedFix.gen === (Number(last.gen) || 0));
+    lastLoggedFix = sameDismissed ? lastLoggedFix : buildLoggedFixFromLog(trackId, model, last);
     lastAppliedParams = last.recParams ? { ...last.recParams } : null;
     prevAppliedParams = last.prevParams ? { ...last.prevParams } : null;
     if (!lastAppliedParams) {
@@ -1536,6 +1561,7 @@ function hydrateCoachFromModelLogs(trackId, model) {
     waitingForCheckpoint = false;
     lastAppliedParams = null;
     prevAppliedParams = null;
+    lastLoggedFix = null;
     document.getElementById("timeInput").value = "";
     runStatus = "finished";
     syncRunStatusUi();
@@ -1921,15 +1947,19 @@ function calcForPhase(ctx, phaseKey) {
       return doneSigSet.has(brainSigKey(cand));
     };
 
-    // Report any Over-correction back-offs first
-    for (const bo of (fb.backoffs || [])) {
-      const pNid = normalizeObsTagId(bo.prev) || bo.prev;
-      const cNid = normalizeObsTagId(bo.curr) || bo.curr;
-      const prevName = (OBSERVATIONS.find(o => o.id === pNid) || {}).short || bo.prev;
-      const currName = (OBSERVATIONS.find(o => o.id === cNid) || {}).short || bo.curr;
+    // Release 3.4.1: Consolidate Over-correction back-off pairs into 1 clean bullet
+    if (Array.isArray(fb.backoffs) && fb.backoffs.length > 0) {
+      const prevNames = Array.from(new Set(fb.backoffs.map(bo => {
+        const pNid = normalizeObsTagId(bo.prev) || bo.prev;
+        return (OBSERVATIONS.find(o => o.id === pNid) || {}).short || bo.prev;
+      })));
+      const currNames = Array.from(new Set(fb.backoffs.map(bo => {
+        const cNid = normalizeObsTagId(bo.curr) || bo.curr;
+        return (OBSERVATIONS.find(o => o.id === cNid) || {}).short || bo.curr;
+      })));
       fieldNotes.push({
         type: "backoff",
-        text: `ตรวจพบ Over-correction (รอบก่อนแก้ "${prevName}" แรงไปจนเกิด "${currName}") → ถอยค่าสไลเดอร์กลับมาจุดกึ่งกลางอัตโนมัติ`
+        text: `ตรวจพบ Over-correction (รอบก่อนแก้ "${prevNames.join(" / ")}" แรงไปจนเกิด "${currNames.join(" / ")}") → ถอยค่าสไลเดอร์กลับมาจุดกึ่งกลางอัตโนมัติ`
       });
     }
 
@@ -2157,9 +2187,23 @@ function computeRecommendation(opts) {
     if (lastLog) {
       evalGen = Number(lastLog.gen) || 0;
       evalTimeSec = (lastLog.dnf || !lastLog.time || lastLog.time <= 0) ? 0 : Number(lastLog.time);
-      if (lastLoggedFix && lastLoggedFix.trackId === track.id && lastLoggedFix.model === currentModel && lastLoggedFix.gen === evalGen && lastLoggedFix.tags.length > 0) {
-        effectiveObsTags = lastLoggedFix.tags;
-        usingLoggedCarryover = true;
+      const fixMatchesLast = !!(lastLoggedFix && lastLoggedFix.trackId === track.id && lastLoggedFix.model === currentModel && lastLoggedFix.gen === evalGen);
+      if (fixMatchesLast) {
+        if (!lastLoggedFix.dismissed && Array.isArray(lastLoggedFix.tags) && lastLoggedFix.tags.length > 0) {
+          effectiveObsTags = lastLoggedFix.tags;
+          usingLoggedCarryover = true;
+        } else {
+          effectiveObsTags = [];
+        }
+      } else if (Array.isArray(lastLog.tags) && lastLog.tags.length > 0) {
+        // Release 3.4.1: Auto-recover carryover tags from lastLog so Waiting Mode ALWAYS matches lastAppliedParams!
+        const recoveredTags = Array.from(new Set(lastLog.tags.map(normalizeObsTagId).filter(Boolean)));
+        if (recoveredTags.length > 0) {
+          effectiveObsTags = recoveredTags;
+          usingLoggedCarryover = true;
+        } else {
+          effectiveObsTags = [];
+        }
       } else {
         effectiveObsTags = [];
       }
@@ -2486,10 +2530,10 @@ function updateConsole() {
 
   const currSnap = extractParamsSnapshot(r);
   let diffRefSnap = null;
-  if (r.isLivePreview || (phaseOverride !== "auto" && lastAppliedParams)) {
-    diffRefSnap = lastAppliedParams;
-  } else if (r.isWaitingMode && r.lastLog && prevAppliedParams) {
-    diffRefSnap = prevAppliedParams;
+  if (r.isLivePreview || (phaseOverride !== "auto" && (lastAppliedParams || (r.lastLog && r.lastLog.recParams)))) {
+    diffRefSnap = lastAppliedParams || (r.lastLog && r.lastLog.recParams) || null;
+  } else if (r.isWaitingMode && r.lastLog && (prevAppliedParams || r.lastLog.prevParams)) {
+    diffRefSnap = prevAppliedParams || r.lastLog.prevParams || null;
   }
   const changedCount = diffRefSnap ? countChangedParams(currSnap, diffRefSnap) : -1;
   const nextG = r.isLivePreview ? r.coachSched.targetGen : (coachTargetGen || r.coachSched.targetGen);
@@ -2879,7 +2923,7 @@ function logRun() {
 
   // Auto-clear observation chips & comment for the next Gen (carryover displayed on right panel while waiting)
   if (loggedTags.length > 0) {
-    lastLoggedFix = { trackId: tid, model: currentModel, gen: entry.gen, tags: loggedTags, comment: loggedComment };
+    lastLoggedFix = { trackId: tid, model: currentModel, gen: entry.gen, tags: loggedTags, comment: loggedComment, dismissed: false };
   } else {
     lastLoggedFix = null;
   }

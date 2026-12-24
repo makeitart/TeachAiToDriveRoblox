@@ -1,4 +1,4 @@
-/* Dante & Virgil — 16×16 Track Analyzer & AI Tuning Console (Release 3.4) */
+/* Dante & Virgil — 16×16 Track Analyzer & AI Tuning Console (Release 3.4.1) */
 
 :root {
   --bg: #0F172A;
@@ -3053,7 +3053,7 @@ th { color: var(--muted); font-weight: 700; font-size: 0.74rem; }
   border-color: var(--accent);
 }
 
-/* Release 3.4 — High-Confidence Brain Lab, Wave Guide & Non-Destructive Exclude */
+/* Release 3.4.1 — High-Confidence Brain Lab, Wave Guide & Non-Destructive Exclude */
 .trial-excluded-row {
   opacity: 0.48;
   background: rgba(15, 23, 42, 0.35);

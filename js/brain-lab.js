@@ -1,6 +1,6 @@
 // =========================================================================
 // js/brain-lab.js — Bayesian GP+EI Brain Optimizer & WR Analytics (fANOVA)
-// Dante & Virgil AI Tuning Console (Release 3.4)
+// Dante & Virgil AI Tuning Console (Release 3.4.1)
 // =========================================================================
 
 
@@ -550,7 +550,7 @@ function runBayesianBrainOptimizer(r) {
     });
     usedKeys.add(brainSigKey(pick1.brain));
 
-    // Release 3.4: Disciplined 3-Wave Coverage-Aware Card #2!
+    // Release 3.4.1: Disciplined 3-Wave Coverage-Aware Card #2!
     // Identify active tunable axes that have NOT yet been varied in archivedTrials (priority order for 8-10 trial high-confidence Lab)
     const domainMapLocal = {
       rays: rayOpts, fov: fovOpts, range: rangeOpts, curvePreview: crvOpts,
@@ -1256,7 +1256,7 @@ function computeWrBrainAnalytics(r, bo) {
       worstTestedProf = sortedT[sortedT.length - 1];
     }
 
-    // Release 3.4: Zero Prior Hallucination in Sweet Spots!
+    // Release 3.4.1: Zero Prior Hallucination in Sweet Spots!
     // - Untested / unvaried axes stay locked to their observed value (tagged "prior") — never jump to an untested Prior guess (e.g. Range 240)!
     // - Hidden Layers ALWAYS pick from actually tested topologies (never hallucinate untested 1L(4) into Sweet Spot)!
     if (!isVaried) {
@@ -1317,7 +1317,7 @@ function computeWrBrainAnalytics(r, bo) {
     (b.testedCount - a.testedCount)
   );
 
-  // Release 3.4: 3-Wave Sampling Status (Target: 8-10 high-coverage trials)
+  // Release 3.4.1: 3-Wave Sampling Status (Target: 8-10 high-coverage trials)
   const currentWave = nArch < 4 ? 1 : (nArch < 8 ? 2 : 3);
 
   // Stage 3: Strict Verified Consensus "Ultimate WR Brain" + Optional Experimental Challenger
@@ -1413,7 +1413,7 @@ function computeWrBrainAnalytics(r, bo) {
       const top2 = strictEval[1] || null;
       const rngTie = !!(top2 && Math.abs(top2.mu - top1.mu) <= 0.015);
 
-      // Release 3.4 Calibrated Honest Confidence Engine + Hard Caps
+      // Release 3.4.1 Calibrated Honest Confidence Engine + Hard Caps
       const activeCovRatio = activeParams.length > 0 ? (variedActiveParams.length / activeParams.length) : 1;
       const stdConf = Math.max(0.20, Math.min(1.0, 1 - (top1.std / Math.max(0.04, r.refGold * 0.012))));
       const sampleDepth = Math.min(1.0, nArch / 10);
