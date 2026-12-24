@@ -1,6 +1,6 @@
 // =========================================================================
-// js/brain-xray.js — Brain X-Ray Scanner (Release 3.5.1 • OCR-First)
-// 100% Optional • Auto-Crop 2-Stage • Circle Ring Detector • 4-ROI OCR
+// js/brain-xray.js — Brain X-Ray Scanner (Release 3.5.2 • OCR-First)
+// 100% Optional • Auto-Crop 2-Stage • Circle Ring Detector • 2-ROI OCR
 // Zero manual symptom override: all diagnostics derived strictly from scan/OCR!
 // =========================================================================
 
@@ -14,7 +14,7 @@ let xrayViewMode = "overlay";
 function hasPendingXrayData(x) {
   const obj = x || pendingBrainXray;
   if (!obj) return false;
-  return !!(obj.hiddenState || obj.outerRays || (Array.isArray(obj.weakSenses) && obj.weakSenses.length > 0) || obj.scannedGen || obj.detectedInputs);
+  return !!(obj.hiddenState || obj.outerRays || (Array.isArray(obj.weakSenses) && obj.weakSenses.length > 0) || obj.detectedInputs);
 }
 
 function isXrayEligibleForLab(x, targetBrain) {
@@ -146,7 +146,7 @@ async function pasteXrayFromClipboard() {
   }
 }
 
-// Release 3.5.1: Ctrl+V paste works strictly inside the Brain X-Ray sub-tab (no auto-tab-hijack!)
+// Release 3.5.2: Ctrl+V paste works strictly inside the Brain X-Ray sub-tab (no auto-tab-hijack!)
 window.addEventListener("paste", (ev) => {
   const tag = document.activeElement ? document.activeElement.tagName : "";
   if (tag === "INPUT" || tag === "TEXTAREA" || (document.activeElement && document.activeElement.isContentEditable)) return;
@@ -442,7 +442,7 @@ function processBrainXrayImage(img) {
   pendingBrainXray = {
     hiddenState, outerRays, weakSenses, deadNodesCount,
     inPcts, hlPcts, detectedInputs, detectedHiddenArr,
-    scannedGen: null, scannedPop: null, scannedModel: null, ocrSenses: [],
+    scannedModel: null, ocrSenses: [],
     imageMode, netW, confidence: conf, mismatch: structMismatch,
     brainSig: typeof brainSigKey === "function" ? brainSigKey(ab) : "",
     scanMs, ocrMs: null, source: "ocr_scan"
@@ -464,9 +464,9 @@ function processBrainXrayImage(img) {
   renderXrayUi();
   if (typeof updateConsole === "function") updateConsole();
   if (typeof showToast === "function") {
-    showToast(`🩻 สแกนผังสมองเสร็จแล้ว (${card ? "เต็มจอ 2-Stage" : "Direct Crop"} • ${detectedInputs} In) — กำลังรัน 4-ROI OCR...`);
+    showToast(`🩻 สแกนผังสมองเสร็จแล้ว (${card ? "เต็มจอ 2-Stage" : "Direct Crop"} • ${detectedInputs} In) — กำลังรัน 2-ROI OCR...`);
   }
-  runLazyXrayOcr(fullCvs, card, diagCvs, inCol, ly1);
+  runLazyXrayOcr(fullCvs, card, diagCvs, inCol);
 }
 
 function drawXrayCanvasView() {
@@ -505,11 +505,11 @@ function drawXrayCanvasView() {
 
   if (xrayViewMode === "rois") {
     const list = c.roiCvsList || [];
-    cvs.width = 760; cvs.height = Math.max(240, list.length * 90 + 20);
+    cvs.width = 760; cvs.height = Math.max(190, list.length * 92 + 24);
     ctx.fillStyle = "#0F172A"; ctx.fillRect(0, 0, cvs.width, cvs.height);
     ctx.font = "bold 13px sans-serif";
     if (list.length === 0) {
-      ctx.fillStyle = "#94A3B8"; ctx.fillText("กำลังเตรียมภาพ 4 ROIs สำหรับ OCR...", 20, 40);
+      ctx.fillStyle = "#94A3B8"; ctx.fillText("กำลังเตรียมภาพ 2 ROIs สำหรับ OCR...", 20, 40);
       return;
     }
     let y = 16;
@@ -556,9 +556,9 @@ function drawXrayCanvasView() {
   }
 }
 
-async function runLazyXrayOcr(fullCvs, card, diagCvs, inCol, ly1) {
+async function runLazyXrayOcr(fullCvs, card, diagCvs, inCol) {
   const stEl = document.getElementById("xrayOcrStatus");
-  if (stEl) stEl.textContent = "OCR: กำลังโหลด Tesseract.js และอ่าน 4 ROIs (Model / Senses / Gen / Pop)...";
+  if (stEl) stEl.textContent = "OCR: กำลังโหลด Tesseract.js และอ่าน 2 ROIs (Model / Extra Senses)...";
   const t0 = performance.now();
   try {
     const T = await loadTesseractLazy();
@@ -587,29 +587,11 @@ async function runLazyXrayOcr(fullCvs, card, diagCvs, inCol, ly1) {
     roiCvsList.push({ key: "senses", label: "ROI 2: Extra Sense Labels", cvs: c2, result: "" });
     jobs.push(T.recognize(c2, "eng").then(res => ({ key: "senses", txt: res.data.text || "" })));
 
-    const c3 = card
-      ? makeCrop(fullCvs, card.x + card.w * 0.01, card.y + card.h * 0.87, card.w * 0.62, card.h * 0.08, 2)
-      : makeCrop(diagCvs, 0, Math.min(diagCvs.height - 30, ly1 + 8), diagCvs.width * 0.70, diagCvs.height - Math.min(diagCvs.height - 30, ly1 + 8), 2);
-    roiCvsList.push({ key: "gen", label: "ROI 3: Generation Line", cvs: c3, result: "" });
-    jobs.push(T.recognize(c3, "eng").then(res => ({ key: "gen", txt: res.data.text || "" })));
-
-    if (card) {
-      const popY = card.y + card.h * 0.95;
-      const popH = Math.min(fullCvs.height - popY, card.h * 0.085);
-      const c4 = makeCrop(fullCvs, card.x + card.w * 0.80, popY, card.w * 0.195, Math.max(18, popH), 2.5);
-      roiCvsList.push({ key: "pop", label: "ROI 4: Cars Per Generation (Pop)", cvs: c4, result: "" });
-      jobs.push(T.recognize(c4, "eng").then(res => ({ key: "pop", txt: res.data.text || "" })));
-    }
-
     const resArr = await Promise.all(jobs);
     const map = {};
     resArr.forEach(r => { map[r.key] = r.txt; });
 
     const detModel = /dante/i.test(map.model || "") ? "Dante" : (/virgil/i.test(map.model || "") ? "Virgil" : null);
-    const genM = (map.gen || "").match(/after\s+(\d+)\s+gen/i);
-    const detGen = genM ? parseInt(genM[1], 10) : null;
-    const popM = (map.pop || "").match(/\b(\d{2,3})\b/);
-    const detPop = popM ? parseInt(popM[1], 10) : null;
     const sTxt = (map.senses || "").toLowerCase();
     const ocrSenses = [];
     if (/speed|spd/.test(sTxt)) ocrSenses.push("speed");
@@ -621,29 +603,23 @@ async function runLazyXrayOcr(fullCvs, card, diagCvs, inCol, ly1) {
     roiCvsList.forEach(item => {
       if (item.key === "model") item.result = detModel || "N/A";
       if (item.key === "senses") item.result = ocrSenses.join(", ") || "None";
-      if (item.key === "gen") item.result = detGen ? `Gen ${detGen}` : "N/A";
-      if (item.key === "pop") item.result = detPop ? `Pop ${detPop}` : "N/A";
     });
     if (lastXrayRenderCache) lastXrayRenderCache.roiCvsList = roiCvsList;
 
     if (pendingBrainXray) {
       pendingBrainXray.scannedModel = detModel;
-      pendingBrainXray.scannedGen = detGen;
-      pendingBrainXray.scannedPop = detPop;
       pendingBrainXray.ocrSenses = ocrSenses;
       pendingBrainXray.ocrMs = Math.round(performance.now() - t0);
     }
 
     const mismatches = [];
     if (detModel && detModel !== currentModel) mismatches.push(`โมเดลในภาพ: ${detModel} (คอนโซล: ${currentModel})`);
-    const curPop = parseInt((document.getElementById("popInput") || {}).value, 10) || 0;
-    if (detPop && curPop > 0 && detPop !== curPop) mismatches.push(`Pop ในภาพ: ${detPop} (คอนโซล: ${curPop})`);
     if (pendingBrainXray && pendingBrainXray.mismatch) {
       mismatches.push(`โครงสร้างโหนดในภาพ (${pendingBrainXray.detectedInputs} In / ${pendingBrainXray.detectedHiddenArr.join(",") || "0"} Hidden) ไม่ตรงกับสเปกคอนโซล`);
     }
     if (pendingBrainXray && mismatches.length > 0) pendingBrainXray.mismatch = true;
 
-    lastXrayOcrSyncData = { detModel, detPop, detGen, ocrSenses };
+    lastXrayOcrSyncData = { detModel, ocrSenses };
     const guardBox = document.getElementById("xrayGuardBox");
     if (guardBox) {
       if (mismatches.length > 0) {
@@ -656,7 +632,7 @@ async function runLazyXrayOcr(fullCvs, card, diagCvs, inCol, ly1) {
         guardBox.style.display = "none";
       }
     }
-    if (stEl) stEl.textContent = `OCR เสร็จสิ้น (${pendingBrainXray ? pendingBrainXray.ocrMs : 0}ms) • แยก 4 ROIs เรียบร้อย`;
+    if (stEl) stEl.textContent = `OCR เสร็จสิ้น (${pendingBrainXray ? pendingBrainXray.ocrMs : 0}ms) • อ่าน 2 ROIs (Model + Senses) เรียบร้อย`;
     drawXrayCanvasView();
     renderXrayUi();
     if (typeof updateConsole === "function") updateConsole();
@@ -667,12 +643,8 @@ async function runLazyXrayOcr(fullCvs, card, diagCvs, inCol, ly1) {
 
 function applyXrayOcrSync() {
   if (!lastXrayOcrSyncData) return;
-  const { detModel, detPop, ocrSenses } = lastXrayOcrSyncData;
+  const { detModel, ocrSenses } = lastXrayOcrSyncData;
   if (detModel && detModel !== currentModel && typeof setModel === "function") setModel(detModel);
-  if (detPop && detPop >= 10) {
-    const pEl = document.getElementById("popInput");
-    if (pEl) { pEl.value = String(detPop); if (typeof onSetupInputChanged === "function") onSetupInputChanged(); }
-  }
   if (pendingBrainXray && typeof applyBrainSpecToConsole === "function") {
     const r = (typeof lastRec !== "undefined" && lastRec) ? lastRec : (typeof computeRecommendation === "function" ? computeRecommendation() : null);
     if (r && r.actualBrain) {
@@ -705,9 +677,19 @@ function applyXrayOcrSync() {
   if (lastXraySourceImg) setTimeout(() => rescanBrainXray(), 80);
 }
 
+function getCoachLatestGen() {
+  const r = (typeof lastRec !== "undefined" && lastRec) ? lastRec : (typeof computeRecommendation === "function" ? computeRecommendation() : null);
+  if (r && Array.isArray(r.allModelLogs) && r.allModelLogs.length > 0) {
+    const mx = Math.max(...r.allModelLogs.map(l => Number(l.gen) || 0));
+    if (mx > 0) return mx;
+  }
+  return null;
+}
+
 function renderXrayUi() {
   const x = pendingBrainXray;
   const hasData = hasPendingXrayData(x);
+  const coachGen = getCoachLatestGen();
 
   const badge = document.getElementById("xrayStatusBadge");
   const tabPill = document.getElementById("xrayTabPill");
@@ -720,9 +702,10 @@ function renderXrayUi() {
       badge.textContent = "⚠️ Spec Mismatch"; badge.className = "badge amber";
       tabPill.textContent = "⚠️ Mismatch"; tabPill.className = "badge amber";
     } else {
-      const txt = `✅ @G${x.scannedGen || "?"}`;
-      badge.textContent = `✅ สแกนแล้ว${x.scannedGen ? " @G" + x.scannedGen : ""}`; badge.className = "badge green";
-      tabPill.textContent = txt; tabPill.className = "badge green";
+      badge.textContent = coachGen ? `✅ สแกนแล้ว (G${coachGen})` : "✅ สแกนแล้ว";
+      badge.className = "badge green";
+      tabPill.textContent = coachGen ? `✅ G${coachGen}` : "✅ สแกนแล้ว";
+      tabPill.className = "badge green";
     }
   }
   if (confBadge) {
@@ -734,10 +717,17 @@ function renderXrayUi() {
     } else confBadge.style.display = "none";
   }
 
+  let structTxt = "-";
+  if (x && x.detectedInputs) {
+    const hArr = Array.isArray(x.detectedHiddenArr) ? x.detectedHiddenArr : [];
+    const hTxt = hArr.length > 0 ? `${hArr.length}L(${hArr.join(",")})` : "Direct (0L)";
+    structTxt = `${x.detectedInputs} In • ${hTxt}`;
+  }
+
   const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-  setTxt("xrayMetaModel", (x && x.scannedModel) ? x.scannedModel : "-");
-  setTxt("xrayMetaGen", (x && x.scannedGen) ? `Gen ${x.scannedGen}` : "-");
-  setTxt("xrayMetaPop", (x && x.scannedPop) ? String(x.scannedPop) : "-");
+  setTxt("xrayMetaModel", (x && x.scannedModel) ? x.scannedModel : (x && x.imageMode === "direct_crop" ? `${currentModel} (Direct)` : "-"));
+  setTxt("xrayMetaStruct", structTxt);
+  setTxt("xrayMetaGen", coachGen ? `Gen ${coachGen}` : "-");
   setTxt("xrayMetaMode", x ? `${x.imageMode === "fullscreen_2stage" ? "เต็มจอ 2-Stage" : "Direct Crop"} • ${Math.round((x.confidence || 0) * 100)}%` : "-");
   setTxt("xrayTimingText", x ? `Scan ${x.scanMs || 0}ms${x.ocrMs ? " / OCR " + x.ocrMs + "ms" : ""}` : "");
 
