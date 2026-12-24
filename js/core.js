@@ -1,13 +1,13 @@
 // =========================================================================
 // js/core.js — Constants, Storage, Lossless JSON Center, Undo & Gist Sync
-// Dante & Virgil AI Tuning Console (Release 3.5.3)
+// Dante & Virgil AI Tuning Console (Release 3.5.4)
 // =========================================================================
 
 
 // =========================================================================
 // 1. CONSTANTS: 6 SURFACES & 21 TRACK PIECES (EXACT ARC LENGTHS + FINISH)
 // =========================================================================
-const APP_VERSION = "Release 3.5.3";
+const APP_VERSION = "Release 3.5.4";
 const GRID_COLS = 16;
 const GRID_ROWS = 16;
 const CELL = 40;
@@ -1318,7 +1318,11 @@ function switchLabSubTab(tab) {
   if (pXray) pXray.style.display = isXray ? "block" : "none";
   if (bOpt) bOpt.classList.toggle("active", !isXray);
   if (bXray) bXray.classList.toggle("active", isXray);
-  if (isXray && typeof renderXrayUi === "function") renderXrayUi();
+  if (isXray) {
+    if (typeof renderXrayUi === "function") renderXrayUi();
+  } else if (typeof renderExperimentLab === "function" && typeof lastRec !== "undefined" && lastRec) {
+    renderExperimentLab(lastRec);
+  }
 }
 
 function togglePhaseOverrideBar() {

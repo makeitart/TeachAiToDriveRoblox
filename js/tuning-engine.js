@@ -1,6 +1,6 @@
 // =========================================================================
 // js/tuning-engine.js — AI Coach, Closed-Loop Feedback, Shock & Online Opt
-// Dante & Virgil AI Tuning Console (Release 3.4.1)
+// Dante & Virgil AI Tuning Console (Release 3.5.4)
 // =========================================================================
 
 
@@ -2490,30 +2490,34 @@ function updateConsole() {
   }
   renderActualBrainUi(r.track, currentModel);
 
-  const v = r.track.vSpec;
-  const virgilSpecHtml = `
-    <div class="spec-list">
-      <div><strong>Rays / FOV / Range:</strong> <span>${v.rays}</span></div>
-      <div><strong>Extra Senses:</strong> <span>${v.senses}</span></div>
-      <div><strong>Hidden Layers:</strong> <span>${v.layers}</span></div>
-    </div>
-  `;
-  const dRec = getRecommendedBrainObj(r.track, "Dante");
-  const dSenses = [
-    dRec.speed ? "Speed ON" : null,
-    dRec.steering ? "Steering ON" : null,
-    dRec.slip ? "Slip ON" : null,
-    dRec.trackPos ? "Track pos ON" : null
-  ].filter(Boolean);
-  const danteSpecHtml = `
-    <div class="spec-list">
-      <div><strong>Rays / FOV / Range:</strong> <span>${dRec.rays} เส้น • FOV ${dRec.fov}° • Range ${fmtRangeStuds(dRec.range)}</span></div>
-      <div><strong>Extra Senses:</strong> <span>${dSenses.length ? dSenses.join(", ") : "OFF หมด"} • Curve preview = ${dRec.curvePreview}</span></div>
-      <div><strong>Hidden Layers:</strong> <span>${dRec.hiddenLabel || dRec.hiddenKey} ≈ ${dRec.weights}w (ใช้ Max Pop ตามเลเวล • ห้ามล้างสมองข้ามสนาม)</span></div>
-    </div>
-  `;
+  let brainSpecHtml = "";
+  if (currentModel === "Virgil") {
+    const v = r.track.vSpec;
+    brainSpecHtml = `
+      <div class="spec-list">
+        <div><strong>Rays / FOV / Range:</strong> <span>${v.rays}</span></div>
+        <div><strong>Extra Senses:</strong> <span>${v.senses}</span></div>
+        <div><strong>Hidden Layers:</strong> <span>${v.layers}</span></div>
+      </div>
+    `;
+  } else {
+    const dRec = getRecommendedBrainObj(r.track, "Dante");
+    const dSenses = [
+      dRec.speed ? "Speed ON" : null,
+      dRec.steering ? "Steering ON" : null,
+      dRec.slip ? "Slip ON" : null,
+      dRec.trackPos ? "Track pos ON" : null
+    ].filter(Boolean);
+    brainSpecHtml = `
+      <div class="spec-list">
+        <div><strong>Rays / FOV / Range:</strong> <span>${dRec.rays} เส้น • FOV ${dRec.fov}° • Range ${fmtRangeStuds(dRec.range)}</span></div>
+        <div><strong>Extra Senses:</strong> <span>${dSenses.length ? dSenses.join(", ") : "OFF หมด"} • Curve preview = ${dRec.curvePreview}</span></div>
+        <div><strong>Hidden Layers:</strong> <span>${dRec.hiddenLabel || dRec.hiddenKey} ≈ ${dRec.weights}w (ใช้ Max Pop ตามเลเวล • ห้ามล้างสมองข้ามสนาม)</span></div>
+      </div>
+    `;
+  }
   document.getElementById("brainSpecBox").innerHTML =
-    `<strong>สเปกสมองที่แนะนำ (${currentModel}):</strong>` + (currentModel === "Virgil" ? virgilSpecHtml : danteSpecHtml);
+    `<strong>สเปกสมองที่แนะนำ (${currentModel}):</strong>` + brainSpecHtml;
 
   // 4. Right Panel Top Bar: Phase Badge, Collapsible Phase Override & Compact Optimizer Chip
   const badge = document.getElementById("phaseBadge");
@@ -2812,8 +2816,21 @@ function updateConsole() {
   }
 
   document.getElementById("mathBox").textContent = r.mathText;
-  renderLogs(r);
-  renderExperimentLab(r);
+
+  const isConsoleActive = document.getElementById("viewConsole")?.classList.contains("active");
+  const isLabActive = document.getElementById("viewLab")?.classList.contains("active");
+  const isXraySubActive = document.getElementById("labPaneXray")?.style.display !== "none";
+
+  if (isConsoleActive) {
+    renderLogs(r);
+  }
+  if (isLabActive) {
+    if (isXraySubActive) {
+      if (typeof renderXrayUi === "function") renderXrayUi();
+    } else {
+      renderExperimentLab(r);
+    }
+  }
 }
 
 function getLogKeyForId(trackId) { return LOG_KEY_PREFIX + (trackId || "draft"); }
@@ -3114,7 +3131,9 @@ function copyFullDebugReport() {
       parts.push(`- ลองที่ #${m.displayNum}${ch}: ${formatBrainLine(tr.brain)} | PB ${tr.pb ? fmtTime(tr.pb) + " @G" + tr.pbGen : "DNF"} | Early≤30G ${tr.earlyTime ? fmtTime(tr.earlyTime) : "-"} | ${tr.maxGen}G • ${tr.shockCount || 0} Shk • MaxStag ${tr.maxStag || 0} • ${inferTrialStopReason(tr, r.targetSec)}`);
     });
   }
-  if (lastBayesianCands && lastBayesianCands.length > 0) {
+  const boFresh = runBayesianBrainOptimizer(r);
+  lastBayesianCands = boFresh.picks || [];
+  if (lastBayesianCands.length > 0) {
     const top = lastBayesianCands[0];
     parts.push("", `- Bayesian Top Pick (${top.role}): ${formatBrainLine(top.brain)} | Pred ${fmtTime(top.mu)} ± ${top.std.toFixed(2)}s | P(beat PB) ${top.pWin.toFixed(0)}%`);
   }

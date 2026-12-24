@@ -1,6 +1,6 @@
 // =========================================================================
 // js/dante-hub.js — Multi-Track Portfolio Analyzer & Dante Hub View
-// Dante & Virgil AI Tuning Console (Release 3.4.1)
+// Dante & Virgil AI Tuning Console (Release 3.5.4)
 // =========================================================================
 
 
@@ -116,7 +116,27 @@ function evaluateVirgilVsDante(analysis) {
   };
 }
 
+let __portfolioCacheKey = "";
+let __portfolioCacheVal = null;
+
+function buildPortfolioCacheKey() {
+  const rawTracks = safeGetStorage(SAVED_TRACKS_KEY) || "";
+  const pop = getUserLevelPop();
+  if (!rawTracks || rawTracks === "[]") {
+    const draftSig = placedPieces.map(p => `${p.t},${p.x},${p.y},${p.r},${p.s}`).join(";");
+    const draftLogs = safeGetStorage(getLogKeyForId("draft")) || "";
+    return `DRAFT|${pop}|${customTrackName}|${JSON.stringify(trackMedals)}|${draftSig}|${draftLogs}`;
+  }
+  const saved = loadSavedTracks();
+  const logsSig = saved.map(t => `${t.id}:${safeGetStorage(getLogKeyForId(t.id)) || ""}`).join("§");
+  return `SAVED|${pop}|${rawTracks}|${logsSig}`;
+}
+
 function analyzeTrackPortfolio() {
+  const cacheKey = buildPortfolioCacheKey();
+  if (__portfolioCacheVal && cacheKey === __portfolioCacheKey) {
+    return __portfolioCacheVal;
+  }
   const saved = loadSavedTracks();
   const entries = [];
 
@@ -333,7 +353,8 @@ function analyzeTrackPortfolio() {
   const masteredTotal = Math.max(danteGoldCount, danteFinishedCount);
   const globalGuardLevel = masteredTotal >= 3 ? 2 : (masteredTotal >= 1 ? 1 : 0);
 
-  return {
+  __portfolioCacheKey = cacheKey;
+  __portfolioCacheVal = {
     entries,
     byDiff,
     danteBrain,
@@ -345,6 +366,7 @@ function analyzeTrackPortfolio() {
     nextQueue,
     globalGuardLevel
   };
+  return __portfolioCacheVal;
 }
 
 function getDanteGuardForTrack(trackId) {
