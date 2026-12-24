@@ -1,5 +1,5 @@
 // =========================================================================
-// js/brain-xray.js — Brain X-Ray Scanner (Release 3.6.0 • Image-First OCR)
+// js/brain-xray.js — Brain X-Ray Scanner (Release 3.6.1 • Image-First OCR)
 // 100% Optional & Independent from Live Tuning • Auto-Crop 2-Stage •
 // Circle Ring Detector • Slider-Bar Rays/Senses Split • Fixed-Order Sense
 // Subsequence Mapper • Luma-Drop + Tight-Band % Engine • 2-ROI OCR
@@ -619,17 +619,60 @@ function processBrainXrayImage(img) {
     }
     if (inS && lenY - s0 >= minSpanH) spans.push([ry0 + s0, ry0 + lenY - 1]);
     if (spans.length >= 2) {
-      const hs = spans.map(s => s[1] - s[0] + 1).sort((a, b) => a - b);
-      const medH = hs[Math.floor(hs.length / 2)];
-      const refined = [];
-      for (const [a, b] of spans) {
-        const h = b - a + 1;
-        if (h > medH * 1.75) {
-          const k = Math.round(h / medH), step = h / k;
-          for (let m = 0; m < k; m++) refined.push([Math.round(a + m * step), Math.round(a + (m + 1) * step - 1)]);
-        } else refined.push([a, b]);
+      // Release 3.6.1 fix: Measure horizontal blue-ring width per span to merge hollow circles split by crossing synapse lines!
+      const spanWidths = spans.map(([a, b]) => {
+        let minX = xB + 1, maxX = xA - 1;
+        for (let y = a; y <= b; y++) {
+          for (let x = xA; x <= xB; x++) {
+            if (blueRing[y * diagW + x]) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+            }
+          }
+        }
+        return maxX >= minX ? (maxX - minX + 1) : (b - a + 1);
+      });
+      const wsSorted = spanWidths.slice().sort((a, b) => a - b);
+      let refD = wsSorted[Math.floor(wsSorted.length / 2)];
+      if (refD < 6) {
+        const hs0 = spans.map(s => s[1] - s[0] + 1).sort((a, b) => a - b);
+        refD = hs0[Math.floor(hs0.length / 2)];
       }
-      spans = refined;
+      let mergedFlag = true;
+      while (mergedFlag && spans.length >= 2) {
+        mergedFlag = false;
+        const nextSpans = [];
+        for (let i = 0; i < spans.length; ) {
+          if (i + 1 < spans.length) {
+            const [a1, b1] = spans[i];
+            const [a2, b2] = spans[i + 1];
+            const h1 = b1 - a1 + 1, h2 = b2 - a2 + 1, comb = b2 - a1 + 1;
+            if (comb <= refD * 1.38 && h1 < refD * 0.82 && h2 < refD * 0.82) {
+              nextSpans.push([a1, b2]);
+              i += 2;
+              mergedFlag = true;
+              continue;
+            }
+          }
+          nextSpans.push(spans[i]);
+          i++;
+        }
+        spans = nextSpans;
+      }
+      // Split genuinely touching/merged circles in dense layers
+      if (spans.length >= 2) {
+        const hs = spans.map(s => s[1] - s[0] + 1).sort((a, b) => a - b);
+        const medH = hs[Math.floor(hs.length / 2)];
+        const refined = [];
+        for (const [a, b] of spans) {
+          const h = b - a + 1;
+          if (h > medH * 1.75) {
+            const k = Math.round(h / medH), step = h / k;
+            for (let m = 0; m < k; m++) refined.push([Math.round(a + m * step), Math.round(a + (m + 1) * step - 1)]);
+          } else refined.push([a, b]);
+        }
+        spans = refined;
+      }
     }
     const centers = spans.map(s => (s[0] + s[1]) / 2);
     const radii = spans.map(s => (s[1] - s[0]) / 2);
