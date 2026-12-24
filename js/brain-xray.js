@@ -1,12 +1,12 @@
 // =========================================================================
-// js/brain-xray.js — Brain X-Ray Scanner (Release 3.5.2 • OCR-First)
-// 100% Optional • Auto-Crop 2-Stage • Circle Ring Detector • 2-ROI OCR
-// Zero manual symptom override: all diagnostics derived strictly from scan/OCR!
+// js/brain-xray.js — Brain X-Ray Scanner (Release 3.5.3 • Image-First OCR)
+// 100% Optional & Independent from Live Tuning • Auto-Crop 2-Stage •
+// Circle Ring Detector • Slider-Bar Rays/Senses Split • Fixed-Order Sense
+// Subsequence Mapper • Luma-Drop + Tight-Band % Engine • 2-ROI OCR
 // =========================================================================
 
 let pendingBrainXray = null;
 let xrayTesseractPromise = null;
-let lastXrayOcrSyncData = null;
 let lastXraySourceImg = null;
 let lastXrayRenderCache = null;
 let xrayViewMode = "overlay";
@@ -27,7 +27,6 @@ function isXrayEligibleForLab(x, targetBrain) {
 
 function clearPendingXray(silent) {
   pendingBrainXray = null;
-  lastXrayOcrSyncData = null;
   lastXraySourceImg = null;
   lastXrayRenderCache = null;
   const wrap = document.getElementById("xrayViewerWrap");
@@ -46,7 +45,7 @@ function clearPendingXray(silent) {
 
 function rescanBrainXray() {
   if (!lastXraySourceImg) {
-    if (typeof showToast === "function") showToast("ยังไม่มีภาพในหน่วยความจำ — กด PrtSc แล้ว Ctrl+V วางภาพก่อนครับ");
+    if (typeof showToast === "function") showToast("ยังไม่มีภาพในหน่วยความจำ — เลือกไฟล์หรือกด Ctrl+V วางภาพก่อนครับ");
     return;
   }
   processBrainXrayImage(lastXraySourceImg);
@@ -146,7 +145,7 @@ async function pasteXrayFromClipboard() {
   }
 }
 
-// Release 3.5.2: Ctrl+V paste works strictly inside the Brain X-Ray sub-tab (no auto-tab-hijack!)
+// Release 3.5.3: Ctrl+V paste works strictly inside the Brain X-Ray sub-tab (no auto-tab-hijack!)
 window.addEventListener("paste", (ev) => {
   const tag = document.activeElement ? document.activeElement.tagName : "";
   if (tag === "INPUT" || tag === "TEXTAREA" || (document.activeElement && document.activeElement.isContentEditable)) return;
@@ -224,22 +223,267 @@ function detectLeftSpecCard(ctx, W, H) {
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
-function processBrainXrayImage(img) {
-  const t0 = performance.now();
+// Release 3.5.3: Image-First split of Rays vs Extra Senses using horizontal slider bars!
+function detectRaysVsSenses(inCol, imgData, diagW, diagH) {
+  if (!inCol || !inCol.centers || inCol.centers.length === 0) {
+    return { detectedRays: 0, detectedSenseNodes: 0, splitMethod: "none" };
+  }
+  const n = inCol.centers.length;
+  // Primary: horizontal grey-blue slider bars left of every Extra Sense node (x = 42%..88% of inCol.x)
+  if (inCol.x >= 55) {
+    const sx0 = Math.max(0, Math.round(inCol.x * 0.42));
+    const sx1 = Math.min(diagW - 1, Math.round(inCol.x * 0.88));
+    const spanX = Math.max(1, sx1 - sx0 + 1);
+    const halfBand = Math.max(3, Math.round(inCol.rMed * 0.65));
+    const scores = inCol.centers.map(yc => {
+      let bestFrac = 0;
+      const yA = Math.max(0, Math.round(yc - halfBand));
+      const yB = Math.min(diagH - 1, Math.round(yc + halfBand));
+      for (let y = yA; y <= yB; y++) {
+        let hit = 0;
+        for (let x = sx0; x <= sx1; x++) {
+          const p = (y * diagW + x) * 4;
+          const R = imgData[p], G = imgData[p + 1], B = imgData[p + 2];
+          const isBar = (B > 175 && R < 234 && G < 239 && B >= R && (B - R) <= 45);
+          const isTick = (R < 110 && G < 130 && B > 65 && B < 195);
+          if (isBar || isTick) hit++;
+        }
+        const frac = hit / spanX;
+        if (frac > bestFrac) bestFrac = frac;
+      }
+      return bestFrac;
+    });
+    // Extra Senses always form a contiguous block at the bottom of the input column
+    let senseCnt = 0;
+    for (let i = n - 1; i >= 0; i--) {
+      if (scores[i] >= 0.48) senseCnt++;
+      else break;
+    }
+    if (senseCnt > 0 && senseCnt < n) {
+      return { detectedRays: n - senseCnt, detectedSenseNodes: senseCnt, splitMethod: "slider_bars" };
+    }
+    if (senseCnt === 0) {
+      return { detectedRays: n, detectedSenseNodes: 0, splitMethod: "slider_bars_rays_only" };
+    }
+  }
+
+  // Fallback ONLY for tight crops where slider bars were cut off: vertical gap jump
+  if (n >= 4) {
+    const gaps = [];
+    for (let i = 0; i < n - 1; i++) gaps.push(inCol.centers[i + 1] - inCol.centers[i]);
+    const sortedTop = gaps.slice(0, Math.max(2, Math.floor(n / 2))).sort((a, b) => a - b);
+    const medTop = sortedTop[Math.floor(sortedTop.length / 2)] || 12;
+    let bestIdx = -1, bestRatio = 1.45;
+    for (let i = 1; i < n - 1; i++) {
+      const ratio = gaps[i] / Math.max(1, medTop);
+      if (ratio > bestRatio && (n - 1 - i) <= 8) {
+        bestRatio = ratio;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx >= 0) {
+      const rays = bestIdx + 1;
+      return { detectedRays: rays, detectedSenseNodes: n - rays, splitMethod: "gap_fallback" };
+    }
+  }
+  return { detectedRays: n, detectedSenseNodes: 0, splitMethod: "all_rays" };
+}
+
+// Release 3.5.3: Fixed-order game subsequence mapper (Speed -> Steer -> Slip -> Offset+Angle -> Curve 1..3)
+function reconcileSenseNodes(K, ocrLines, fullText, senseNodeYs, cropY, scale) {
+  if (K <= 0) {
+    return {
+      senseSlots: [],
+      detectedSenses: { speed: false, steering: false, slip: false, trackPos: false, curvePreview: 0 },
+      resolved: true
+    };
+  }
+  const classifyToken = (txt) => {
+    const t = (txt || "").toLowerCase();
+    if (/sp[e3][e3]d|\bspd\b/.test(t)) return "speed";
+    if (/st[e3][e3]r/.test(t)) return "steering";
+    if (/s[l1i][i1l]p|s[l1i]it|\bslp\b/.test(t)) return "slip";
+    if (/[o0]ff?s[e3]t|ffset/.test(t)) return "offset";
+    if (/ang[l1i][e3]|ngle/.test(t)) return "angle";
+    if (/curv[e3]?|\bcrv\b/.test(t)) return "curve";
+    return null;
+  };
+
+  const fullLow = (fullText || "").toLowerCase();
+  let hasSpeed = /sp[e3][e3]d|\bspd\b/.test(fullLow);
+  let hasSteer = /st[e3][e3]r/.test(fullLow);
+  let hasSlip = /s[l1i][i1l]p|s[l1i]it|\bslp\b/.test(fullLow);
+  let hasOffset = /[o0]ff?s[e3]t|ffset/.test(fullLow);
+  let hasAngle = /ang[l1i][e3]|ngle/.test(fullLow);
+  let hasTrackPos = hasOffset || hasAngle;
+  const curveRegexHits = (fullLow.match(/curv[e3]?|\bcrv\b/g) || []).length;
+  let maxCurveDigit = 0;
+  const digitMatches = fullLow.matchAll(/(?:curv[e3]?|\bcrv\b)[^0-9\n]{0,3}([123])/g);
+  for (const m of digitMatches) {
+    maxCurveDigit = Math.max(maxCurveDigit, parseInt(m[1], 10));
+  }
+  let hasCurve = curveRegexHits > 0 || maxCurveDigit > 0;
+
+  // Map individual OCR lines to nearest sense node index (0..K-1) for partial-OCR fallback & sandwich repair
+  const slotHits = new Array(K).fill(null);
+  if (Array.isArray(ocrLines) && Array.isArray(senseNodeYs) && senseNodeYs.length === K) {
+    for (const ln of ocrLines) {
+      const tok = classifyToken(ln.text);
+      if (!tok || !ln.bbox) continue;
+      const yDiag = cropY + ((ln.bbox.y0 + ln.bbox.y1) / 2) / scale;
+      let bestI = 0, bestD = Infinity;
+      for (let i = 0; i < K; i++) {
+        const d = Math.abs(senseNodeYs[i] - yDiag);
+        if (d < bestD) { bestD = d; bestI = i; }
+      }
+      slotHits[bestI] = tok;
+      if (tok === "speed") hasSpeed = true;
+      if (tok === "steering") hasSteer = true;
+      if (tok === "slip") hasSlip = true;
+      if (tok === "offset") { hasOffset = true; hasTrackPos = true; }
+      if (tok === "angle") { hasAngle = true; hasTrackPos = true; }
+      if (tok === "curve") hasCurve = true;
+    }
+  }
+
+  // Sandwich / adjacency repair on slotHits using strict game order!
+  for (let i = 0; i < K; i++) {
+    if (slotHits[i] === "offset" && i + 1 < K && !slotHits[i + 1]) slotHits[i + 1] = "angle";
+    if (slotHits[i] === "angle" && i - 1 >= 0 && !slotHits[i - 1]) slotHits[i - 1] = "offset";
+  }
+  if (!slotHits[0] && K >= 2 && slotHits[1] === "steering") { slotHits[0] = "speed"; hasSpeed = true; }
+  for (let i = 1; i < K - 1; i++) {
+    if (!slotHits[i] && slotHits[i - 1] === "speed" && slotHits[i + 1] === "slip") { slotHits[i] = "steering"; hasSteer = true; }
+    if (!slotHits[i] && slotHits[i - 1] === "steering" && slotHits[i + 1] === "offset") { slotHits[i] = "slip"; hasSlip = true; }
+  }
+  // If any slot is "curve", everything from that slot to K-1 (up to 3) is Curve!
+  const firstCurveIdx = slotHits.indexOf("curve");
+  if (firstCurveIdx >= 0 && (K - firstCurveIdx) <= 3) {
+    for (let i = firstCurveIdx; i < K; i++) slotHits[i] = "curve";
+    hasCurve = true;
+  }
+
+  // Reconcile full subsequence against exact K
+  const baseCnt = (hasSpeed ? 1 : 0) + (hasSteer ? 1 : 0) + (hasSlip ? 1 : 0) + (hasTrackPos ? 2 : 0);
+  let curveCount = 0;
+  if (hasCurve) {
+    const rem = K - baseCnt;
+    if (rem >= 1 && rem <= 3) curveCount = rem;
+    else curveCount = Math.min(3, Math.max(1, curveRegexHits, maxCurveDigit));
+  }
+
+  if (baseCnt + curveCount === K) {
+    const slots = [];
+    if (hasSpeed) slots.push({ key: "speed", label: "Speed", fromOcr: true });
+    if (hasSteer) slots.push({ key: "steering", label: "Steer", fromOcr: true });
+    if (hasSlip) slots.push({ key: "slip", label: "Slip", fromOcr: true });
+    if (hasTrackPos) {
+      slots.push({ key: "trackPos", label: "Offset", fromOcr: true });
+      slots.push({ key: "trackPos", label: "Angle", fromOcr: true });
+    }
+    for (let c = 1; c <= curveCount; c++) {
+      slots.push({ key: "curvePreview", label: curveCount === 1 ? "Curve" : `Curve ${c}`, fromOcr: true });
+    }
+    return {
+      senseSlots: slots,
+      detectedSenses: { speed: hasSpeed, steering: hasSteer, slip: hasSlip, trackPos: hasTrackPos, curvePreview: curveCount },
+      resolved: true
+    };
+  }
+
+  // Honest partial fallback: keep matched y-slots, label unknowns cleanly as Sense #i (NEVER borrow from Live Tuning!)
+  let cNum = 0;
+  const totalCurvesInSlots = slotHits.filter(t => t === "curve").length;
+  const slots = slotHits.map((tok, i) => {
+    if (tok === "speed") return { key: "speed", label: "Speed", fromOcr: true };
+    if (tok === "steering") return { key: "steering", label: "Steer", fromOcr: true };
+    if (tok === "slip") return { key: "slip", label: "Slip", fromOcr: true };
+    if (tok === "offset") return { key: "trackPos", label: "Offset", fromOcr: true };
+    if (tok === "angle") return { key: "trackPos", label: "Angle", fromOcr: true };
+    if (tok === "curve") {
+      cNum++;
+      return { key: "curvePreview", label: totalCurvesInSlots === 1 ? "Curve" : `Curve ${cNum}`, fromOcr: true };
+    }
+    return { key: null, label: `Sense #${i + 1}`, fromOcr: false };
+  });
+  return {
+    senseSlots: slots,
+    detectedSenses: null, // Not fully resolved -> avoid overwriting Live Tuning senses blindly
+    resolved: false
+  };
+}
+
+// Compute Weak Senses purely from Image-First senseSlots + inPcts (TrackPos requires BOTH Offset & Angle < 20%!)
+function computeWeakSensesFromSlots(detectedRays, senseSlots, inPcts) {
+  const weak = [];
+  if (!Array.isArray(senseSlots) || !Array.isArray(inPcts)) return weak;
+  const tpPcts = [];
+  const curvePcts = [];
+  for (let i = 0; i < senseSlots.length; i++) {
+    const slot = senseSlots[i];
+    const pct = inPcts[detectedRays + i];
+    if (!slot || !slot.key || pct === undefined) continue;
+    if (slot.key === "trackPos") tpPcts.push(pct);
+    else if (slot.key === "curvePreview") curvePcts.push(pct);
+    else if (pct < 20 && !weak.includes(slot.key)) weak.push(slot.key);
+  }
+  if (tpPcts.length >= 2 && tpPcts.every(p => p < 20)) weak.push("trackPos");
+  if (curvePcts.length > 0 && curvePcts[curvePcts.length - 1] < 20) weak.push("curvePreview");
+  return weak;
+}
+
+// Separate bridge: compare Image-First X-Ray results against Live Tuning specs (never alters scanned display!)
+function refreshXrayTuningMatch() {
+  const x = pendingBrainXray;
+  if (!x) return;
   const r = (typeof lastRec !== "undefined" && lastRec) ? lastRec : (typeof computeRecommendation === "function" ? computeRecommendation() : null);
-  const ab = (r && r.actualBrain) ? r.actualBrain : { rays: 7, fov: 115, range: 260, speed: false, steering: true, slip: false, trackPos: false, curvePreview: 1, hiddenLayers: [6], hiddenKey: "6" };
-  const nRays = Number(ab.rays) || 7;
-  const activeSenseKeys = [];
-  if (ab.speed) activeSenseKeys.push("speed");
-  if (ab.steering) activeSenseKeys.push("steering");
-  if (ab.slip) activeSenseKeys.push("slip");
-  if (ab.trackPos) activeSenseKeys.push("trackPos");
-  const nCurve = Number(ab.curvePreview) || 0;
-  for (let c = 0; c < nCurve; c++) activeSenseKeys.push("curvePreview");
-  const expectedInputs = nRays + activeSenseKeys.length;
-  const hlArr = Array.isArray(ab.hiddenLayers)
+  const ab = (r && r.actualBrain) ? r.actualBrain : null;
+  if (!ab) {
+    x.mismatch = false;
+    x.mismatchReasons = [];
+    x.brainSig = "";
+    return;
+  }
+
+  const reasons = [];
+  if (x.scannedModel && typeof currentModel !== "undefined" && x.scannedModel !== currentModel) {
+    reasons.push(`โมเดลในภาพคือ ${x.scannedModel} (หน้า Tuning เปิด ${currentModel})`);
+  }
+  const abRays = Number(ab.rays) || 0;
+  if (x.detectedRays > 0 && x.detectedRays !== abRays) {
+    reasons.push(`Rays ในภาพ ${x.detectedRays} (หน้า Tuning ตั้ง ${abRays})`);
+  }
+  const abHl = Array.isArray(ab.hiddenLayers)
     ? ab.hiddenLayers
     : (typeof keyToHiddenLayers === "function" ? keyToHiddenLayers(ab.hiddenKey) : []);
+  const detHl = Array.isArray(x.detectedHiddenArr) ? x.detectedHiddenArr : [];
+  if (detHl.join(",") !== abHl.join(",")) {
+    const dTxt = detHl.length ? `${detHl.length}L(${detHl.join(",")})` : "Direct";
+    const aTxt = abHl.length ? `${abHl.length}L(${abHl.join(",")})` : "Direct";
+    reasons.push(`Hidden ในภาพ ${dTxt} (หน้า Tuning ตั้ง ${aTxt})`);
+  }
+  // Exact expected sense node count (TrackPos = 2 nodes: Offset + Angle!)
+  const abSenseNodes = (ab.speed ? 1 : 0) + (ab.steering ? 1 : 0) + (ab.slip ? 1 : 0) + (ab.trackPos ? 2 : 0) + (Number(ab.curvePreview) || 0);
+  if (x.detectedSenseNodes !== abSenseNodes) {
+    reasons.push(`Extra Senses ในภาพ ${x.detectedSenseNodes} โหนด (หน้า Tuning ตั้ง ${abSenseNodes} โหนด)`);
+  } else if (x.detectedSenses) {
+    const ds = x.detectedSenses;
+    const diffS = [];
+    if (!!ds.speed !== !!ab.speed) diffS.push(`Speed:${ds.speed ? "ON" : "OFF"}`);
+    if (!!ds.steering !== !!ab.steering) diffS.push(`Steer:${ds.steering ? "ON" : "OFF"}`);
+    if (!!ds.slip !== !!ab.slip) diffS.push(`Slip:${ds.slip ? "ON" : "OFF"}`);
+    if (!!ds.trackPos !== !!ab.trackPos) diffS.push(`TrackPos:${ds.trackPos ? "ON" : "OFF"}`);
+    if ((Number(ds.curvePreview) || 0) !== (Number(ab.curvePreview) || 0)) diffS.push(`Curve:${ds.curvePreview}`);
+    if (diffS.length > 0) reasons.push(`Sense ไม่ตรง (${diffS.join(", ")})`);
+  }
+
+  x.mismatch = reasons.length > 0;
+  x.mismatchReasons = reasons;
+  x.brainSig = (!x.mismatch && typeof brainSigKey === "function") ? brainSigKey(ab) : "";
+}
+
+function processBrainXrayImage(img) {
+  const t0 = performance.now();
 
   const fullCvs = document.createElement("canvas");
   fullCvs.width = img.width; fullCvs.height = img.height;
@@ -279,14 +523,24 @@ function processBrainXrayImage(img) {
       const R = imgData[p], G = imgData[p + 1], B = imgData[p + 2];
       const isPink = (R - G >= 16) && (R >= B - 12) && (R > 150) && (B > 105);
       const isTeal = (G - R >= 14) && (B - G <= 18) && (G > 110);
+      const isBlue = (B - R >= 14) && (B - G >= 6) && (B >= 115) && (R <= 198);
       if (isPink || isTeal) {
-        linkStr[idx] = Math.max(0, Math.min(1, (250 - Math.min(R, G)) / 150));
+        // Release 3.5.3: Luminance-drop energy (eliminates Teal vs Pink bias & Pink+Teal overlap cancellation!)
+        const meanRgb = (R + G + B) / 3;
+        linkStr[idx] = Math.max(0, Math.min(1, (252 - meanRgb) / 120));
         linkKind[idx] = isPink ? 1 : 2;
         if (x >= xScanLo && x < xScanHi && y >= yScanLo && y < yScanHi) {
           colLink[x]++; rowLink[y]++;
         }
-      } else if ((B - R >= 14) && (B - G >= 6) && (B >= 115) && (R <= 198)) {
+      } else if (isBlue) {
         blueRing[idx] = 1;
+      } else {
+        // Include Pink+Teal overlapping blended synapse pixels right at node exit (greyish-lavender, not navy text)
+        const meanRgb = (R + G + B) / 3;
+        const minC = Math.min(R, G, B), maxC = Math.max(R, G, B);
+        if (meanRgb < 244 && minC > 75 && (B - R) < 60 && (maxC - minC) >= 8) {
+          linkStr[idx] = Math.max(0, Math.min(1, (252 - meanRgb) / 120));
+        }
       }
     }
   }
@@ -356,7 +610,7 @@ function processBrainXrayImage(img) {
     for (let pass = 0; pass < (netW >= 220 ? 2 : 1); pass++) {
       for (let i = 1; i < lenY - 1; i++) if (!active[i] && active[i - 1] && active[i + 1]) active[i] = 1;
     }
-    const minSpanH = Math.max(4, Math.floor(netH * 0.032));
+    const minSpanH = Math.max(4, Math.floor(netH * 0.030));
     let spans = [];
     let inS = false, s0 = 0;
     for (let i = 0; i < lenY; i++) {
@@ -383,16 +637,27 @@ function processBrainXrayImage(img) {
     if (centers.length > 0 && rMed >= 3.0) colNodes.push({ x: cx, centers, radii, rMed });
   }
 
+  // Release 3.5.3: Tight horizontal sampling band + per-node nearest-neighbor halfH (r = 0.963!)
   const measureCol = (col, nextCol) => {
     const gapX = nextCol.x - col.x;
+    const nC = col.centers.length;
+    let minGap = 24;
+    for (let i = 0; i < nC - 1; i++) minGap = Math.min(minGap, col.centers[i + 1] - col.centers[i]);
+    const bandW = Math.max(7, Math.min(16, Math.round(Math.min(gapX * 0.12, Math.max(8, minGap * 0.72)))));
     const xA = Math.max(0, Math.round(col.x + col.rMed + 2));
-    const xB = Math.min(diagW - 1, Math.round(col.x + col.rMed + Math.max(10, Math.min(32, gapX * 0.25))));
-    const ysGap = col.centers.length > 1 ? (col.centers[1] - col.centers[0]) : 20;
-    const halfH = Math.max(4, Math.min(col.rMed * 1.15, ysGap * 0.44));
-    const raw = col.centers.map(yc => {
+    const xB = Math.min(diagW - 1, xA + bandW);
+    const raw = col.centers.map((yc, i) => {
+      const gPrev = i > 0 ? (yc - col.centers[i - 1]) : 999;
+      const gNext = i < nC - 1 ? (col.centers[i + 1] - yc) : 999;
+      const localGap = nC > 1 ? Math.min(gPrev, gNext) : 24;
+      const halfH = Math.max(4, Math.min(col.rMed * 1.15, localGap * 0.44));
       let s = 0;
       const yA = Math.max(0, Math.round(yc - halfH)), yB = Math.min(diagH - 1, Math.round(yc + halfH));
-      for (let y = yA; y <= yB; y++) for (let x = xA; x <= xB; x++) s += linkStr[y * diagW + x];
+      for (let y = yA; y <= yB; y++) {
+        for (let x = xA; x <= xB; x++) {
+          if (!blueRing[y * diagW + x]) s += linkStr[y * diagW + x];
+        }
+      }
       return s;
     });
     const mx = Math.max(1e-6, ...raw);
@@ -409,7 +674,10 @@ function processBrainXrayImage(img) {
 
   const detectedInputs = inCol ? inCol.centers.length : 0;
   const detectedHiddenArr = hiddenCols.map(c => c.centers.length);
-  const expectedHiddenLast = hlArr.length > 0 ? hlArr[hlArr.length - 1] : 0;
+
+  // Image-First split of Rays vs Extra Senses (ZERO dependency on Live Tuning!)
+  const { detectedRays, detectedSenseNodes, splitMethod } = detectRaysVsSenses(inCol, imgData, diagW, diagH);
+  const initialSenseSlots = Array.from({ length: detectedSenseNodes }, (_, i) => ({ key: null, label: `Sense #${i + 1}`, fromOcr: false }));
 
   let hiddenState = null, deadNodesCount = 0;
   if (hlPcts.length > 0) {
@@ -417,41 +685,37 @@ function processBrainXrayImage(img) {
     const minHl = Math.min(...hlPcts);
     hiddenState = deadNodesCount >= 1 ? "dead" : (minHl >= 42 ? "hot" : "ok");
   }
-  const outerRays = (nRays >= 5 && inPcts.length >= nRays)
-    ? ((inPcts[0] < 35 && inPcts[nRays - 1] < 35) ? "dim" : "used")
+  const outerRays = (detectedRays >= 5 && inPcts.length >= detectedRays)
+    ? ((inPcts[0] < 35 && inPcts[detectedRays - 1] < 35) ? "dim" : "used")
     : null;
 
-  const weakSenses = [];
-  if (detectedInputs === expectedInputs) {
-    for (let i = 0; i < activeSenseKeys.length; i++) {
-      const pct = inPcts[nRays + i];
-      if (pct !== undefined && pct < 20 && !weakSenses.includes(activeSenseKeys[i])) weakSenses.push(activeSenseKeys[i]);
-    }
-  }
-
-  const structMismatch = (detectedInputs !== expectedInputs) || (detectedHiddenArr.length !== hlArr.length) ||
-    (expectedHiddenLast > 0 && detectedHiddenArr[detectedHiddenArr.length - 1] !== expectedHiddenLast);
-
+  // Image-quality-only confidence (NEVER docked by Live Tuning mismatch!)
   let conf = 1.0;
   if (netW < 220) conf -= 0.45;
   else if (netW < 270) conf -= 0.15;
-  if (structMismatch) conf -= 0.40;
+  if (detectedInputs === 0) conf = 0.1;
   conf = Math.max(0.1, Math.min(1.0, Number(conf.toFixed(2))));
 
   const scanMs = Math.round(performance.now() - t0);
   pendingBrainXray = {
-    hiddenState, outerRays, weakSenses, deadNodesCount,
-    inPcts, hlPcts, detectedInputs, detectedHiddenArr,
+    hiddenState, outerRays, weakSenses: [], deadNodesCount,
+    inPcts, hlPcts,
+    detectedInputs, detectedRays, detectedSenseNodes, splitMethod,
+    detectedHiddenArr,
+    senseSlots: initialSenseSlots,
+    detectedSenses: null,
     scannedModel: null, ocrSenses: [],
-    imageMode, netW, confidence: conf, mismatch: structMismatch,
-    brainSig: typeof brainSigKey === "function" ? brainSigKey(ab) : "",
+    imageMode, netW, confidence: conf,
+    mismatch: false, mismatchReasons: [], brainSig: "",
     scanMs, ocrMs: null, source: "ocr_scan"
   };
+
+  refreshXrayTuningMatch();
 
   lastXrayRenderCache = {
     fullCvs, diagCvs, card, diagX, diagY, diagW, diagH,
     lx0, lx1, ly0, ly1, colNodes, inPcts, hlPcts, linkKind,
-    nRays, activeSenseKeys, roiCvsList: []
+    detectedRays, detectedSenseNodes, roiCvsList: []
   };
   const wrap = document.getElementById("xrayViewerWrap");
   const hint = document.getElementById("xrayDropHint");
@@ -464,9 +728,9 @@ function processBrainXrayImage(img) {
   renderXrayUi();
   if (typeof updateConsole === "function") updateConsole();
   if (typeof showToast === "function") {
-    showToast(`🩻 สแกนผังสมองเสร็จแล้ว (${card ? "เต็มจอ 2-Stage" : "Direct Crop"} • ${detectedInputs} In) — กำลังรัน 2-ROI OCR...`);
+    showToast(`🩻 สแกนภาพเสร็จแล้ว (${detectedRays}R + ${detectedSenseNodes}S${detectedHiddenArr.length ? " • " + detectedHiddenArr.join(",") : " • Direct"}) — กำลังรัน 2-ROI OCR...`);
   }
-  runLazyXrayOcr(fullCvs, card, diagCvs, inCol);
+  runLazyXrayOcr(fullCvs, card, diagCvs, inCol, detectedRays, detectedSenseNodes);
 }
 
 function drawXrayCanvasView() {
@@ -505,7 +769,7 @@ function drawXrayCanvasView() {
 
   if (xrayViewMode === "rois") {
     const list = c.roiCvsList || [];
-    cvs.width = 760; cvs.height = Math.max(190, list.length * 92 + 24);
+    cvs.width = 760; cvs.height = Math.max(190, list.length * 100 + 24);
     ctx.fillStyle = "#0F172A"; ctx.fillRect(0, 0, cvs.width, cvs.height);
     ctx.font = "bold 13px sans-serif";
     if (list.length === 0) {
@@ -515,12 +779,12 @@ function drawXrayCanvasView() {
     let y = 16;
     for (const item of list) {
       ctx.fillStyle = "#38BDF8"; ctx.fillText(item.label, 14, y + 14);
-      const scale = Math.min(1, 520 / Math.max(1, item.cvs.width), 58 / Math.max(1, item.cvs.height));
+      const scale = Math.min(1, 460 / Math.max(1, item.cvs.width), 68 / Math.max(1, item.cvs.height));
       const dw = Math.round(item.cvs.width * scale), dh = Math.round(item.cvs.height * scale);
       ctx.drawImage(item.cvs, 14, y + 20, dw, dh);
       ctx.strokeStyle = "#334155"; ctx.strokeRect(14, y + 20, dw, dh);
-      ctx.fillStyle = "#A7F3D0"; ctx.fillText(item.result || "-", 550, y + 48);
-      y += 86;
+      ctx.fillStyle = "#A7F3D0"; ctx.fillText(item.result || "-", 492, y + 52);
+      y += 96;
     }
     return;
   }
@@ -556,8 +820,12 @@ function drawXrayCanvasView() {
   }
 }
 
-async function runLazyXrayOcr(fullCvs, card, diagCvs, inCol) {
+async function runLazyXrayOcr(fullCvs, card, diagCvs, inCol, detectedRays, detectedSenseNodes) {
   const stEl = document.getElementById("xrayOcrStatus");
+  if (!card && detectedSenseNodes === 0) {
+    if (stEl) stEl.textContent = "OCR: ไม่จำเป็นต้องรัน (Direct Crop แบบ Rays ล้วนไม่มี Extra Sense)";
+    return;
+  }
   if (stEl) stEl.textContent = "OCR: กำลังโหลด Tesseract.js และอ่าน 2 ROIs (Model / Extra Senses)...";
   const t0 = performance.now();
   try {
@@ -569,7 +837,9 @@ async function runLazyXrayOcr(fullCvs, card, diagCvs, inCol) {
       const clH = Math.max(8, Math.min(src.height - clY, Math.floor(sh)));
       c.width = Math.round(clW * scale); c.height = Math.round(clH * scale);
       const ctx = c.getContext("2d");
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = true;
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, c.width, c.height);
       ctx.drawImage(src, clX, clY, clW, clH, 0, 0, c.width, c.height);
       return c;
     };
@@ -579,102 +849,109 @@ async function runLazyXrayOcr(fullCvs, card, diagCvs, inCol) {
     if (card) {
       const c1 = makeCrop(fullCvs, card.x + card.w * 0.02, card.y + card.h * 0.08, card.w * 0.46, card.h * 0.11, 2);
       roiCvsList.push({ key: "model", label: "ROI 1: Model Heading", cvs: c1, result: "" });
-      jobs.push(T.recognize(c1, "eng").then(res => ({ key: "model", txt: res.data.text || "" })));
+      jobs.push(T.recognize(c1, "eng").then(res => ({ key: "model", data: res.data })));
     }
-    const senseW = inCol ? Math.max(40, Math.min(diagCvs.width * 0.16, inCol.x * 0.55)) : diagCvs.width * 0.15;
-    const senseY = Math.floor(diagCvs.height * 0.52), senseH = Math.floor(diagCvs.height * 0.36);
-    const c2 = makeCrop(diagCvs, 0, senseY, senseW, senseH, 2.5);
-    roiCvsList.push({ key: "senses", label: "ROI 2: Extra Sense Labels", cvs: c2, result: "" });
-    jobs.push(T.recognize(c2, "eng").then(res => ({ key: "senses", txt: res.data.text || "" })));
+
+    let senseCropY = 0, senseScale = 3, senseNodeYs = [];
+    if (detectedSenseNodes > 0 && inCol && inCol.centers.length >= detectedRays + detectedSenseNodes) {
+      senseNodeYs = inCol.centers.slice(detectedRays, detectedRays + detectedSenseNodes);
+      const sGap = senseNodeYs.length > 1 ? (senseNodeYs[1] - senseNodeYs[0]) : 22;
+      const padY = Math.max(12, Math.round(sGap * 0.65));
+      senseCropY = Math.max(0, Math.floor(senseNodeYs[0] - padY));
+      const senseCropEnd = Math.min(diagCvs.height, Math.ceil(senseNodeYs[senseNodeYs.length - 1] + padY));
+      // Stop strictly before the grey slider bars (~0.30 * inCol.x) so OCR sees ONLY crisp text!
+      const senseW = Math.max(36, Math.min(diagCvs.width * 0.16, Math.floor(inCol.x * 0.30)));
+      const c2 = makeCrop(diagCvs, 0, senseCropY, senseW, Math.max(18, senseCropEnd - senseCropY), senseScale);
+      roiCvsList.push({ key: "senses", label: `ROI 2: Extra Sense Labels (${detectedSenseNodes} โหนด)`, cvs: c2, result: "" });
+      jobs.push(T.recognize(c2, "eng").then(res => ({ key: "senses", data: res.data })));
+    }
 
     const resArr = await Promise.all(jobs);
     const map = {};
-    resArr.forEach(r => { map[r.key] = r.txt; });
+    resArr.forEach(r => { map[r.key] = r.data || {}; });
 
-    const detModel = /dante/i.test(map.model || "") ? "Dante" : (/virgil/i.test(map.model || "") ? "Virgil" : null);
-    const sTxt = (map.senses || "").toLowerCase();
-    const ocrSenses = [];
-    if (/speed|spd/.test(sTxt)) ocrSenses.push("speed");
-    if (/steer/.test(sTxt)) ocrSenses.push("steering");
-    if (/slip/.test(sTxt)) ocrSenses.push("slip");
-    if (/track|pos/.test(sTxt)) ocrSenses.push("trackPos");
-    if (/curve|curv/.test(sTxt)) ocrSenses.push("curvePreview");
+    const modelTxt = (map.model && map.model.text) ? map.model.text : "";
+    const detModel = /dante/i.test(modelTxt) ? "Dante" : (/virgil/i.test(modelTxt) ? "Virgil" : null);
+
+    const senseTxt = (map.senses && map.senses.text) ? map.senses.text : "";
+    const senseLines = (map.senses && Array.isArray(map.senses.lines)) ? map.senses.lines : [];
+    const rec = reconcileSenseNodes(detectedSenseNodes, senseLines, senseTxt, senseNodeYs, senseCropY, senseScale);
 
     roiCvsList.forEach(item => {
       if (item.key === "model") item.result = detModel || "N/A";
-      if (item.key === "senses") item.result = ocrSenses.join(", ") || "None";
+      if (item.key === "senses") {
+        item.result = rec.senseSlots.map(s => s.label).join(", ") || "None";
+      }
     });
     if (lastXrayRenderCache) lastXrayRenderCache.roiCvsList = roiCvsList;
 
     if (pendingBrainXray) {
       pendingBrainXray.scannedModel = detModel;
-      pendingBrainXray.ocrSenses = ocrSenses;
+      pendingBrainXray.senseSlots = rec.senseSlots;
+      pendingBrainXray.detectedSenses = rec.detectedSenses;
+      pendingBrainXray.ocrSenses = rec.senseSlots.map(s => s.label);
+      pendingBrainXray.weakSenses = computeWeakSensesFromSlots(pendingBrainXray.detectedRays, rec.senseSlots, pendingBrainXray.inPcts);
       pendingBrainXray.ocrMs = Math.round(performance.now() - t0);
-    }
-
-    const mismatches = [];
-    if (detModel && detModel !== currentModel) mismatches.push(`โมเดลในภาพ: ${detModel} (คอนโซล: ${currentModel})`);
-    if (pendingBrainXray && pendingBrainXray.mismatch) {
-      mismatches.push(`โครงสร้างโหนดในภาพ (${pendingBrainXray.detectedInputs} In / ${pendingBrainXray.detectedHiddenArr.join(",") || "0"} Hidden) ไม่ตรงกับสเปกคอนโซล`);
-    }
-    if (pendingBrainXray && mismatches.length > 0) pendingBrainXray.mismatch = true;
-
-    lastXrayOcrSyncData = { detModel, ocrSenses };
-    const guardBox = document.getElementById("xrayGuardBox");
-    if (guardBox) {
-      if (mismatches.length > 0) {
-        guardBox.innerHTML = `
-          <div>⚠️ <strong>Pre-Archive Spec Guard:</strong> ${escapeHtml(mismatches.join(" • "))}</div>
-          <button type="button" class="primary" style="padding:4px 10px;font-size:0.71rem;" onclick="applyXrayOcrSync()">⚡ ซิงก์สเปกตามภาพ &amp; สแกนใหม่</button>
-        `;
-        guardBox.style.display = "flex";
-      } else {
-        guardBox.style.display = "none";
+      if (detectedSenseNodes > 0 && !rec.resolved) {
+        pendingBrainXray.confidence = Math.max(0.1, Number((pendingBrainXray.confidence - 0.10).toFixed(2)));
       }
+      refreshXrayTuningMatch();
     }
-    if (stEl) stEl.textContent = `OCR เสร็จสิ้น (${pendingBrainXray ? pendingBrainXray.ocrMs : 0}ms) • อ่าน 2 ROIs (Model + Senses) เรียบร้อย`;
+
+    if (stEl) {
+      stEl.textContent = `OCR เสร็จสิ้น (${pendingBrainXray ? pendingBrainXray.ocrMs : 0}ms) • อ่าน ${roiCvsList.length} ROI${roiCvsList.length > 1 ? "s" : ""} เรียบร้อย`;
+    }
     drawXrayCanvasView();
     renderXrayUi();
     if (typeof updateConsole === "function") updateConsole();
   } catch (err) {
-    if (stEl) stEl.textContent = "OCR ข้ามอัตโนมัติ (ออฟไลน์/โหลดไม่สำเร็จ — ใช้ผลสแกนวงกลมและเส้นปกติ)";
+    if (stEl) stEl.textContent = "OCR ข้ามอัตโนมัติ (ออฟไลน์/โหลดไม่สำเร็จ — ใช้ผลสแกนวงกลมและแถบ Slider ปกติ)";
   }
 }
 
 function applyXrayOcrSync() {
-  if (!lastXrayOcrSyncData) return;
-  const { detModel, ocrSenses } = lastXrayOcrSyncData;
-  if (detModel && detModel !== currentModel && typeof setModel === "function") setModel(detModel);
-  if (pendingBrainXray && typeof applyBrainSpecToConsole === "function") {
+  const x = pendingBrainXray;
+  if (!x) return;
+  if (x.scannedModel && typeof currentModel !== "undefined" && x.scannedModel !== currentModel && typeof setModel === "function") {
+    setModel(x.scannedModel);
+  }
+  if (typeof applyBrainSpecToConsole === "function") {
     const r = (typeof lastRec !== "undefined" && lastRec) ? lastRec : (typeof computeRecommendation === "function" ? computeRecommendation() : null);
     if (r && r.actualBrain) {
       const nextB = { ...r.actualBrain };
       let changed = false;
-      if (Array.isArray(pendingBrainXray.detectedHiddenArr) && pendingBrainXray.detectedHiddenArr.length > 0 &&
-          pendingBrainXray.detectedHiddenArr.every(n => n >= 1 && n <= 24)) {
-        const detHk = pendingBrainXray.detectedHiddenArr.join(",");
-        if (detHk !== nextB.hiddenKey) { nextB.hiddenKey = detHk; changed = true; }
+      if (x.detectedRays >= 1 && x.detectedRays <= 21 && Number(nextB.rays) !== x.detectedRays) {
+        nextB.rays = x.detectedRays;
+        changed = true;
       }
-      if (Array.isArray(ocrSenses) && ocrSenses.length > 0) {
-        const sMap = {
-          speed: ocrSenses.includes("speed"),
-          steering: ocrSenses.includes("steering"),
-          slip: ocrSenses.includes("slip"),
-          trackPos: ocrSenses.includes("trackPos")
-        };
+      if (Array.isArray(x.detectedHiddenArr)) {
+        const detHk = x.detectedHiddenArr.length > 0 ? x.detectedHiddenArr.join(",") : "direct";
+        if (detHk !== (nextB.hiddenKey || "direct")) {
+          nextB.hiddenKey = detHk;
+          changed = true;
+        }
+      }
+      if (x.detectedSenseNodes === 0) {
         for (const k of ["speed", "steering", "slip", "trackPos"]) {
-          if (!!nextB[k] !== sMap[k]) { nextB[k] = sMap[k]; changed = true; }
+          if (nextB[k]) { nextB[k] = false; changed = true; }
         }
-        if (ocrSenses.includes("curvePreview") && (!nextB.curvePreview || nextB.curvePreview < 1)) {
-          nextB.curvePreview = 1; changed = true;
+        if ((Number(nextB.curvePreview) || 0) !== 0) { nextB.curvePreview = 0; changed = true; }
+      } else if (x.detectedSenses) {
+        const ds = x.detectedSenses;
+        for (const k of ["speed", "steering", "slip", "trackPos"]) {
+          if (!!nextB[k] !== !!ds[k]) { nextB[k] = !!ds[k]; changed = true; }
+        }
+        if ((Number(nextB.curvePreview) || 0) !== (Number(ds.curvePreview) || 0)) {
+          nextB.curvePreview = Number(ds.curvePreview) || 0;
+          changed = true;
         }
       }
-      if (changed) applyBrainSpecToConsole(nextB, "⚡ ซิงก์สเปกสมองตามภาพ X-Ray แล้ว");
+      if (changed) applyBrainSpecToConsole(nextB, "⚡ ซิงก์หน้า Tuning ให้ตรงกับภาพ X-Ray แล้ว!");
     }
   }
-  const guardBox = document.getElementById("xrayGuardBox");
-  if (guardBox) guardBox.style.display = "none";
-  if (lastXraySourceImg) setTimeout(() => rescanBrainXray(), 80);
+  refreshXrayTuningMatch();
+  renderXrayUi();
+  if (typeof updateConsole === "function") updateConsole();
 }
 
 function getCoachLatestGen() {
@@ -689,6 +966,7 @@ function getCoachLatestGen() {
 function renderXrayUi() {
   const x = pendingBrainXray;
   const hasData = hasPendingXrayData(x);
+  if (hasData) refreshXrayTuningMatch();
   const coachGen = getCoachLatestGen();
 
   const badge = document.getElementById("xrayStatusBadge");
@@ -699,19 +977,19 @@ function renderXrayUi() {
       badge.textContent = "ว่าง (Optional)"; badge.className = "badge neutral";
       tabPill.textContent = "ว่าง"; tabPill.className = "badge neutral";
     } else if (x.mismatch) {
-      badge.textContent = "⚠️ Spec Mismatch"; badge.className = "badge amber";
-      tabPill.textContent = "⚠️ Mismatch"; tabPill.className = "badge amber";
+      badge.textContent = "✅ สแกนแล้ว (ไม่ตรง Tuning)"; badge.className = "badge amber";
+      tabPill.textContent = "⚠️ ไม่ตรง Tuning"; tabPill.className = "badge amber";
     } else {
-      badge.textContent = coachGen ? `✅ สแกนแล้ว (G${coachGen})` : "✅ สแกนแล้ว";
+      badge.textContent = coachGen ? `✅ ตรง Tuning (G${coachGen})` : "✅ ตรง Tuning";
       badge.className = "badge green";
-      tabPill.textContent = coachGen ? `✅ G${coachGen}` : "✅ สแกนแล้ว";
+      tabPill.textContent = coachGen ? `✅ G${coachGen}` : "✅ พร้อมใช้";
       tabPill.className = "badge green";
     }
   }
   if (confBadge) {
     if (hasData && typeof x.confidence === "number") {
       const pct = Math.round(x.confidence * 100);
-      confBadge.textContent = `Conf ${pct}%`;
+      confBadge.textContent = `คุณภาพภาพ ${pct}%`;
       confBadge.className = pct >= 70 ? "badge green" : (pct >= 50 ? "badge amber" : "badge red");
       confBadge.style.display = "inline-flex";
     } else confBadge.style.display = "none";
@@ -721,15 +999,34 @@ function renderXrayUi() {
   if (x && x.detectedInputs) {
     const hArr = Array.isArray(x.detectedHiddenArr) ? x.detectedHiddenArr : [];
     const hTxt = hArr.length > 0 ? `${hArr.length}L(${hArr.join(",")})` : "Direct (0L)";
-    structTxt = `${x.detectedInputs} In • ${hTxt}`;
+    structTxt = `${x.detectedRays}R + ${x.detectedSenseNodes}S • ${hTxt}`;
+  }
+  let matchTxt = "-";
+  if (hasData) {
+    matchTxt = x.mismatch ? "⚠️ ไม่ตรงหน้า Tuning" : (coachGen ? `✅ ตรงกัน (G${coachGen})` : "✅ ตรงหน้า Tuning");
   }
 
   const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-  setTxt("xrayMetaModel", (x && x.scannedModel) ? x.scannedModel : (x && x.imageMode === "direct_crop" ? `${currentModel} (Direct)` : "-"));
+  setTxt("xrayMetaModel", (x && x.scannedModel) ? x.scannedModel : (x && x.imageMode === "direct_crop" ? "Direct Crop" : "-"));
   setTxt("xrayMetaStruct", structTxt);
-  setTxt("xrayMetaGen", coachGen ? `Gen ${coachGen}` : "-");
+  setTxt("xrayMetaMatch", matchTxt);
   setTxt("xrayMetaMode", x ? `${x.imageMode === "fullscreen_2stage" ? "เต็มจอ 2-Stage" : "Direct Crop"} • ${Math.round((x.confidence || 0) * 100)}%` : "-");
   setTxt("xrayTimingText", x ? `Scan ${x.scanMs || 0}ms${x.ocrMs ? " / OCR " + x.ocrMs + "ms" : ""}` : "");
+
+  // Tuning Mismatch Guard Banner (informative only — never alters scanned image display!)
+  const guardBox = document.getElementById("xrayGuardBox");
+  if (guardBox) {
+    if (hasData && x.mismatch && Array.isArray(x.mismatchReasons) && x.mismatchReasons.length > 0) {
+      guardBox.innerHTML = `
+        <div>⚠️ <strong>สเปกในภาพไม่ตรงกับหน้า Tuning:</strong> ${escapeHtml(x.mismatchReasons.join(" • "))} <span style="opacity:0.85;">(แสดงผลตามภาพจริง แต่ยังไม่ส่งเข้า Brain Lab)</span></div>
+        <button type="button" class="primary" style="padding:4px 10px;font-size:0.71rem;" onclick="applyXrayOcrSync()">⚡ ซิงก์หน้า Tuning ตามภาพ</button>
+      `;
+      guardBox.style.display = "flex";
+    } else {
+      guardBox.style.display = "none";
+      guardBox.innerHTML = "";
+    }
+  }
 
   const roBox = document.getElementById("xrayReadOnlySummary");
   if (roBox) {
@@ -742,35 +1039,40 @@ function renderXrayUi() {
       else if (x.hiddenState === "dead") pills.push(`<span class="xray-ro-pill is-warn">💤 Hidden: พบโหนดตาย/จาง (${x.deadNodesCount})</span>`);
       else pills.push(`<span class="xray-ro-pill">⚡ Direct (0 Hidden)</span>`);
 
-      if (x.outerRays === "used") pills.push(`<span class="xray-ro-pill is-ok">👁️ ขอบนอก Rays: ใช้งานปกติ</span>`);
-      else if (x.outerRays === "dim") pills.push(`<span class="xray-ro-pill is-warn">➖ ขอบนอก Rays: จางทั้งซ้าย-ขวา</span>`);
+      if (x.outerRays === "used") pills.push(`<span class="xray-ro-pill is-ok">👁️ ขอบนอก Rays (1 &amp; ${x.detectedRays}): ใช้งานปกติ</span>`);
+      else if (x.outerRays === "dim") pills.push(`<span class="xray-ro-pill is-warn">➖ ขอบนอก Rays (1 &amp; ${x.detectedRays}): จางทั้งคู่</span>`);
 
-      if (x.weakSenses && x.weakSenses.length > 0) pills.push(`<span class="xray-ro-pill is-warn">⚠️ Sensor จาง: ${escapeHtml(x.weakSenses.join(", "))}</span>`);
-      else pills.push(`<span class="xray-ro-pill is-ok">✅ Extra Senses: แรงปกติ</span>`);
+      if (x.detectedSenseNodes === 0) {
+        pills.push(`<span class="xray-ro-pill">📡 Rays ล้วน (ไม่เปิด Extra Sense)</span>`);
+      } else if (x.weakSenses && x.weakSenses.length > 0) {
+        pills.push(`<span class="xray-ro-pill is-warn">⚠️ Sensor จาง: ${escapeHtml(x.weakSenses.join(", "))}</span>`);
+      } else {
+        pills.push(`<span class="xray-ro-pill is-ok">✅ Extra Senses (${x.detectedSenseNodes} โหนด): แรงปกติ</span>`);
+      }
       roBox.innerHTML = pills.join("");
     }
   }
 
+  // Image-First Node % Bars (100% driven by detectedRays + senseSlots — ZERO Live Tuning overwrite!)
   const barsBox = document.getElementById("xrayBarsBox");
   if (barsBox) {
     if (!hasData || (!(x.inPcts && x.inPcts.length) && !(x.hlPcts && x.hlPcts.length))) {
       barsBox.style.display = "none";
     } else {
-      const r = (typeof lastRec !== "undefined" && lastRec) ? lastRec : (typeof computeRecommendation === "function" ? computeRecommendation() : null);
-      const ab = (r && r.actualBrain) ? r.actualBrain : { rays: 7, steering: true, curvePreview: 1 };
-      const nRays = Number(ab.rays) || 7;
-      const senseNames = [];
-      if (ab.speed) senseNames.push("Speed");
-      if (ab.steering) senseNames.push("Steer");
-      if (ab.slip) senseNames.push("Slip");
-      if (ab.trackPos) senseNames.push("TrackPos");
-      for (let i = 0; i < (Number(ab.curvePreview) || 0); i++) senseNames.push("Curve" + (i > 0 ? i + 1 : ""));
+      const nRays = x.detectedRays || 0;
+      const slots = Array.isArray(x.senseSlots) ? x.senseSlots : [];
       const barCol = (p) => p >= 55 ? "#10B981" : (p >= 20 ? "#F59E0B" : "#EF4444");
       const mkRow = (lbl, p) => `<div class="xray-bar-row"><span>${escapeHtml(lbl)}</span><div class="xray-bar-track"><div class="xray-bar-fill" style="width:${p}%;background:${barCol(p)};"></div></div><strong style="text-align:right;color:${barCol(p)};">${p}%</strong></div>`;
 
-      let html = `<div class="xray-bar-sec"><span>INPUTS (RAYS + SENSES)</span><span>พบ ${x.inPcts.length} โหนด</span></div>`;
+      let html = `<div class="xray-bar-sec"><span>INPUTS (${nRays} RAYS + ${x.detectedSenseNodes || 0} SENSES)</span><span>พบ ${x.inPcts.length} โหนด</span></div>`;
       html += x.inPcts.map((p, i) => {
-        const lbl = i < nRays ? `Ray ${i + 1}${i === 0 ? " (ซ้าย)" : (i === nRays - 1 ? " (ขวา)" : "")}` : (senseNames[i - nRays] || `Sense #${i - nRays + 1}`);
+        let lbl;
+        if (i < nRays) {
+          lbl = `Ray ${i + 1}${i === 0 ? " (ซ้าย)" : (i === nRays - 1 ? " (ขวา)" : "")}`;
+        } else {
+          const s = slots[i - nRays];
+          lbl = s ? s.label : `Sense #${i - nRays + 1}`;
+        }
         return mkRow(lbl, p);
       }).join("");
       if (x.hlPcts && x.hlPcts.length > 0) {
@@ -785,17 +1087,19 @@ function renderXrayUi() {
   const advBox = document.getElementById("xrayAdviceBox");
   if (advBox) {
     if (!hasData) { advBox.style.display = "none"; return; }
-    if (x.mismatch || (x.confidence || 0) < 0.5) {
-      advBox.innerHTML = `🔒 <strong>Confidence Gate ล็อกไว้ชั่วคราว:</strong> ภาพเบลอหรือสเปกไม่ตรงคอนโซล — ระบบจะไม่นำไปดันการ์ด Wave 2/3 จนกว่าจะซิงก์สเปกหรือสแกนภาพความละเอียดเต็ม`;
+    const tips = [];
+    if (x.hiddenState === "dead") tips.push("พบโหนดตาย/จาง → ควรลอง <strong>ลดขนาด Hidden Layer</strong>");
+    if (x.hiddenState === "hot") tips.push("ทุกโหนดอัดแน่น → ควรลอง <strong>ขยาย Hidden Layer</strong>");
+    if (x.outerRays === "dim") tips.push("ขอบนอกซ้าย-ขวาจางทั้งคู่ → ควรลอง <strong>ลด Rays หรือปรับ FOV</strong>");
+    if (x.weakSenses && x.weakSenses.length > 0) tips.push(`Sensor เส้นจาง (${x.weakSenses.join(", ")}) → ควรลอง <strong>A/B ปิด Sensor</strong>`);
+    const diagSummary = tips.length ? tips.join(" • ") : "โครงสร้างสมองในภาพสมดุลดี ทุกโหนดทำงานปกติ";
+
+    if ((x.confidence || 0) < 0.5) {
+      advBox.innerHTML = `🔒 <strong>ภาพความละเอียดต่ำเกินเกณฑ์ (Conf &lt; 50%):</strong> ${diagSummary} — ระบบยังไม่ส่งเข้า Brain Lab แนะนำแคปภาพความละเอียดเต็ม`;
+    } else if (x.mismatch) {
+      advBox.innerHTML = `🔍 <strong>ผลวิเคราะห์จากภาพ (โหมดดูอิสระ):</strong> ${diagSummary}<br><span style="opacity:0.85;">⏸️ ยังไม่ส่งเข้า Brain Lab เพราะสเปกในภาพยังไม่ตรงกับหน้า Tuning (กดปุ่มซิงก์ด้านบนหากต้องการใช้ร่วมกับ Lab)</span>`;
     } else {
-      const tips = [];
-      if (x.hiddenState === "dead") tips.push("พบโหนดตาย/จาง → Wave 2 ดันการ์ด <strong>ลดขนาด Hidden Layer</strong>");
-      if (x.hiddenState === "hot") tips.push("ทุกโหนดอัดแน่น → Wave 2 ดันการ์ด <strong>ขยาย Hidden Layer</strong>");
-      if (x.outerRays === "dim") tips.push("ขอบนอกซ้าย-ขวาจางทั้งคู่ → Wave 2 ดันการ์ด <strong>ลด Rays / ปรับ FOV</strong>");
-      if (x.weakSenses && x.weakSenses.length > 0) tips.push(`Sensor เส้นจาง (${x.weakSenses.join(", ")}) → ดันการ์ด <strong>A/B ปิด Sensor</strong>`);
-      advBox.innerHTML = tips.length
-        ? `⚡ <strong>ผลต่อ Brain Lab (Soft Priority • ล็อกเฉพาะสมองนี้):</strong> ${tips.join(" • ")}`
-        : `✅ โครงสร้างสมองสมดุลดี พร้อมใช้งานเป็นตัวชี้ขาด Tie-Breaker ใน Wave 3`;
+      advBox.innerHTML = `⚡ <strong>พร้อมส่งเข้า Brain Lab (ตรงหน้า Tuning แล้ว):</strong> ${diagSummary}`;
     }
     advBox.style.display = "block";
   }

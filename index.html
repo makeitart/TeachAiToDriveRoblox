@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.5.2</title>
-  <link rel="stylesheet" href="styles.css?v=3.5.2" />
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.5.3</title>
+  <link rel="stylesheet" href="styles.css?v=3.5.3" />
 </head>
 <body>
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.5.2</h1>
-        <p>กริด 16×16 • 1-Screen Live Cockpit • 4-Tab Brain Lab &amp; WR Analytics • Post-Shock Settle • Instant Live-Preview &amp; Full QA • Anti-Shock-Loop Cooldown &amp; Lifetime Cap • Smart Climbing Micro-Creep Guard • Release 3.5.2</p>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.5.3</h1>
+        <p>กริด 16×16 • 1-Screen Live Cockpit • 4-Tab Brain Lab &amp; WR Analytics • Post-Shock Settle • Instant Live-Preview &amp; Full QA • Anti-Shock-Loop Cooldown &amp; Lifetime Cap • Smart Climbing Micro-Creep Guard • Release 3.5.3</p>
       </div>
       <div class="header-actions">
         <button type="button" id="undoPillBtn" class="undo-pill" onclick="restoreLastUndoSnapshot()" title="กู้คืนข้อมูลล่าสุดที่เพิ่งลบ/ล้างแบบ Lossless">↩️ กู้คืนล่าสุด</button>
@@ -647,7 +647,7 @@
         </div>
       </div>
 
-      <!-- Release 3.5.2: Lab Sub-Tabs (Optimizer vs Full-Width OCR-First Brain X-Ray) -->
+      <!-- Release 3.5.3: Lab Sub-Tabs (Optimizer vs Full-Width OCR-First Brain X-Ray) -->
       <div class="lab-subtabs">
         <button type="button" id="labSubTabOpt" class="lab-subtab active" onclick="switchLabSubTab('opt')">🧪 Lab &amp; Optimizer</button>
         <button type="button" id="labSubTabXray" class="lab-subtab" onclick="switchLabSubTab('xray')">
@@ -825,9 +825,9 @@
             <div class="xray-right-col">
               <div class="xray-meta-grid">
                 <div class="xray-meta-card"><span>MODEL (OCR)</span><strong id="xrayMetaModel">-</strong></div>
-                <div class="xray-meta-card"><span>โครงสร้างที่สแกนได้</span><strong id="xrayMetaStruct">-</strong></div>
-                <div class="xray-meta-card"><span>GEN (จากโค้ช)</span><strong id="xrayMetaGen">-</strong></div>
-                <div class="xray-meta-card"><span>MODE / CONF</span><strong id="xrayMetaMode">-</strong></div>
+                <div class="xray-meta-card"><span>โครงสร้างในภาพ</span><strong id="xrayMetaStruct">-</strong></div>
+                <div class="xray-meta-card"><span>เทียบหน้า TUNING</span><strong id="xrayMetaMatch">-</strong></div>
+                <div class="xray-meta-card"><span>คุณภาพภาพ / CONF</span><strong id="xrayMetaMode">-</strong></div>
               </div>
               <div id="xrayReadOnlySummary" class="xray-ro-box">
                 <span style="color:var(--muted);font-size:0.74rem;">ยังไม่มีผลสแกน — วางภาพจากเกมเพื่อวิเคราะห์โครงสร้างโหนดอัตโนมัติ</span>
@@ -928,13 +928,13 @@
 
   <div id="toast" class="toast">แจ้งเตือน</div>
 
-  <script src="js/core.js?v=3.5.2"></script>
-  <script src="js/grid-builder.js?v=3.5.2"></script>
-  <script src="js/dante-hub.js?v=3.5.2"></script>
-  <script src="js/tuning-engine.js?v=3.5.2"></script>
-  <script src="js/chart.js?v=3.5.2"></script>
-  <script src="js/brain-xray.js?v=3.5.2"></script>
-  <script src="js/brain-lab.js?v=3.5.2"></script>
-  <script src="js/app.js?v=3.5.2"></script>
+  <script src="js/core.js?v=3.5.3"></script>
+  <script src="js/grid-builder.js?v=3.5.3"></script>
+  <script src="js/dante-hub.js?v=3.5.3"></script>
+  <script src="js/tuning-engine.js?v=3.5.3"></script>
+  <script src="js/chart.js?v=3.5.3"></script>
+  <script src="js/brain-xray.js?v=3.5.3"></script>
+  <script src="js/brain-lab.js?v=3.5.3"></script>
+  <script src="js/app.js?v=3.5.3"></script>
 </body>
 </html>
