@@ -1,4 +1,4 @@
-/* Dante & Virgil — 16×16 Track Analyzer & AI Tuning Console (Release 3.4.1) */
+/* Dante & Virgil — 16×16 Track Analyzer & AI Tuning Console (Release 3.5) */
 
 :root {
   --bg: #0F172A;
@@ -3053,7 +3053,7 @@ th { color: var(--muted); font-weight: 700; font-size: 0.74rem; }
   border-color: var(--accent);
 }
 
-/* Release 3.4.1 — High-Confidence Brain Lab, Wave Guide & Non-Destructive Exclude */
+/* Release 3.5 — High-Confidence Brain Lab, Wave Guide & Non-Destructive Exclude */
 .trial-excluded-row {
   opacity: 0.48;
   background: rgba(15, 23, 42, 0.35);
@@ -3141,3 +3141,37 @@ th { color: var(--muted); font-weight: 700; font-size: 0.74rem; }
 @media (max-width: 720px) {
   .wr-wave-bar { grid-template-columns: 1fr; }
 }
+
+/* Release 3.5 — Optional Brain X-Ray Scanner & Quick Chips */
+.xray-drawer { border-color: rgba(56, 189, 248, 0.30); }
+.xray-body { margin-top: 10px; }
+.xray-grid { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(260px, 1.25fr); gap: 12px; align-items: start; }
+.xray-drop {
+  border: 1.5px dashed rgba(56, 189, 248, 0.45); border-radius: 10px; background: rgba(15, 23, 42, 0.55);
+  padding: 12px 10px; text-align: center; cursor: pointer; font-size: 0.74rem; color: #BAE6FD;
+  transition: border-color 0.15s, background 0.15s;
+}
+.xray-drop:hover, .xray-drop:focus { border-color: #38BDF8; background: rgba(14, 165, 233, 0.10); outline: none; }
+.xray-chip-row { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+.xray-chip-lbl { font-size: 0.70rem; color: var(--muted); min-width: 92px; }
+.xray-chip {
+  background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(148, 163, 184, 0.28); color: #CBD5E1;
+  border-radius: 999px; padding: 3px 9px; font-size: 0.69rem; font-weight: 600; cursor: pointer;
+}
+.xray-chip:hover { border-color: #38BDF8; color: #F8FAFC; }
+.xray-chip.active { background: rgba(14, 165, 233, 0.22); border-color: #38BDF8; color: #E0F2FE; }
+.xray-chip.warn.active { background: rgba(245, 158, 11, 0.20); border-color: #F59E0B; color: #FDE68A; }
+.xray-guard {
+  margin-top: 7px; padding: 7px 9px; border-radius: 8px; background: rgba(245, 158, 11, 0.10);
+  border: 1px solid rgba(245, 158, 11, 0.38); color: #FDE68A; font-size: 0.70rem; display: flex; flex-direction: column; gap: 5px;
+}
+.xray-advice {
+  margin-top: 6px; padding: 6px 9px; border-radius: 8px; background: rgba(16, 185, 129, 0.10);
+  border: 1px solid rgba(16, 185, 129, 0.35); color: #A7F3D0; font-size: 0.70rem;
+}
+.xray-pill {
+  display: inline-block; font-size: 0.63rem; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #7DD3FC; margin-right: 4px;
+}
+.xray-pill.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #FDE68A; }
+@media (max-width: 780px) { .xray-grid { grid-template-columns: 1fr; } }

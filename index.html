@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.4.1</title>
-  <link rel="stylesheet" href="styles.css?v=3.4.1" />
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.5</title>
+  <link rel="stylesheet" href="styles.css?v=3.5" />
 </head>
 <body>
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.4.1</h1>
-        <p>กริด 16×16 • 1-Screen Live Cockpit • 4-Tab Brain Lab &amp; WR Analytics • Post-Shock Settle • Instant Live-Preview &amp; Full QA • Anti-Shock-Loop Cooldown &amp; Lifetime Cap • Smart Climbing Micro-Creep Guard • Release 3.4.1</p>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.5</h1>
+        <p>กริด 16×16 • 1-Screen Live Cockpit • 4-Tab Brain Lab &amp; WR Analytics • Post-Shock Settle • Instant Live-Preview &amp; Full QA • Anti-Shock-Loop Cooldown &amp; Lifetime Cap • Smart Climbing Micro-Creep Guard • Release 3.5</p>
       </div>
       <div class="header-actions">
         <button type="button" id="undoPillBtn" class="undo-pill" onclick="restoreLastUndoSnapshot()" title="กู้คืนข้อมูลล่าสุดที่เพิ่งลบ/ล้างแบบ Lossless">↩️ กู้คืนล่าสุด</button>
@@ -704,6 +704,52 @@
           </div>
         </div>
 
+        <!-- Release 3.5: Optional Brain X-Ray Scanner (Auto-Crop 2-Stage + Lazy ROI OCR + Quick Chips) -->
+        <details id="xrayDrawer" class="log-drawer xray-drawer">
+          <summary>
+            <div class="btn-row" style="gap:6px;">
+              <span>🩻 Brain X-Ray (ตัวช่วยเสริม — ทำหรือไม่ทำก็ได้)</span>
+              <span id="xrayStatusBadge" class="badge neutral" style="font-size:0.66rem;">ว่าง</span>
+            </div>
+            <span style="font-size:0.69rem;color:var(--muted);">PrtSc → Ctrl+V หรือจิ้มชิป 3 วิ</span>
+          </summary>
+          <div class="xray-body">
+            <div class="xray-grid">
+              <div class="xray-paste-col">
+                <div id="xrayDropZone" class="xray-drop" tabindex="0" onclick="document.getElementById('xrayFileInput').click()" title="คลิกเพื่ออัปโหลด หรือกด Ctrl+V วางภาพแคปจากเกมได้เลย">
+                  <div id="xrayDropHint">📋 กด <strong>PrtSc</strong> จากเกมแล้ว <strong>Ctrl + V</strong> วางตรงนี้<br><span style="font-size:0.67rem;color:var(--muted);">รองรับทั้งแคปเต็มจอ (Auto-Crop 2 ชั้น) และครอปเฉพาะผังสมอง</span></div>
+                  <canvas id="xrayPreviewCanvas" style="display:none;max-width:100%;max-height:175px;border-radius:8px;border:1px solid rgba(148,163,184,0.25);"></canvas>
+                </div>
+                <input id="xrayFileInput" type="file" accept="image/*" style="display:none;" onchange="handleXrayFileSelect(this)" />
+                <div class="btn-row" style="margin-top:6px;justify-content:space-between;">
+                  <span id="xrayOcrStatus" style="font-size:0.68rem;color:var(--muted);">OCR: พร้อมทำงานแบบ Lazy-load (ไม่โหลดจนกว่าจะวางรูป)</span>
+                  <button type="button" class="secondary" style="padding:2px 8px;font-size:0.68rem;" onclick="clearPendingXray()">ล้าง X-Ray</button>
+                </div>
+                <div id="xrayGuardBox" class="xray-guard" style="display:none;"></div>
+              </div>
+              <div class="xray-chips-col">
+                <div style="font-size:0.72rem;font-weight:700;color:#E2E8F0;margin-bottom:5px;">⚡ X-Ray Quick Chips (ติ๊กเองได้ หรือให้สแกนติ๊กให้อัตโนมัติ)</div>
+                <div class="xray-chip-row">
+                  <span class="xray-chip-lbl">Hidden Nodes:</span>
+                  <button type="button" class="xray-chip" data-xgroup="hidden" data-xval="hot" onclick="toggleXrayChip('hidden','hot')">🔥 แน่นทุกโหนด</button>
+                  <button type="button" class="xray-chip" data-xgroup="hidden" data-xval="ok" onclick="toggleXrayChip('hidden','ok')">⚖️ พอดี</button>
+                  <button type="button" class="xray-chip" data-xgroup="hidden" data-xval="dead" onclick="toggleXrayChip('hidden','dead')">💤 มีโหนดตาย/จาง</button>
+                </div>
+                <div class="xray-chip-row">
+                  <span class="xray-chip-lbl">ขอบนอก (Rays):</span>
+                  <button type="button" class="xray-chip" data-xgroup="outer" data-xval="used" onclick="toggleXrayChip('outer','used')">👁️ ใช้ขอบนอก</button>
+                  <button type="button" class="xray-chip" data-xgroup="outer" data-xval="dim" onclick="toggleXrayChip('outer','dim')">➖ ขอบนอกจาง</button>
+                </div>
+                <div class="xray-chip-row">
+                  <span class="xray-chip-lbl">Sensor เส้นจาง:</span>
+                  <div id="xrayWeakSenseChips" class="btn-row" style="gap:4px;"></div>
+                </div>
+                <div id="xrayAdviceBox" class="xray-advice" style="display:none;"></div>
+              </div>
+            </div>
+          </div>
+        </details>
+
         <!-- Bayesian Brain Optimizer Top 3 Recommendations -->
         <div>
           <div id="boStatusLine" style="font-size:0.76rem;color:#CBD5E1;margin-bottom:8px;">
@@ -854,12 +900,13 @@
 
   <div id="toast" class="toast">แจ้งเตือน</div>
 
-  <script src="js/core.js?v=3.4.1"></script>
-  <script src="js/grid-builder.js?v=3.4.1"></script>
-  <script src="js/dante-hub.js?v=3.4.1"></script>
-  <script src="js/tuning-engine.js?v=3.4.1"></script>
-  <script src="js/chart.js?v=3.4.1"></script>
-  <script src="js/brain-lab.js?v=3.4.1"></script>
-  <script src="js/app.js?v=3.4.1"></script>
+  <script src="js/core.js?v=3.5"></script>
+  <script src="js/grid-builder.js?v=3.5"></script>
+  <script src="js/dante-hub.js?v=3.5"></script>
+  <script src="js/tuning-engine.js?v=3.5"></script>
+  <script src="js/chart.js?v=3.5"></script>
+  <script src="js/brain-xray.js?v=3.5"></script>
+  <script src="js/brain-lab.js?v=3.5"></script>
+  <script src="js/app.js?v=3.5"></script>
 </body>
 </html>
