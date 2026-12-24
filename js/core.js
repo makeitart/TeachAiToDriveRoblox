@@ -1,13 +1,13 @@
 // =========================================================================
 // js/core.js — Constants, Storage, Lossless JSON Center, Undo & Gist Sync
-// Dante & Virgil AI Tuning Console (Release 3.5)
+// Dante & Virgil AI Tuning Console (Release 3.5.1)
 // =========================================================================
 
 
 // =========================================================================
 // 1. CONSTANTS: 6 SURFACES & 21 TRACK PIECES (EXACT ARC LENGTHS + FINISH)
 // =========================================================================
-const APP_VERSION = "Release 3.5";
+const APP_VERSION = "Release 3.5.1.1";
 const GRID_COLS = 16;
 const GRID_ROWS = 16;
 const CELL = 40;
@@ -1306,6 +1306,19 @@ function switchView(view) {
   document.getElementById("navHub").classList.toggle("active", view === "hub");
   if (view === "console" || view === "lab") updateConsole();
   if (view === "hub") renderDanteHub();
+}
+
+function switchLabSubTab(tab) {
+  const isXray = (tab === "xray");
+  const pOpt = document.getElementById("labPaneOptimizer");
+  const pXray = document.getElementById("labPaneXray");
+  const bOpt = document.getElementById("labSubTabOpt");
+  const bXray = document.getElementById("labSubTabXray");
+  if (pOpt) pOpt.style.display = isXray ? "none" : "block";
+  if (pXray) pXray.style.display = isXray ? "block" : "none";
+  if (bOpt) bOpt.classList.toggle("active", !isXray);
+  if (bXray) bXray.classList.toggle("active", isXray);
+  if (isXray && typeof renderXrayUi === "function") renderXrayUi();
 }
 
 function togglePhaseOverrideBar() {

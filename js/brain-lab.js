@@ -1,6 +1,6 @@
 // =========================================================================
 // js/brain-lab.js — Bayesian GP+EI Brain Optimizer & WR Analytics (fANOVA)
-// Dante & Virgil AI Tuning Console (Release 3.5)
+// Dante & Virgil AI Tuning Console (Release 3.5.1)
 // =========================================================================
 
 
@@ -484,20 +484,21 @@ function runBayesianBrainOptimizer(r) {
                       const tpeMult = Math.max(0.78, Math.min(1.28, 1 + 0.10 * tpeLogR));
                       ei *= tpeMult;
                     }
-                    // Release 3.5: Optional Brain X-Ray Soft Priority Boost (never alters GP PB/mu!)
-                    const refXray = (typeof hasPendingXrayData === "function" && hasPendingXrayData())
+                    // Release 3.5.1: Optional Brain X-Ray Soft Priority Boost (strict brainSig + confidence >= 0.5 gate; never alters GP PB/mu!)
+                    const refXray = (typeof hasPendingXrayData === "function" && hasPendingXrayData() && typeof isXrayEligibleForLab === "function" && isXrayEligibleForLab(pendingBrainXray, anchorBrain))
                       ? pendingBrainXray
-                      : (bestTrial && bestTrial.xray ? bestTrial.xray : null);
+                      : ((bestTrial && bestTrial.xray && typeof isXrayEligibleForLab === "function" && isXrayEligibleForLab(bestTrial.xray, anchorBrain)) ? bestTrial.xray : null);
                     if (refXray) {
+                      const confScale = Math.min(1, Math.max(0.5, Number(refXray.confidence) || 0.7));
                       const aHL = keyToHiddenLayers(anchorBrain.hiddenKey).reduce((s, v) => s + v, 0);
                       const cHL = candBrain.hiddenLayers.reduce((s, v) => s + v, 0);
-                      if (refXray.hiddenState === "dead" && cHL < aHL) ei *= 1.22;
-                      if (refXray.hiddenState === "hot" && cHL > aHL) ei *= 1.22;
-                      if (refXray.outerRays === "dim" && (candBrain.rays < anchorBrain.rays || candBrain.fov !== anchorBrain.fov)) ei *= 1.15;
+                      if (refXray.hiddenState === "dead" && cHL < aHL) ei *= (1 + 0.22 * confScale);
+                      if (refXray.hiddenState === "hot" && cHL > aHL) ei *= (1 + 0.22 * confScale);
+                      if (refXray.outerRays === "dim" && (candBrain.rays < anchorBrain.rays || candBrain.fov !== anchorBrain.fov)) ei *= (1 + 0.15 * confScale);
                       if (Array.isArray(refXray.weakSenses)) {
                         for (const wk of refXray.weakSenses) {
-                          if (wk === "curvePreview" && candBrain.curvePreview < anchorBrain.curvePreview) ei *= 1.20;
-                          else if (anchorBrain[wk] && !candBrain[wk]) ei *= 1.24;
+                          if (wk === "curvePreview" && candBrain.curvePreview < anchorBrain.curvePreview) ei *= (1 + 0.20 * confScale);
+                          else if (anchorBrain[wk] && !candBrain[wk]) ei *= (1 + 0.24 * confScale);
                         }
                       }
                     }
@@ -567,7 +568,7 @@ function runBayesianBrainOptimizer(r) {
     });
     usedKeys.add(brainSigKey(pick1.brain));
 
-    // Release 3.5: Disciplined 3-Wave Coverage-Aware Card #2!
+    // Release 3.5.1: Disciplined 3-Wave Coverage-Aware Card #2!
     // Identify active tunable axes that have NOT yet been varied in archivedTrials (priority order for 8-10 trial high-confidence Lab)
     const domainMapLocal = {
       rays: rayOpts, fov: fovOpts, range: rangeOpts, curvePreview: crvOpts,
@@ -1276,7 +1277,7 @@ function computeWrBrainAnalytics(r, bo) {
       worstTestedProf = sortedT[sortedT.length - 1];
     }
 
-    // Release 3.5: Zero Prior Hallucination in Sweet Spots!
+    // Release 3.5.1: Zero Prior Hallucination in Sweet Spots!
     // - Untested / unvaried axes stay locked to their observed value (tagged "prior") — never jump to an untested Prior guess (e.g. Range 240)!
     // - Hidden Layers ALWAYS pick from actually tested topologies (never hallucinate untested 1L(4) into Sweet Spot)!
     if (!isVaried) {
@@ -1337,7 +1338,7 @@ function computeWrBrainAnalytics(r, bo) {
     (b.testedCount - a.testedCount)
   );
 
-  // Release 3.5: 3-Wave Sampling Status (Target: 8-10 high-coverage trials)
+  // Release 3.5.1: 3-Wave Sampling Status (Target: 8-10 high-coverage trials)
   const currentWave = nArch < 4 ? 1 : (nArch < 8 ? 2 : 3);
 
   // Stage 3: Strict Verified Consensus "Ultimate WR Brain" + Optional Experimental Challenger
@@ -1429,11 +1430,28 @@ function computeWrBrainAnalytics(r, bo) {
 
     const strictEval = evalGrid(strictDoms);
     if (strictEval.length > 0) {
-      const top1 = strictEval[0];
-      const top2 = strictEval[1] || null;
+      let top1 = strictEval[0];
+      let top2 = strictEval[1] || null;
       const rngTie = !!(top2 && Math.abs(top2.mu - top1.mu) <= 0.015);
+      let xrayTieBreakerUsed = false;
+      if (rngTie && top1.testedMatch && top2 && top2.testedMatch) {
+        const cleanPenalty = (x) => {
+          if (!x || x.mismatch || (Number(x.confidence) || 0) < 0.7) return null;
+          return (x.deadNodesCount || 0) * 2 + ((x.weakSenses && x.weakSenses.length) || 0) + (x.outerRays === "dim" ? 0.5 : 0);
+        };
+        const p1 = cleanPenalty(top1.testedMatch.xray);
+        const p2 = cleanPenalty(top2.testedMatch.xray);
+        if (p1 !== null && p2 !== null && p2 < p1) {
+          const tmpSwap = top1;
+          top1 = top2;
+          top2 = tmpSwap;
+          strictEval[0] = top1;
+          strictEval[1] = top2;
+          xrayTieBreakerUsed = true;
+        }
+      }
 
-      // Release 3.5 Calibrated Honest Confidence Engine + Hard Caps
+      // Release 3.5.1 Calibrated Honest Confidence Engine + Hard Caps
       const activeCovRatio = activeParams.length > 0 ? (variedActiveParams.length / activeParams.length) : 1;
       const stdConf = Math.max(0.20, Math.min(1.0, 1 - (top1.std / Math.max(0.04, r.refGold * 0.012))));
       const sampleDepth = Math.min(1.0, nArch / 10);
@@ -1467,6 +1485,7 @@ function computeWrBrainAnalytics(r, bo) {
         ...top1,
         runnerUp: top2,
         rngTie,
+        xrayTieBreakerUsed,
         confidencePct,
         capReasons,
         lockedAxes,
@@ -1692,7 +1711,7 @@ function renderWrBrainAnalytics(r, bo) {
       ? `<div class="wr-conf-note">🎯 <strong>เหตุผลที่ความมั่นใจอยู่ที่ ${c.confidencePct}%:</strong> ${escapeHtml(c.capReasons.join(" • "))}</div>`
       : "";
     const rngNote = c.rngTie
-      ? `<div style="font-size:0.71rem;color:#FDE68A;">🎲 <strong>Seed Replication Tip:</strong> อันดับ 1–2 ห่างกันไม่เกิน 0.015s (โซน RNG) — แนะนำรันสเปกนี้ซ้ำ 2–3 Seed ใหม่เพื่อทุบ WR</div>`
+      ? `<div style="font-size:0.71rem;color:#FDE68A;">🎲 <strong>Seed Replication Tip:</strong> อันดับ 1–2 ห่างกันไม่เกิน 0.015s (โซน RNG)${c.xrayTieBreakerUsed ? " • <strong>🩻 X-Ray Tie-Breaker เลือกตัวที่โครงสร้างสมองคลีนกว่าให้แล้ว</strong>" : ""} — แนะนำรันสเปกนี้ซ้ำ 2–3 Seed ใหม่เพื่อทุบ WR</div>`
       : "";
     let expHtml = "";
     if (wr.experimentalChallenger) {
