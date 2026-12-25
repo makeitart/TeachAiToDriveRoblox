@@ -1,6 +1,6 @@
 // =========================================================================
 // js/grid-builder.js — 16×16 Grid Builder SVG, Interaction & Saved Tracks
-// Dante & Virgil AI Tuning Console (Release 3.6.1)
+// Dante & Virgil AI Tuning Console (Release 3.6.2)
 // =========================================================================
 
 function getPieceAt(cx, cy, ignoreId = null) {

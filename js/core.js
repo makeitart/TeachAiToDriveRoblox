@@ -1,13 +1,13 @@
 // =========================================================================
 // js/core.js — Constants, Shared State, View Toggles & Core Utilities
-// Dante & Virgil AI Tuning Console (Release 3.6.1)
+// Dante & Virgil AI Tuning Console (Release 3.6.2)
 // =========================================================================
 
 
 // =========================================================================
 // 1. CONSTANTS: 6 SURFACES & 21 TRACK PIECES (EXACT ARC LENGTHS + FINISH)
 // =========================================================================
-const APP_VERSION = "Release 3.6.1";
+const APP_VERSION = "Release 3.6.2";
 const GRID_COLS = 16;
 const GRID_ROWS = 16;
 const CELL = 40;

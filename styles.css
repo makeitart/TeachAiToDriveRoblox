@@ -1,4 +1,4 @@
-/* Dante & Virgil — 16×16 Track Analyzer & AI Tuning Console (Release 3.6.0) */
+/* Dante & Virgil — 16×16 Track Analyzer & AI Tuning Console (Release 3.6.2) */
 
 :root {
   --bg: #0F172A;
@@ -2890,4 +2890,81 @@ th { color: var(--muted); font-weight: 700; font-size: 0.74rem; }
 }
 @media (max-width: 900px) {
   .xray-full-grid { grid-template-columns: 1fr; }
+}
+
+/* Release 3.6.2 — Detailed Archived Trial Inspector Modal (.tdm-*) */
+.tdm-overlay {
+  position: fixed; inset: 0; z-index: 9999;
+  background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(5px);
+  display: none; align-items: center; justify-content: center;
+  padding: 16px; box-sizing: border-box;
+}
+.tdm-overlay.open { display: flex; }
+.tdm-dialog {
+  width: 100%; max-width: 960px; max-height: 90vh;
+  background: #0F172A; border: 1px solid #334155; border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  display: flex; flex-direction: column; overflow: hidden;
+  color: #E2E8F0; font-family: inherit;
+}
+.tdm-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 14px 18px; background: #1E293B; border-bottom: 1px solid #334155;
+}
+.tdm-title-wrap { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tdm-title { font-size: 0.98rem; font-weight: 800; color: #F8FAFC; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tdm-sub { font-size: 0.72rem; color: #94A3B8; }
+.tdm-close {
+  background: rgba(148,163,184,0.14); border: 1px solid #475569; color: #E2E8F0;
+  border-radius: 8px; padding: 5px 11px; cursor: pointer; font-weight: 800; font-size: 0.85rem;
+}
+.tdm-close:hover { background: rgba(239,68,68,0.22); border-color: #EF4444; color: #FCA5A5; }
+.tdm-body {
+  padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+}
+.tdm-kpi-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px;
+}
+.tdm-kpi {
+  background: rgba(30, 41, 59, 0.75); border: 1px solid #334155; border-radius: 10px;
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;
+}
+.tdm-kpi-lbl { font-size: 0.68rem; color: #94A3B8; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+.tdm-kpi-val { font-size: 0.92rem; font-weight: 800; color: #F8FAFC; font-variant-numeric: tabular-nums; }
+.tdm-kpi-sub { font-size: 0.7rem; color: #CBD5E1; line-height: 1.35; }
+.tdm-sec {
+  background: rgba(15, 23, 42, 0.7); border: 1px solid #1E293B; border-radius: 11px;
+  padding: 12px 14px; display: flex; flex-direction: column; gap: 9px;
+}
+.tdm-sec-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  font-size: 0.82rem; font-weight: 800; color: #38BDF8;
+  padding-bottom: 6px; border-bottom: 1px solid rgba(51, 65, 85, 0.7);
+}
+.tdm-audit-table { width: 100%; border-collapse: collapse; font-size: 0.74rem; }
+.tdm-audit-table th, .tdm-audit-table td {
+  padding: 6px 8px; border-bottom: 1px solid rgba(51, 65, 85, 0.55); text-align: left; vertical-align: top;
+}
+.tdm-audit-table th { color: #94A3B8; font-size: 0.69rem; font-weight: 700; }
+.tdm-use-tag {
+  display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 0.67rem; font-weight: 700; white-space: nowrap;
+}
+.tdm-use-tag.gp { background: rgba(16,185,129,0.16); color: #6EE7B7; border: 1px solid rgba(16,185,129,0.4); }
+.tdm-use-tag.ei { background: rgba(56,189,248,0.16); color: #7DD3FC; border: 1px solid rgba(56,189,248,0.4); }
+.tdm-use-tag.resume { background: rgba(168,85,247,0.16); color: #D8B4FE; border: 1px solid rgba(168,85,247,0.4); }
+.tdm-use-tag.ref { background: rgba(148,163,184,0.12); color: #94A3B8; border: 1px solid rgba(148,163,184,0.3); }
+.tdm-use-tag.warn { background: rgba(245,158,11,0.16); color: #FDE68A; border: 1px solid rgba(245,158,11,0.4); }
+.tdm-bar-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.tdm-bar-row { display: grid; grid-template-columns: 98px 1fr 44px; align-items: center; gap: 8px; font-size: 0.72rem; margin-bottom: 4px; }
+.tdm-bar-track { height: 8px; background: #1E293B; border-radius: 999px; overflow: hidden; }
+.tdm-bar-fill { height: 100%; border-radius: 999px; }
+.tdm-log-wrap { max-height: 210px; overflow-y: auto; border: 1px solid #1E293B; border-radius: 8px; }
+.tdm-pre {
+  background: #020617; color: #93C5FD; padding: 10px 12px; border-radius: 8px;
+  border: 1px solid #1E293B; font-size: 0.7rem; max-height: 280px; overflow: auto;
+  white-space: pre-wrap; word-break: break-all; margin: 6px 0 0 0;
+}
+.tdm-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 12px 18px; background: #1E293B; border-top: 1px solid #334155;
 }

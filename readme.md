@@ -1,6 +1,6 @@
 # 🏎️ Dante & Virgil — 16×16 Track Analyzer & AI Tuning Console
 
-> **Release 3.6.1** • เว็บแอพช่วยออกแบบ วิเคราะห์ฟิสิกส์สนาม และจูนพารามิเตอร์ AI ขับรถใน Roblox (รองรับทั้ง **Virgil** เฉพาะสนาม และ **Dante** ข้ามสนาม) ทำงานแบบ Vanilla HTML/CSS/JS 100% ไม่ต้องติดตั้ง Build Tool
+> **Release 3.6.2** • เว็บแอพช่วยออกแบบ วิเคราะห์ฟิสิกส์สนาม และจูนพารามิเตอร์ AI ขับรถใน Roblox (รองรับทั้ง **Virgil** เฉพาะสนาม และ **Dante** ข้ามสนาม) ทำงานแบบ Vanilla HTML/CSS/JS 100% ไม่ต้องติดตั้ง Build Tool
 
 ---
 
@@ -24,8 +24,8 @@
 
 ### 3. 🧪 Brain Lab, Bayesian Optimizer & Brain X-Ray
 * **Bayesian Brain Optimizer (9D ARD GP + EI + TPE):** เรียนรู้จากคลังสมองที่เคยทดลองเพื่อแนะนำสเปกสมองรอบถัดไปแบบ Trust-Region (Δ1–Δ2) พร้อมระบบ **3-Wave Coverage**
-* **WR Brain Analytics (fANOVA):** เมื่อสะสมครบ 8+ สมอง จะปลดล็อกกราฟอิทธิพลรายพารามิเตอร์, Sweet Spot และ **Verified Consensus WR Brain**
-* **🩻 Brain X-Ray Scanner (Optional 100%):** วางภาพแคปผังสมองจากเกม (`Browse`, ลากวาง หรือ `Ctrl+V`) เพื่อ Auto-Crop 2 ขั้นตอน, แยก Rays/Senses อัตโนมัติ, วัด % การทำงานของโหนดด้วย Luma-Drop และอ่านข้อความด้วย Lazy-load Tesseract 2-ROI OCR
+* **WR Brain Analytics (fANOVA) & Trial Inspector:** เมื่อสะสมครบ 8+ สมอง จะปลดล็อกกราฟอิทธิพลรายพารามิเตอร์, Sweet Spot และ **Verified Consensus WR Brain** พร้อมหน้าต่าง **🔍 ดูรายละเอียดสมองในคลัง** (Data Utilization Audit, กราฟ X-Ray, Sparkline, Run Logs & Raw JSON)
+* **🩻 Brain X-Ray Scanner (Optional 100%):** วางภาพแคปผังสมองจากเกม (`Browse`, ลากวาง หรือ `Ctrl+V`) เพื่อ Auto-Crop 2 ขั้นตอน, รวมวงกลมกลวงที่โดนเส้นพาดขาด (Hollow-Ring Merge), แยก Rays/Senses อัตโนมัติ, ตรวจจับ Ray ดับ/ซ้ำซ้อน (`deadRays` < 15% ทั้งภาพใหม่และย้อนหลัง), วัด % การทำงานของโหนดด้วย Luma-Drop และอ่านข้อความด้วย Lazy-load Tesseract 2-ROI OCR
 
 ### 4. 🧠 Dante Hub (Multi-Track Portfolio)
 * **Dante Master Brain:** สังเคราะห์สเปกสมองกลางของ Dante จากทุกสนามในคลัง
@@ -53,7 +53,7 @@
 
 ---
 
-## 📁 โครงสร้างโปรเจกต์ (Release 3.6.1)
+## 📁 โครงสร้างโปรเจกต์ (Release 3.6.2)
 
 ```text
 .
@@ -70,8 +70,8 @@
     ├── tuning-math.js      # สูตรเฟส, Closed-Loop Feedback, Shock & Online Optimizer
     ├── console-ui.js       # DOM หน้า Live Tuning, Run Log, แชร์บิลด์ & รายงาน
     ├── chart.js            # กราฟ SVG 380px (Broken Axis 4 เหรียญ / WR Zoom)
-    ├── brain-xray.js       # Brain X-Ray Scanner & 2-ROI Tesseract OCR
-    ├── brain-lab.js        # Bayesian GP+EI+TPE, 3-Wave Coverage & WR fANOVA
+    ├── brain-xray.js       # Brain X-Ray Scanner, Hollow-Ring Merge, Dead-Ray Guard & 2-ROI OCR
+    ├── brain-lab.js        # Bayesian GP+EI+TPE, 3-Wave Coverage, WR fANOVA & Trial Detail Inspector
     └── app.js              # ตัวบูตและโหลดค่าเริ่มต้นเมื่อเปิดหน้าเว็บ
 ```
 

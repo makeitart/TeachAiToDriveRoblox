@@ -1,4 +1,4 @@
-# Dante & Virgil — AI Tuning Console Architecture (Release 3.6.1)
+# Dante & Virgil — AI Tuning Console Architecture (Release 3.6.2)
 
 > **Purpose:** Compact project map for fast maintenance and AI-assisted edits.  
 > In future chats, attach **`ARCHITECTURE.md` + only the 1–2 relevant files** instead of the whole repository.
@@ -13,7 +13,7 @@
 | Order | File | Size | Responsibility |
 | :---: | :--- | ---: | :--- |
 | — | `index.html` | 73.3 KB | 4-tab layout (`viewBuilder`, `viewConsole`, `viewLab` [Opt + X-Ray sub-tabs], `viewHub`), Sync Drawer, Lossless JSON Center |
-| — | `styles.css` | 59.1 KB | Dark cockpit theme, responsive grids, Brain Lab & X-Ray styles (legacy unused rules pruned) |
+| — | `styles.css` | 63.4 KB | Dark cockpit theme, responsive grids, Brain Lab & X-Ray styles (legacy unused rules pruned) |
 | 1 | `js/core.js` | 29.2 KB | `APP_VERSION`, 6 `SURFACES`, 21 `PIECES`, `PARAM_INFO`, `BRAIN_GLOSSARY`, shared state, storage keys, `safeGet/Set/RemoveStorage`, `snap`, `parseTime`, `fmtTime`, `formatSensesStr`, `formatBrainLine`, `switchView`, `switchLabSubTab`, `showToast` |
 | 2 | `js/storage-sync.js` | 45.0 KB | Lossless JSON Center (6 scopes: `workspace`, `track`, `active_run`, `trial_archive`, `single_trial`, `dante_pack`), `saveUndoSnapshot` / `restoreLastUndoSnapshot`, `migrateLegacyStorage`, GitHub Secret Gist auto-sync |
 | 3 | `js/physics-analyzer.js` | 40.4 KB | `transformPiece`, 1D forward-backward `simulateTrackPhysics`, `analyzeGridTrack`, `analyzePiecesArray` (geometry, hazards, Virgil brain spec & track-adaptive `tuneMods`) |
@@ -22,8 +22,8 @@
 | 6 | `js/tuning-math.js` | 102.3 KB | Coach state, `OBSERVATIONS`, `computeCoachFirstSchedule` / `NextSchedule`, `computeAutoStagnantInfo`, `calcWeightsForBrain`, `evaluateClosedLoopFeedback` (Shock Cooldown/Cap, Micro-Creep Guard, Escalation Lv.2, Fix Regression), `calcForPhase`, `computeRecommendation`, `computeOnlineSliderOptimizer`, `loadLogsForId` / `saveLogsForId` |
 | 7 | `js/console-ui.js` | 71.7 KB | Live Tuning Cockpit DOM (`updateConsole`), `logRun`, Run Log table (`renderLogs`), actual brain editor & saved-brain snapshots, share build cards, glossary & full Markdown debug reports |
 | 8 | `js/chart.js` | 29.0 KB | 380px SVG progress chart (`renderChart`) supporting Auto / 4-Medal Broken-Axis / WR-Zoom modes and up to 5 archived trial overlays |
-| 9 | `js/brain-xray.js` | 52.0 KB | Optional OCR-first Brain X-Ray Scanner (`processBrainXrayImage`), 2-stage auto-crop, slider-bar Rays/Senses split, fixed-order sense subsequence mapper, Luma-Drop node activity %, 2-ROI Tesseract OCR |
-| 10 | `js/brain-lab.js` | 94.7 KB | Experiment Archive (`loadTrialsForId`, `archiveCurrentRunAndReset`), 9D ARD Gaussian Process + EI (`runBayesianBrainOptimizer`), TPE (`buildTpeModel`), 3-Wave Coverage, fANOVA + Strict Consensus WR Brain (`computeWrBrainAnalytics`), `renderExperimentLab` |
+| 9 | `js/brain-xray.js` | 55.3 KB | Optional OCR-first Brain X-Ray Scanner (`processBrainXrayImage`), 2-stage auto-crop, Hollow-Ring Merge, slider-bar Rays/Senses split, retroactive Dead-Ray Detector (`getDeadRaysFromXray`), fixed-order sense subsequence mapper, Luma-Drop node activity %, 2-ROI Tesseract OCR |
+| 10 | `js/brain-lab.js` | 121.5 KB | Experiment Archive (`loadTrialsForId`, `archiveCurrentRunAndReset`), 9D ARD Gaussian Process + EI (`runBayesianBrainOptimizer` with Dead-Ray EI boost), TPE (`buildTpeModel`), 3-Wave Coverage (`wavePriority` mapped), fANOVA + Strict Consensus WR Brain (`computeWrBrainAnalytics` with Dead-Ray tie-breaker), `renderExperimentLab` & Trial Detail Inspector Modal (`openTrialDetailModal`) |
 | 11 | `js/app.js` | 1.2 KB | Startup boot: legacy migration, preference restore, initial renders, optional silent Gist pull |
 
 ## 3. Quick Guide: Which Files to Attach for Future Tasks
