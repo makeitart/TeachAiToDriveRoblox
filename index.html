@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.6.3</title>
-  <link rel="stylesheet" href="styles.css?v=3.6.3" />
+  <title>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.6.4</title>
+  <link rel="stylesheet" href="styles.css?v=3.6.4" />
 </head>
 <body>
   <div class="container">
     <header>
       <div class="title">
-        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.6.3</h1>
-        <p>กริด 16×16 • 1-Screen Live Cockpit • 4-Tab Brain Lab &amp; WR Analytics • Post-Shock Settle • Instant Live-Preview &amp; Full QA • Anti-Shock-Loop Cooldown &amp; Lifetime Cap • Smart Climbing Micro-Creep Guard • Release 3.6.3</p>
+        <h1>Dante &amp; Virgil — 16×16 Track Analyzer &amp; AI Tuning Console Release 3.6.4</h1>
+        <p>กริด 16×16 • 1-Screen Live Cockpit • 4-Tab Brain Lab &amp; WR Analytics • Post-Shock Settle • Instant Live-Preview &amp; Full QA • Anti-Shock-Loop Cooldown &amp; Lifetime Cap • Smart Climbing Micro-Creep Guard • Release 3.6.4</p>
       </div>
       <div class="header-actions">
         <button type="button" id="undoPillBtn" class="undo-pill" onclick="restoreLastUndoSnapshot()" title="กู้คืนข้อมูลล่าสุดที่เพิ่งลบ/ล้างแบบ Lossless">↩️ กู้คืนล่าสุด</button>
@@ -647,7 +647,7 @@
         </div>
       </div>
 
-      <!-- Release 3.6.3: Lab Sub-Tabs (Optimizer vs Full-Width OCR-First Brain X-Ray) -->
+      <!-- Release 3.6.4: Lab Sub-Tabs (Optimizer vs Full-Width OCR-First Brain X-Ray) -->
       <div class="lab-subtabs">
         <button type="button" id="labSubTabOpt" class="lab-subtab active" onclick="switchLabSubTab('opt')">🧪 Lab &amp; Optimizer</button>
         <button type="button" id="labSubTabXray" class="lab-subtab" onclick="switchLabSubTab('xray')">
@@ -739,7 +739,10 @@
               <strong style="color:var(--text);font-size:0.86rem;">🔬 WR Brain Analytics — วิเคราะห์พารามิเตอร์ &amp; สุดยอดสมองประจำสนาม</strong>
               <span id="wrUnlockBadge" class="badge neutral">⏳ เก็บข้อมูล 0/8 สมอง</span>
             </div>
-            <button type="button" id="copyWrAnalyticsBtn" class="secondary" style="padding:4px 9px;font-size:0.71rem;display:none;" onclick="copyWrAnalyticsReport()">📋 ก๊อปผลวิเคราะห์ WR</button>
+            <div class="btn-row" style="gap:6px;">
+              <button type="button" id="toggleWrPreviewBtn" class="secondary" style="padding:4px 9px;font-size:0.71rem;display:none;" onclick="toggleWrAnalyticsPreview()" title="เปิดดูกราฟ fANOVA และตาราง Sweet Spot เบื้องต้นก่อนครบ 8 สมอง (ดูอย่างเดียว)">👁️ ดูผลวิเคราะห์เบื้องต้น</button>
+              <button type="button" id="copyWrAnalyticsBtn" class="secondary" style="padding:4px 9px;font-size:0.71rem;display:none;" onclick="copyWrAnalyticsReport()">📋 ก๊อปผลวิเคราะห์ WR</button>
+            </div>
           </div>
           <div class="wr-prog-track"><div id="wrProgFill" class="wr-prog-fill" style="width:0%;"></div></div>
           <div id="wrAnalyticsContent" style="font-size:0.76rem;color:var(--muted);"></div>
@@ -928,16 +931,16 @@
 
   <div id="toast" class="toast">แจ้งเตือน</div>
 
-  <script src="js/core.js?v=3.6.3"></script>
-  <script src="js/storage-sync.js?v=3.6.3"></script>
-  <script src="js/physics-analyzer.js?v=3.6.3"></script>
-  <script src="js/grid-builder.js?v=3.6.3"></script>
-  <script src="js/dante-hub.js?v=3.6.3"></script>
-  <script src="js/tuning-math.js?v=3.6.3"></script>
-  <script src="js/console-ui.js?v=3.6.3"></script>
-  <script src="js/chart.js?v=3.6.3"></script>
-  <script src="js/brain-xray.js?v=3.6.3"></script>
-  <script src="js/brain-lab.js?v=3.6.3"></script>
-  <script src="js/app.js?v=3.6.3"></script>
+  <script src="js/core.js?v=3.6.4"></script>
+  <script src="js/storage-sync.js?v=3.6.4"></script>
+  <script src="js/physics-analyzer.js?v=3.6.4"></script>
+  <script src="js/grid-builder.js?v=3.6.4"></script>
+  <script src="js/dante-hub.js?v=3.6.4"></script>
+  <script src="js/tuning-math.js?v=3.6.4"></script>
+  <script src="js/console-ui.js?v=3.6.4"></script>
+  <script src="js/chart.js?v=3.6.4"></script>
+  <script src="js/brain-xray.js?v=3.6.4"></script>
+  <script src="js/brain-lab.js?v=3.6.4"></script>
+  <script src="js/app.js?v=3.6.4"></script>
 </body>
 </html>

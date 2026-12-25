@@ -1,6 +1,6 @@
 // =========================================================================
 // js/brain-lab.js — Bayesian GP+EI Brain Optimizer & WR Analytics (fANOVA)
-// Dante & Virgil AI Tuning Console (Release 3.6.3)
+// Dante & Virgil AI Tuning Console (Release 3.6.4)
 // =========================================================================
 
 
@@ -274,7 +274,7 @@ function buildLiveActiveTrialPreview(r) {
   };
 }
 
-// Release 3.6.3: Retroactive Dead-Ray helper (works on both fresh & previously archived trials!)
+// Release 3.6.4: Retroactive Dead-Ray helper (works on both fresh & previously archived trials!)
 function getXrayDeadRaysSafe(x) {
   if (typeof getDeadRaysFromXray === "function") return getDeadRaysFromXray(x);
   if (!x) return [];
@@ -1824,79 +1824,19 @@ function copyWrAnalyticsReport() {
   copyText(lines.join("\n"), "📋 คัดลอกผลวิเคราะห์ WR Brain Analytics แล้ว!");
 }
 
-function renderWrBrainAnalytics(r, bo) {
-  const box = document.getElementById("wrAnalyticsBox");
-  const badge = document.getElementById("wrUnlockBadge");
-  const prog = document.getElementById("wrProgFill");
-  const content = document.getElementById("wrAnalyticsContent");
-  const copyBtn = document.getElementById("copyWrAnalyticsBtn");
-  if (!box || !badge || !prog || !content) return;
+let wrPreviewOpen = false;
+let wrPreviewTrackKey = "";
 
-  const wr = computeWrBrainAnalytics(r, bo);
-  lastWrAnalytics = wr;
-
-  const pctProg = Math.min(100, Math.round((wr.nArch / 8) * 100));
-  prog.style.width = `${pctProg}%`;
-  box.classList.toggle("unlocked", wr.stage >= 3);
-  if (copyBtn) copyBtn.style.display = wr.stage >= 2 ? "inline-block" : "none";
-
-  const w1Cls = wr.currentWave > 1 ? "done" : "active";
-  const w2Cls = wr.currentWave > 2 ? "done" : (wr.currentWave === 2 ? "active" : "");
-  const w3Cls = wr.currentWave === 3 ? "active" : "";
-  const waveBarHtml = `
-    <div class="wr-wave-bar">
-      <div class="wr-wave-step ${w1Cls}">
-        <strong>${wr.currentWave > 1 ? "✅" : "1️⃣"} Wave 1: ฐาน & มุมมอง (#1–3)</strong>
-        <span>วางแชมป์ฐาน + เช็ก FOV / Curve</span>
-      </div>
-      <div class="wr-wave-step ${w2Cls}">
-        <strong>${wr.currentWave > 2 ? "✅" : "2️⃣"} Wave 2: กวาดแกนให้ครบ (#4–7)</strong>
-        <span>เก็บแกนใช้งานจริง (${wr.variedActiveCount}/${wr.activeAxesCount}) ให้ครบ Hidden/Range</span>
-      </div>
-      <div class="wr-wave-step ${w3Cls}">
-        <strong>3️⃣ Wave 3: ยืนยัน WR (#8–10)</strong>
-        <span>A/B Δ1 ปิดจ๊อบ + รันยืนยัน Consensus</span>
-      </div>
-    </div>
-  `;
-
-  if (wr.stage === 1) {
-    badge.textContent = `⏳ Wave 1 • สะสม ${wr.nArch}/8 สมอง`;
-    badge.className = "badge neutral";
-    const missTxt = wr.untestedActiveLabels.length > 0
-      ? `<div style="margin-top:6px;"><strong>แกนใช้งานที่ยังไม่เคยลองเปลี่ยนค่า (${wr.untestedActiveLabels.length}/${wr.activeAxesCount} แกน):</strong> <span style="color:#94A3B8;">${escapeHtml(wr.untestedActiveLabels.join(", "))}</span></div>`
-      : "";
-    content.innerHTML = `
-      ${waveBarHtml}
-      <div>เก็บข้อมูลครบ <strong>5 สมอง</strong> จะเริ่มปลดล็อกแนวโน้มรายแกน และครบ <strong>8 สมอง</strong> จะปลดล็อก <strong>fANOVA + Verified Consensus WR Brain</strong> (ตอนนี้กวาดแกนใช้งานแล้ว <strong>${wr.variedActiveCount}/${wr.activeAxesCount}</strong> แกน • กดทำตามป้าย <strong>🤖 Autopilot</strong> ด้านบนได้เลย (ระบบไล่กวาดทุกแกนให้เองอัตโนมัติ))</div>
-      ${missTxt}
-    `;
-    return;
+function toggleWrAnalyticsPreview() {
+  wrPreviewOpen = !wrPreviewOpen;
+  if (typeof lastRec !== "undefined" && lastRec) {
+    renderExperimentLab(lastRec);
+  } else if (typeof updateConsole === "function") {
+    updateConsole();
   }
+}
 
-  if (wr.stage === 2) {
-    badge.textContent = `📈 Wave 2 • แนวโน้ม (${wr.nArch}/8 สมอง • แกน ${wr.variedActiveCount}/${wr.activeAxesCount})`;
-    badge.className = "badge amber";
-    const pills = wr.sortedByImportance.filter(p => p.isTrackActive).map(p => {
-      if (!p.isVaried) {
-        return `<span class="wr-trend-pill untested">⬜ ${escapeHtml(p.label)}: ยังไม่เคยเปลี่ยนค่า</span>`;
-      }
-      const bestLbl = p.bestProf ? p.fmt(p.bestProf.val) : "-";
-      const spanMs = p.effectSpan > 0 ? ` (-${p.effectSpan.toFixed(2)}s)` : "";
-      return `<span class="wr-trend-pill"><strong>${escapeHtml(p.label)}:</strong> โน้มเอียงไป ${escapeHtml(bestLbl)}${spanMs}</span>`;
-    }).join("");
-    content.innerHTML = `
-      ${waveBarHtml}
-      <div style="margin-bottom:7px;color:#FDE68A;">⚡ ปลดล็อกระยะที่ 2 — อีก <strong>${8 - wr.nArch} สมอง</strong> จะปลดล็อกเต็มระบบ กดทำตามป้าย <strong>🤖 Autopilot</strong> ด้านบนต่อได้เลย ระบบกำลังไล่เก็บแกนสีเทาให้ครบอัตโนมัติ:</div>
-      <div class="wr-trend-grid">${pills}</div>
-    `;
-    return;
-  }
-
-  // STAGE 3: FULL HIGH-CONFIDENCE WR ANALYTICS UNLOCKED (8+ ACTIVE ARCHIVED TRIALS)!
-  badge.textContent = `🏆 Wave 3 • ปลดล็อกเต็มระบบ (${wr.nArch} สมอง • แกน ${wr.variedActiveCount}/${wr.activeAxesCount})`;
-  badge.className = "badge green";
-
+function buildWrFullGridHtml(wr) {
   const impBarsHtml = wr.sortedByImportance.map((p, idx) => {
     const pct = p.importancePct;
     const barW = p.isVaried ? Math.max(4, pct) : 0;
@@ -1936,6 +1876,135 @@ function renderWrBrainAnalytics(r, bo) {
       </tr>
     `;
   }).join("");
+
+  return `
+    <div class="wr-full-grid">
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <strong style="font-size:0.76rem;color:var(--accent);">📊 อิทธิพลของแต่ละพารามิเตอร์ต่อเวลาต่อรอบ (fANOVA %)</strong>
+        ${impBarsHtml}
+      </div>
+      <div style="overflow-x:auto;">
+        <strong style="font-size:0.76rem;color:var(--accent);display:block;margin-bottom:5px;">🎯 ค่าที่เหมาะสมที่สุดรายพารามิเตอร์ (Sweet Spot • แยกวัดจริง vs คงที่)</strong>
+        <table style="font-size:0.74rem;">
+          <thead>
+            <tr><th>พารามิเตอร์</th><th>ค่าที่เคยเทสต์</th><th>ค่าเหมาะสม &amp; แหล่งที่มา</th><th>PB จริงดีสุด</th></tr>
+          </thead>
+          <tbody>${sweetRowsHtml}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function renderWrBrainAnalytics(r, bo) {
+  const box = document.getElementById("wrAnalyticsBox");
+  const badge = document.getElementById("wrUnlockBadge");
+  const prog = document.getElementById("wrProgFill");
+  const content = document.getElementById("wrAnalyticsContent");
+  const copyBtn = document.getElementById("copyWrAnalyticsBtn");
+  const prevBtn = document.getElementById("toggleWrPreviewBtn");
+  if (!box || !badge || !prog || !content) return;
+
+  const trackKey = `${(r && r.track && r.track.id) || "draft"}|${currentModel}`;
+  if (trackKey !== wrPreviewTrackKey) {
+    wrPreviewTrackKey = trackKey;
+    wrPreviewOpen = false;
+  }
+
+  const wr = computeWrBrainAnalytics(r, bo);
+  lastWrAnalytics = wr;
+
+  const pctProg = Math.min(100, Math.round((wr.nArch / 8) * 100));
+  prog.style.width = `${pctProg}%`;
+  box.classList.toggle("unlocked", wr.stage >= 3);
+  if (copyBtn) copyBtn.style.display = wr.stage >= 2 ? "inline-block" : "none";
+
+  const canPreview = wr.stage < 3 && wr.nArch >= 2;
+  if (!canPreview) wrPreviewOpen = false;
+  if (prevBtn) {
+    if (canPreview) {
+      prevBtn.style.display = "inline-block";
+      prevBtn.textContent = wrPreviewOpen
+        ? "🙈 ซ่อนผลวิเคราะห์เบื้องต้น"
+        : `👁️ ดูผลวิเคราะห์เบื้องต้น (${wr.nArch}/8)`;
+      prevBtn.classList.toggle("wr-preview-btn-on", wrPreviewOpen);
+    } else {
+      prevBtn.style.display = "none";
+      prevBtn.classList.remove("wr-preview-btn-on");
+    }
+  }
+
+  const fullGridHtml = buildWrFullGridHtml(wr);
+  const previewBlockHtml = (canPreview && wrPreviewOpen)
+    ? `
+      <div class="wr-preview-box">
+        <div class="wr-preview-head">
+          <strong>🧪 ผลวิเคราะห์เบื้องต้น (Preview • ${wr.nArch}/8 สมอง • ดูอย่างเดียว)</strong>
+          <span>กวาดแล้ว ${wr.variedActiveCount}/${wr.activeAxesCount} แกน • ตัวเลขยังขยับได้จนกว่าจะครบ 8 สมอง (ยังไม่สรุปการ์ด Consensus)</span>
+        </div>
+        ${fullGridHtml}
+      </div>
+    `
+    : "";
+
+  const w1Cls = wr.currentWave > 1 ? "done" : "active";
+  const w2Cls = wr.currentWave > 2 ? "done" : (wr.currentWave === 2 ? "active" : "");
+  const w3Cls = wr.currentWave === 3 ? "active" : "";
+  const waveBarHtml = `
+    <div class="wr-wave-bar">
+      <div class="wr-wave-step ${w1Cls}">
+        <strong>${wr.currentWave > 1 ? "✅" : "1️⃣"} Wave 1: ฐาน & มุมมอง (#1–3)</strong>
+        <span>วางแชมป์ฐาน + เช็ก FOV / Curve</span>
+      </div>
+      <div class="wr-wave-step ${w2Cls}">
+        <strong>${wr.currentWave > 2 ? "✅" : "2️⃣"} Wave 2: กวาดแกนให้ครบ (#4–7)</strong>
+        <span>เก็บแกนใช้งานจริง (${wr.variedActiveCount}/${wr.activeAxesCount}) ให้ครบ Hidden/Range</span>
+      </div>
+      <div class="wr-wave-step ${w3Cls}">
+        <strong>3️⃣ Wave 3: ยืนยัน WR (#8–10)</strong>
+        <span>A/B Δ1 ปิดจ๊อบ + รันยืนยัน Consensus</span>
+      </div>
+    </div>
+  `;
+
+  if (wr.stage === 1) {
+    badge.textContent = `⏳ Wave 1 • สะสม ${wr.nArch}/8 สมอง`;
+    badge.className = "badge neutral";
+    const missTxt = wr.untestedActiveLabels.length > 0
+      ? `<div style="margin-top:6px;"><strong>แกนใช้งานที่ยังไม่เคยลองเปลี่ยนค่า (${wr.untestedActiveLabels.length}/${wr.activeAxesCount} แกน):</strong> <span style="color:#94A3B8;">${escapeHtml(wr.untestedActiveLabels.join(", "))}</span></div>`
+      : "";
+    content.innerHTML = `
+      ${waveBarHtml}
+      <div>เก็บข้อมูลครบ <strong>5 สมอง</strong> จะเริ่มปลดล็อกแนวโน้มรายแกน และครบ <strong>8 สมอง</strong> จะปลดล็อก <strong>fANOVA + Verified Consensus WR Brain</strong> (ตอนนี้กวาดแกนใช้งานแล้ว <strong>${wr.variedActiveCount}/${wr.activeAxesCount}</strong> แกน • กดทำตามป้าย <strong>🤖 Autopilot</strong> ด้านบนได้เลย)</div>
+      ${missTxt}
+      ${previewBlockHtml}
+    `;
+    return;
+  }
+
+  if (wr.stage === 2) {
+    badge.textContent = `📈 Wave 2 • แนวโน้ม (${wr.nArch}/8 สมอง • แกน ${wr.variedActiveCount}/${wr.activeAxesCount})`;
+    badge.className = "badge amber";
+    const pills = wr.sortedByImportance.filter(p => p.isTrackActive).map(p => {
+      if (!p.isVaried) {
+        return `<span class="wr-trend-pill untested">⬜ ${escapeHtml(p.label)}: ยังไม่เคยเปลี่ยนค่า</span>`;
+      }
+      const bestLbl = p.bestProf ? p.fmt(p.bestProf.val) : "-";
+      const spanMs = p.effectSpan > 0 ? ` (-${p.effectSpan.toFixed(2)}s)` : "";
+      return `<span class="wr-trend-pill"><strong>${escapeHtml(p.label)}:</strong> โน้มเอียงไป ${escapeHtml(bestLbl)}${spanMs}</span>`;
+    }).join("");
+    content.innerHTML = `
+      ${waveBarHtml}
+      <div style="margin-bottom:7px;color:#FDE68A;">⚡ ปลดล็อกระยะที่ 2 — อีก <strong>${8 - wr.nArch} สมอง</strong> จะปลดล็อกเต็มระบบ กดทำตามป้าย <strong>🤖 Autopilot</strong> ด้านบนต่อได้เลย ระบบกำลังไล่เก็บแกนสีเทาให้ครบอัตโนมัติ:</div>
+      <div class="wr-trend-grid">${pills}</div>
+      ${previewBlockHtml}
+    `;
+    return;
+  }
+
+  // STAGE 3: FULL HIGH-CONFIDENCE WR ANALYTICS UNLOCKED (8+ ACTIVE ARCHIVED TRIALS)!
+  badge.textContent = `🏆 Wave 3 • ปลดล็อกเต็มระบบ (${wr.nArch} สมอง • แกน ${wr.variedActiveCount}/${wr.activeAxesCount})`;
+  badge.className = "badge green";
 
   let consensusHtml = "";
   if (wr.consensusWr) {
@@ -1989,21 +2058,7 @@ function renderWrBrainAnalytics(r, bo) {
   content.innerHTML = `
     ${waveBarHtml}
     ${consensusHtml}
-    <div class="wr-full-grid">
-      <div style="display:flex;flex-direction:column;gap:6px;">
-        <strong style="font-size:0.76rem;color:var(--accent);">📊 อิทธิพลของแต่ละพารามิเตอร์ต่อเวลาต่อรอบ (fANOVA %)</strong>
-        ${impBarsHtml}
-      </div>
-      <div style="overflow-x:auto;">
-        <strong style="font-size:0.76rem;color:var(--accent);display:block;margin-bottom:5px;">🎯 ค่าที่เหมาะสมที่สุดรายพารามิเตอร์ (Sweet Spot • แยกวัดจริง vs คงที่)</strong>
-        <table style="font-size:0.74rem;">
-          <thead>
-            <tr><th>พารามิเตอร์</th><th>ค่าที่เคยเทสต์</th><th>ค่าเหมาะสม &amp; แหล่งที่มา</th><th>PB จริงดีสุด</th></tr>
-          </thead>
-          <tbody>${sweetRowsHtml}</tbody>
-        </table>
-      </div>
-    </div>
+    ${fullGridHtml}
   `;
 }
 

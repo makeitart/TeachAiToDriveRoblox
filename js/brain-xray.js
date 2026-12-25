@@ -1,5 +1,5 @@
 // =========================================================================
-// js/brain-xray.js — Brain X-Ray Scanner (Release 3.6.3 • Image-First OCR + Dead-Ray Guard)
+// js/brain-xray.js — Brain X-Ray Scanner (Release 3.6.4 • Image-First OCR + Dead-Ray Guard)
 // 100% Optional & Independent from Live Tuning • Auto-Crop 2-Stage •
 // Circle Ring Detector • Slider-Bar Rays/Senses Split • Fixed-Order Sense
 // Subsequence Mapper • Luma-Drop + Tight-Band % Engine • 2-ROI OCR
