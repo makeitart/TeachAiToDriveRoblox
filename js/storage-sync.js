@@ -1,6 +1,6 @@
 // =========================================================================
 // js/storage-sync.js — Lossless JSON Center, Undo & GitHub Secret Gist Sync
-// Dante & Virgil AI Tuning Console (Release 3.6.4)
+// Dante & Virgil AI Tuning Console (Release 3.6.5)
 // =========================================================================
 
 // =========================================================================
@@ -792,7 +792,7 @@ function buildSyncPayload() {
   const draftTrials = loadTrialsForId("draft");
   if (draftTrials.length > 0) trialsMap["draft"] = draftTrials;
   return {
-    version: "3.6.4",
+    version: "3.6.5",
     exportedAt: new Date().toISOString(),
     userLevelPop: getUserLevelPop(),
     tracks,

@@ -1,6 +1,6 @@
 # 🏎️ Dante & Virgil — 16×16 Track Analyzer & AI Tuning Console
 
-> **Release 3.6.4** • เว็บแอพช่วยออกแบบ วิเคราะห์ฟิสิกส์สนาม และจูนพารามิเตอร์ AI ขับรถใน Roblox (รองรับทั้ง **Virgil** เฉพาะสนาม และ **Dante** ข้ามสนาม) ทำงานแบบ Vanilla HTML/CSS/JS 100% ไม่ต้องติดตั้ง Build Tool
+> **Release 3.6.5** • เว็บแอพช่วยออกแบบ วิเคราะห์ฟิสิกส์สนาม และจูนพารามิเตอร์ AI ขับรถใน Roblox (รองรับทั้ง **Virgil** เฉพาะสนาม และ **Dante** ข้ามสนาม) ทำงานแบบ Vanilla HTML/CSS/JS 100% ไม่ต้องติดตั้ง Build Tool
 
 ---
 
@@ -24,7 +24,7 @@
 
 ### 3. 🧪 Brain Lab, Bayesian Optimizer & Brain X-Ray
 * **Autopilot DOE Brain Optimizer (1-Card • 9D ARD GP + EI + TPE):** ระบบตัดสินใจแบบป้ายเดียวจบ (ตัด Human Choice Noise) วางแผนการทดลองอัตโนมัติในกรอบ 10 รอบ (วางฐาน → กวาดแกน Δ1 จนครบทุกแกนพร้อม X-Ray แซงคิว → ยืนยัน Consensus WR Brain → รันซ้ำหา Seed)
-* **WR Brain Analytics (fANOVA), Preview & Trial Inspector:** มีปุ่ม **👁️ ดูผลวิเคราะห์เบื้องต้น** (โหมดดูอย่างเดียวตั้งแต่สมองที่ 2–7) และเมื่อสะสมครบ 8+ สมอง จะปลดล็อกเต็มระบบพร้อม **Verified Consensus WR Brain** และหน้าต่าง **🔍 ดูรายละเอียดสมองในคลัง** (Data Utilization Audit, กราฟ X-Ray, Sparkline, Run Logs & Raw JSON)
+* **WR Brain Analytics (fANOVA), Preview & Trial Inspector:** มีปุ่ม **👁️ ดูผลวิเคราะห์เบื้องต้น** (โหมดดูอย่างเดียวครบทุกส่วนทั้ง Draft Consensus + fANOVA + Sweet Spot ตั้งแต่สมองที่ 2–7) และเมื่อสะสมครบ 8+ สมอง จะปลดล็อกเต็มระบบพร้อม **Verified Consensus WR Brain** และหน้าต่าง **🔍 ดูรายละเอียดสมองในคลัง** (Data Utilization Audit, กราฟ X-Ray, Sparkline, Run Logs & Raw JSON)
 * **🩻 Brain X-Ray Scanner (Optional 100%):** วางภาพแคปผังสมองจากเกม (`Browse`, ลากวาง หรือ `Ctrl+V`) เพื่อ Auto-Crop 2 ขั้นตอน, รวมวงกลมกลวงที่โดนเส้นพาดขาด (Hollow-Ring Merge), แยก Rays/Senses อัตโนมัติ, ตรวจจับ Ray ดับ/ซ้ำซ้อน (`deadRays` < 15% ทั้งภาพใหม่และย้อนหลัง), วัด % การทำงานของโหนดด้วย Luma-Drop และอ่านข้อความด้วย Lazy-load Tesseract 2-ROI OCR
 
 ### 4. 🧠 Dante Hub (Multi-Track Portfolio)
@@ -53,7 +53,7 @@
 
 ---
 
-## 📁 โครงสร้างโปรเจกต์ (Release 3.6.4)
+## 📁 โครงสร้างโปรเจกต์ (Release 3.6.5)
 
 ```text
 .

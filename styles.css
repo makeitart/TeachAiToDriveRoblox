@@ -1,4 +1,4 @@
-/* Dante & Virgil — 16×16 Track Analyzer & AI Tuning Console (Release 3.6.4) */
+/* Dante & Virgil — 16×16 Track Analyzer & AI Tuning Console (Release 3.6.5) */
 
 :root {
   --bg: #0F172A;
@@ -3099,7 +3099,7 @@ th { color: var(--muted); font-weight: 700; font-size: 0.74rem; }
   border-top: 1px dashed rgba(148, 163, 184, 0.25);
 }
 
-/* Release 3.6.4 — Collapsible Pre-8 WR Analytics Preview (Option A: Read-Only fANOVA + Sweet Spot) */
+/* Release 3.6.5 — Collapsible Pre-8 WR Analytics Full Preview (Option B: Read-Only Draft Consensus + fANOVA + Sweet Spot) */
 .wr-preview-btn-on {
   border-color: rgba(56, 189, 248, 0.65) !important;
   background: rgba(56, 189, 248, 0.16) !important;
@@ -3129,4 +3129,16 @@ th { color: var(--muted); font-weight: 700; font-size: 0.74rem; }
 .wr-preview-head strong {
   color: #7DD3FC;
   font-size: 0.76rem;
+}
+
+.wr-consensus-card.is-draft {
+  background: rgba(56, 189, 248, 0.08);
+  border: 1.5px dashed rgba(56, 189, 248, 0.52);
+}
+.wr-draft-lock-note {
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.25);
+  font-size: 0.71rem;
+  color: #94A3B8;
 }

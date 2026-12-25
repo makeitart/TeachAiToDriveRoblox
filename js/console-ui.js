@@ -1,6 +1,6 @@
 // =========================================================================
 // js/console-ui.js — Live Tuning DOM, Coach Loop UI, Run Logs & Reports
-// Dante & Virgil AI Tuning Console (Release 3.6.4)
+// Dante & Virgil AI Tuning Console (Release 3.6.5)
 // =========================================================================
 
 function renderObsUi() {

@@ -1,6 +1,6 @@
 // =========================================================================
 // js/brain-lab.js — Bayesian GP+EI Brain Optimizer & WR Analytics (fANOVA)
-// Dante & Virgil AI Tuning Console (Release 3.6.4)
+// Dante & Virgil AI Tuning Console (Release 3.6.5)
 // =========================================================================
 
 
@@ -274,7 +274,7 @@ function buildLiveActiveTrialPreview(r) {
   };
 }
 
-// Release 3.6.4: Retroactive Dead-Ray helper (works on both fresh & previously archived trials!)
+// Release 3.6.5: Retroactive Dead-Ray helper (works on both fresh & previously archived trials!)
 function getXrayDeadRaysSafe(x) {
   if (typeof getDeadRaysFromXray === "function") return getDeadRaysFromXray(x);
   if (!x) return [];
@@ -1584,7 +1584,7 @@ function computeWrBrainAnalytics(r, bo) {
   let consensusWr = null;
   let experimentalChallenger = null;
 
-  if (stage >= 3 && bo && bo.priorMean && bo.predictGP) {
+  if ((stage >= 3 || nArch >= 2) && bo && bo.priorMean && bo.predictGP) {
     const d = domains;
     const testedBySig = new Map();
     timedArch.forEach(tr => {
@@ -1702,6 +1702,11 @@ function computeWrBrainAnalytics(r, bo) {
       const hlStat = statByKey.hiddenKey;
       const hlVaried = !!(hlStat && hlStat.isVaried);
 
+      if (stage < 3) {
+        const draftCap = nArch < 5 ? 50 : 68;
+        rawConf = Math.min(rawConf, draftCap);
+        capReasons.push(`เก็บข้อมูลเพิ่งได้ ${nArch}/8 สมอง (โหมดดูเบื้องต้น)`);
+      }
       if (variedActiveParams.length < Math.min(4, activeParams.length)) {
         rawConf = Math.min(rawConf, 55);
         capReasons.push(`เปลี่ยนค่าไปแค่ ${variedActiveParams.length}/${activeParams.length} แกนใช้งาน`);
@@ -1729,10 +1734,12 @@ function computeWrBrainAnalytics(r, bo) {
         confidencePct,
         capReasons,
         lockedAxes,
-        activeCovRatio
+        activeCovRatio,
+        isDraft: stage < 3
       };
 
-      // Check unconstrained global argmin ONLY as a separate optional Experimental Challenger (never mixed into Verified Consensus!)
+      // Check unconstrained global argmin ONLY as a separate optional Experimental Challenger (compute when Stage 3 or Preview is open)
+      if (stage >= 3 || wrPreviewOpen) {
       const fullDoms = {
         rays: d.rays || [anchorB.rays],
         fov: d.fov || [anchorB.fov],
@@ -1750,6 +1757,7 @@ function computeWrBrainAnalytics(r, bo) {
         if (brainSigKey(uTop.brain) !== brainSigKey(top1.brain) && (top1.mu - uTop.mu) >= 0.005) {
           experimentalChallenger = uTop;
         }
+      }
       }
     }
   }
@@ -1773,7 +1781,7 @@ function computeWrBrainAnalytics(r, bo) {
 }
 
 function applyUltimateWrBrain() {
-  if (!lastWrAnalytics || !lastWrAnalytics.consensusWr) return;
+  if (!lastWrAnalytics || !lastWrAnalytics.consensusWr || lastWrAnalytics.stage < 3) return;
   const b = lastWrAnalytics.consensusWr.brain;
   applyBrainSpecToConsole(b, `🏆 โหลดสุดยอดสมอง WR ที่ยืนยันแล้ว (${b.weights}w • ${b.hiddenLabel}) เข้าช่องสมองใช้จริงแล้ว!`);
   switchView("console");
@@ -1781,7 +1789,7 @@ function applyUltimateWrBrain() {
 }
 
 function applyExperimentalWrBrain() {
-  if (!lastWrAnalytics || !lastWrAnalytics.experimentalChallenger) return;
+  if (!lastWrAnalytics || !lastWrAnalytics.experimentalChallenger || lastWrAnalytics.stage < 3) return;
   const b = lastWrAnalytics.experimentalChallenger.brain;
   applyBrainSpecToConsole(b, `🧪 โหลดสูตรทดลองนอกกรอบ (${b.weights}w • ${b.hiddenLabel}) ไปเทสต์แล้ว!`);
   switchView("console");
@@ -1809,7 +1817,7 @@ function copyWrAnalyticsReport() {
     const c = wr.consensusWr;
     lines.push(
       "",
-      `#### 🏆 Verified Consensus WR Brain (Confidence ${c.confidencePct}% • Strict Hidden Lock):`,
+      `#### ${c.isDraft ? "🧪 Draft Consensus WR Brain (Preview" : "🏆 Verified Consensus WR Brain ("} • Confidence ${c.confidencePct}% • Strict Hidden Lock):`,
       `- ${formatBrainLine(c.brain)}`,
       `- Predicted WR: ${fmtTime(c.mu)} ± ${c.std.toFixed(2)}s${c.testedMatch ? ` (เคยลองแล้วได้ ${fmtTime(c.testedMatch.pb)})` : " (ยังไม่เคยลองจริง!)"}`
     );
@@ -1896,6 +1904,69 @@ function buildWrFullGridHtml(wr) {
   `;
 }
 
+function buildWrConsensusCardHtml(wr, isPreviewMode) {
+  if (!wr || !wr.consensusWr) return "";
+  const c = wr.consensusWr;
+  const b = c.brain;
+  const sTxt = formatSensesStr(b, "spaced");
+  const confBadgeCls = c.confidencePct >= 80 ? "badge green" : (c.confidencePct >= 65 ? "badge amber" : "badge red");
+  const matchNote = c.testedMatch
+    ? `✅ สเปกนี้เคยรันจริงแล้วทำได้ <strong>${fmtTime(c.testedMatch.pb)}</strong> (${isPreviewMode ? "แนวโน้มเบื้องต้นจาก 9D GP" : "ยืนยันโดย Strict Consensus + GP/TPE"})`
+    : `✨ สเปกนี้ประกอบในกรอบที่ยืนยันแล้ว (ล็อก Hidden Layer + แกนคงที่) — <strong>${isPreviewMode ? "ยังไม่เคยรันจริง (รอเก็บครบ 8 สมอง)" : "รันยืนยัน 1 รอบเพื่อปลดล็อกความมั่นใจเต็ม!"}</strong>`;
+  const capNote = (c.capReasons && c.capReasons.length > 0)
+    ? `<div class="wr-conf-note">🎯 <strong>เหตุผลที่ความมั่นใจอยู่ที่ ${c.confidencePct}%:</strong> ${escapeHtml(c.capReasons.join(" • "))}</div>`
+    : "";
+  const rngNote = c.rngTie
+    ? `<div style="font-size:0.71rem;color:#FDE68A;">🎲 <strong>Seed Replication Tip:</strong> อันดับ 1–2 ห่างกันไม่เกิน 0.015s (โซน RNG)${c.xrayTieBreakerUsed ? " • <strong>🩻 X-Ray Tie-Breaker เลือกตัวที่โครงสร้างสมองคลีนกว่าให้แล้ว</strong>" : ""} — แนะนำรันสเปกนี้ซ้ำ 2–3 Seed ใหม่เพื่อทุบ WR</div>`
+    : "";
+
+  let expHtml = "";
+  if (wr.experimentalChallenger) {
+    const ex = wr.experimentalChallenger;
+    const eb = ex.brain;
+    const expBtnHtml = isPreviewMode
+      ? `<span style="font-size:0.66rem;color:#C4B5FD;margin-left:6px;">(ดูอย่างเดียว)</span>`
+      : `<button type="button" class="secondary" style="padding:2px 8px;font-size:0.68rem;margin-left:6px;" onclick="applyExperimentalWrBrain()">ลองสูตรนอกกรอบ</button>`;
+    expHtml = `
+      <div class="wr-exp-hint">
+        🧪 <strong>สูตรทดลองนอกกรอบ (Unverified Extrapolation):</strong> ${eb.rays}R • FOV ${eb.fov}° • Range ${eb.range} • C${eb.curvePreview} • ${escapeHtml(formatSensesStr(eb))} • ${escapeHtml(eb.hiddenLabel)} (~${eb.weights}w) → เดา ${fmtTime(ex.mu)} ± ${ex.std.toFixed(2)}s
+        ${expBtnHtml}
+      </div>
+    `;
+  }
+
+  const cardTitle = isPreviewMode
+    ? `👑 สุดยอดสมอง WR เบื้องต้น (Draft Consensus • ดูอย่างเดียว)`
+    : `👑 สุดยอดสมอง WR ประจำสนาม (Strict Verified Consensus)`;
+  const footHtml = isPreviewMode
+    ? `<div class="wr-draft-lock-note">🔒 โหมดดูอย่างเดียว — ปุ่มโหลดสเปกจะปลดล็อกเมื่อเก็บครบ 8 สมอง (ตอนนี้ทำตามป้าย <strong>🤖 Autopilot</strong> ด้านบนได้เลย)</div>`
+    : `
+      <div class="btn-row" style="margin-top:2px;">
+        <button type="button" class="primary" style="padding:5px 12px;font-size:0.75rem;" onclick="applyUltimateWrBrain()">⚡ โหลดสุดยอดสมอง WR นี้ไปรัน</button>
+        <button type="button" class="secondary" style="padding:5px 10px;font-size:0.73rem;" onclick="copyWrAnalyticsReport()">📋 ก๊อปสรุป WR Analytics</button>
+      </div>
+    `;
+
+  return `
+    <div class="wr-consensus-card ${isPreviewMode ? "is-draft" : ""}">
+      <div class="card-header">
+        <strong style="color:${isPreviewMode ? "#7DD3FC" : "#6EE7B7"};font-size:0.86rem;">${cardTitle}</strong>
+        <span class="${confBadgeCls}">ความมั่นใจ ${c.confidencePct}% • ~${b.weights}w</span>
+      </div>
+      <div style="font-size:0.82rem;color:#F8FAFC;font-weight:800;">
+        ${b.rays} Rays • FOV ${b.fov}° • Range ${b.range} studs • Curve ${b.curvePreview} • Senses: ${escapeHtml(sTxt)} • ${escapeHtml(b.hiddenLabel)}
+      </div>
+      <div style="font-size:0.75rem;color:${isPreviewMode ? "#BAE6FD" : "#A7F3D0"};">
+        เวลาพยากรณ์: <strong>${fmtTime(c.mu)} ± ${c.std.toFixed(2)}s</strong> • ${matchNote}
+      </div>
+      ${capNote}
+      ${rngNote}
+      ${expHtml}
+      ${footHtml}
+    </div>
+  `;
+}
+
 function renderWrBrainAnalytics(r, bo) {
   const box = document.getElementById("wrAnalyticsBox");
   const badge = document.getElementById("wrUnlockBadge");
@@ -1939,9 +2010,10 @@ function renderWrBrainAnalytics(r, bo) {
     ? `
       <div class="wr-preview-box">
         <div class="wr-preview-head">
-          <strong>🧪 ผลวิเคราะห์เบื้องต้น (Preview • ${wr.nArch}/8 สมอง • ดูอย่างเดียว)</strong>
-          <span>กวาดแล้ว ${wr.variedActiveCount}/${wr.activeAxesCount} แกน • ตัวเลขยังขยับได้จนกว่าจะครบ 8 สมอง (ยังไม่สรุปการ์ด Consensus)</span>
+          <strong>🧪 ผลวิเคราะห์เบื้องต้น (Full Preview • ${wr.nArch}/8 สมอง • ดูอย่างเดียว)</strong>
+          <span>กวาดแล้ว ${wr.variedActiveCount}/${wr.activeAxesCount} แกน • แสดงครบทุกส่วนเหมือนหลังครบ 8 สมอง (ตัวเลขยังขยับได้)</span>
         </div>
+        ${buildWrConsensusCardHtml(wr, true)}
         ${fullGridHtml}
       </div>
     `
@@ -2006,58 +2078,9 @@ function renderWrBrainAnalytics(r, bo) {
   badge.textContent = `🏆 Wave 3 • ปลดล็อกเต็มระบบ (${wr.nArch} สมอง • แกน ${wr.variedActiveCount}/${wr.activeAxesCount})`;
   badge.className = "badge green";
 
-  let consensusHtml = "";
-  if (wr.consensusWr) {
-    const c = wr.consensusWr;
-    const b = c.brain;
-    const sTxt = formatSensesStr(b, "spaced");
-    const confBadgeCls = c.confidencePct >= 80 ? "badge green" : (c.confidencePct >= 65 ? "badge amber" : "badge red");
-    const matchNote = c.testedMatch
-      ? `✅ สเปกนี้เคยรันจริงแล้วทำได้ <strong>${fmtTime(c.testedMatch.pb)}</strong> (ยืนยันโดย Strict Consensus + GP/TPE)`
-      : `✨ สเปกนี้ประกอบในกรอบที่ยืนยันแล้ว (ล็อก Hidden Layer + แกนคงที่) — <strong>รันยืนยัน 1 รอบเพื่อปลดล็อกความมั่นใจเต็ม!</strong>`;
-    const capNote = (c.capReasons && c.capReasons.length > 0)
-      ? `<div class="wr-conf-note">🎯 <strong>เหตุผลที่ความมั่นใจอยู่ที่ ${c.confidencePct}%:</strong> ${escapeHtml(c.capReasons.join(" • "))}</div>`
-      : "";
-    const rngNote = c.rngTie
-      ? `<div style="font-size:0.71rem;color:#FDE68A;">🎲 <strong>Seed Replication Tip:</strong> อันดับ 1–2 ห่างกันไม่เกิน 0.015s (โซน RNG)${c.xrayTieBreakerUsed ? " • <strong>🩻 X-Ray Tie-Breaker เลือกตัวที่โครงสร้างสมองคลีนกว่าให้แล้ว</strong>" : ""} — แนะนำรันสเปกนี้ซ้ำ 2–3 Seed ใหม่เพื่อทุบ WR</div>`
-      : "";
-    let expHtml = "";
-    if (wr.experimentalChallenger) {
-      const ex = wr.experimentalChallenger;
-      const eb = ex.brain;
-      expHtml = `
-        <div class="wr-exp-hint">
-          🧪 <strong>สูตรทดลองนอกกรอบ (Unverified Extrapolation):</strong> ${eb.rays}R • FOV ${eb.fov}° • Range ${eb.range} • C${eb.curvePreview} • ${escapeHtml(formatSensesStr(eb))} • ${escapeHtml(eb.hiddenLabel)} (~${eb.weights}w) → เดา ${fmtTime(ex.mu)} ± ${ex.std.toFixed(2)}s
-          <button type="button" class="secondary" style="padding:2px 8px;font-size:0.68rem;margin-left:6px;" onclick="applyExperimentalWrBrain()">ลองสูตรนอกกรอบ</button>
-        </div>
-      `;
-    }
-    consensusHtml = `
-      <div class="wr-consensus-card">
-        <div class="card-header">
-          <strong style="color:#6EE7B7;font-size:0.86rem;">👑 สุดยอดสมอง WR ประจำสนาม (Strict Verified Consensus)</strong>
-          <span class="${confBadgeCls}">ความมั่นใจ ${c.confidencePct}% • ~${b.weights}w</span>
-        </div>
-        <div style="font-size:0.82rem;color:#F8FAFC;font-weight:800;">
-          ${b.rays} Rays • FOV ${b.fov}° • Range ${b.range} studs • Curve ${b.curvePreview} • Senses: ${escapeHtml(sTxt)} • ${escapeHtml(b.hiddenLabel)}
-        </div>
-        <div style="font-size:0.75rem;color:#A7F3D0;">
-          เวลาพยากรณ์: <strong>${fmtTime(c.mu)} ± ${c.std.toFixed(2)}s</strong> • ${matchNote}
-        </div>
-        ${capNote}
-        ${rngNote}
-        ${expHtml}
-        <div class="btn-row" style="margin-top:2px;">
-          <button type="button" class="primary" style="padding:5px 12px;font-size:0.75rem;" onclick="applyUltimateWrBrain()">⚡ โหลดสุดยอดสมอง WR นี้ไปรัน</button>
-          <button type="button" class="secondary" style="padding:5px 10px;font-size:0.73rem;" onclick="copyWrAnalyticsReport()">📋 ก๊อปสรุป WR Analytics</button>
-        </div>
-      </div>
-    `;
-  }
-
   content.innerHTML = `
     ${waveBarHtml}
-    ${consensusHtml}
+    ${buildWrConsensusCardHtml(wr, false)}
     ${fullGridHtml}
   `;
 }

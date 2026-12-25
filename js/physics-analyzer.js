@@ -1,6 +1,6 @@
 // =========================================================================
 // js/physics-analyzer.js — Track Geometry Transform, 1D Physics & Virgil Spec
-// Dante & Virgil AI Tuning Console (Release 3.6.4)
+// Dante & Virgil AI Tuning Console (Release 3.6.5)
 // =========================================================================
 
 function transformPiece(ptype, gx, gy, rot) {

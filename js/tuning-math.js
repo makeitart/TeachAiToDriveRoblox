@@ -1,6 +1,6 @@
 // =========================================================================
 // js/tuning-math.js — Coach State, Closed-Loop Feedback, Phase Math & Opt
-// Dante & Virgil AI Tuning Console (Release 3.6.4)
+// Dante & Virgil AI Tuning Console (Release 3.6.5)
 // =========================================================================
 
 let currentModel = "Virgil";
