@@ -1,6 +1,6 @@
 // =========================================================================
 // js/brain-lab.js — Bayesian GP+EI Brain Optimizer & WR Analytics (fANOVA)
-// Dante & Virgil AI Tuning Console (Release 3.6.6)
+// Dante & Virgil AI Tuning Console (Release 3.6.7)
 // =========================================================================
 
 
@@ -754,7 +754,8 @@ function runBayesianBrainOptimizer(r) {
                       const mu = priorMean(cb) + gpP.muR;
                       const tpeS = tpeModel ? tpeModel.score(cb) : 0;
                       const testedMatch = testedSigMap.get(s) || null;
-                      const extrapPen = testedMatch ? 0 : Math.min(0.004, gpP.std * 0.15);
+                      // Release 3.6.7: Conservative LCB penalty (0.50*std, uncapped) prevents GP from chasing RNG-level edge extrapolations
+                      const extrapPen = testedMatch ? 0 : (gpP.std * 0.50);
                       const obj = mu + extrapPen - Math.max(-0.006, Math.min(0.006, tpeS * 0.0022));
                       strictCands.push({ brain: cb, mu, std: gpP.std, obj, testedMatch });
                     }
@@ -769,8 +770,8 @@ function runBayesianBrainOptimizer(r) {
     strictCands.sort((a, b) => a.obj - b.obj);
     const consensusTop = strictCands[0] || null;
 
-    // 2A. If Strict Consensus WR Brain has NOT been tested yet -> Prescribe Consensus Verification immediately!
-    if (consensusTop && !consensusTop.testedMatch && !testedSigs.has(brainSigKey(consensusTop.brain))) {
+    // 2A. If Strict Consensus WR Brain has NOT been tested yet AND predicts a meaningful gain (>= 0.015s outside RNG noise) -> Prescribe Consensus Verification!
+    if (consensusTop && !consensusTop.testedMatch && !testedSigs.has(brainSigKey(consensusTop.brain)) && (bestPb - consensusTop.mu) >= 0.015) {
       const matchCand = cands.find(c => brainSigKey(c.brain) === brainSigKey(consensusTop.brain));
       if (matchCand) {
         const stepNum = effectiveDoneCount + 1;
@@ -827,7 +828,7 @@ function runBayesianBrainOptimizer(r) {
         const bestAll = tightPool.length > 0 ? [...tightPool].sort((a, b) => (b.pWin - a.pWin) || (b.ei - a.ei))[0] : null;
         const bestD1 = tightD1.length > 0 ? [...tightD1].sort((a, b) => (b.pWin - a.pWin) || (b.ei - a.ei))[0] : bestAll;
         const chosenTight = (bestAll && bestD1 && (bestAll.pWin - bestD1.pWin <= 1.5)) ? bestD1 : bestAll;
-        if (chosenTight && chosenTight.pWin >= 35) {
+        if (chosenTight && chosenTight.pWin >= 45 && (bestPb - chosenTight.mu) >= 0.010) {
           heroPick = {
             ...chosenTight,
             role: `🔬 ขั้นที่ ${stepNum}/${budgetTrials}: ขัดละเอียดใกล้แชมป์ (Local Δ${chosenTight.diffCount})`,
@@ -1527,7 +1528,7 @@ function computeWrBrainAnalytics(r, bo) {
       sweetSource = "verified";
     } else if (valueProfiles.length > 0) {
       const globalBest = [...valueProfiles].sort((a, b) => a.predMean - b.predMean)[0];
-      if (stage >= 3 && globalBest && testedBestProf && globalBest.obsCount === 0 && (testedBestProf.predMean - globalBest.predMean) >= 0.004) {
+      if (stage >= 3 && globalBest && testedBestProf && globalBest.obsCount === 0 && (testedBestProf.predMean - globalBest.predMean) >= Math.max(0.012, globalBest.predStd * 0.50)) {
         bestProf = globalBest;
         sweetSource = "extrapolated";
       } else {
@@ -1637,9 +1638,9 @@ function computeWrBrainAnalytics(r, bo) {
                         const mu = bo.priorMean(cb) + gpPred.muR;
                         const std = gpPred.std;
                         const tpeScore = bo.tpeModel ? bo.tpeModel.score(cb) : 0;
-                        // Gentle TPE pull (max ±0.006s) + tiny conservatism penalty for untested extrapolation
+                        // Release 3.6.7: Gentle TPE pull (max ±0.006s) + Conservative LCB penalty (0.50*std) for untested extrapolation
                         const testedMatch = testedBySig.get(sig) || null;
-                        const extrapPen = testedMatch ? 0 : Math.min(0.004, std * 0.15);
+                        const extrapPen = testedMatch ? 0 : (std * 0.50);
                         const consensusObj = mu + extrapPen - Math.max(-0.006, Math.min(0.006, tpeScore * 0.0022));
                         arr.push({ brain: cb, mu, std, tpeScore, consensusObj, testedMatch });
                       }

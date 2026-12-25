@@ -1,4 +1,4 @@
-# Dante & Virgil — AI Tuning Console Architecture (Release 3.6.6)
+# Dante & Virgil — AI Tuning Console Architecture (Release 3.6.7)
 
 > **Purpose:** Compact project map for fast maintenance and AI-assisted edits.  
 > In future chats, attach **`ARCHITECTURE.md` + only the 1–2 relevant files** instead of the whole repository.
