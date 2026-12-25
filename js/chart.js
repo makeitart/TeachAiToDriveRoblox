@@ -1,6 +1,6 @@
 // =========================================================================
 // js/chart.js — 380px 4-Medal Broken-Axis & WR-Zoom SVG Progress Chart
-// Dante & Virgil AI Tuning Console (Release 3.6.2)
+// Dante & Virgil AI Tuning Console (Release 3.6.3)
 // =========================================================================
 
 

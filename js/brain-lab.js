@@ -1,6 +1,6 @@
 // =========================================================================
 // js/brain-lab.js — Bayesian GP+EI Brain Optimizer & WR Analytics (fANOVA)
-// Dante & Virgil AI Tuning Console (Release 3.6.2)
+// Dante & Virgil AI Tuning Console (Release 3.6.3)
 // =========================================================================
 
 
@@ -274,7 +274,7 @@ function buildLiveActiveTrialPreview(r) {
   };
 }
 
-// Release 3.6.2: Retroactive Dead-Ray helper (works on both fresh & previously archived trials!)
+// Release 3.6.3: Retroactive Dead-Ray helper (works on both fresh & previously archived trials!)
 function getXrayDeadRaysSafe(x) {
   if (typeof getDeadRaysFromXray === "function") return getDeadRaysFromXray(x);
   if (!x) return [];
@@ -461,6 +461,12 @@ function runBayesianBrainOptimizer(r) {
     hlKeys = Array.from(new Set([rec.hiddenKey, anchorBrain.hiddenKey, "12", "12,8", "16,10"]));
   }
 
+  // Hoist eligible Champion/Active X-Ray once for both EI boost and Autopilot DOE decisions
+  const refXray = (typeof hasPendingXrayData === "function" && hasPendingXrayData() && typeof isXrayEligibleForLab === "function" && isXrayEligibleForLab(pendingBrainXray, anchorBrain))
+    ? pendingBrainXray
+    : ((bestTrial && bestTrial.xray && typeof isXrayEligibleForLab === "function" && isXrayEligibleForLab(bestTrial.xray, anchorBrain)) ? bestTrial.xray : null);
+  const refDeadRays = refXray ? getXrayDeadRaysSafe(refXray) : [];
+
   const cands = [];
   const seenC = new Set();
 
@@ -497,10 +503,7 @@ function runBayesianBrainOptimizer(r) {
                       const tpeMult = Math.max(0.78, Math.min(1.28, 1 + 0.10 * tpeLogR));
                       ei *= tpeMult;
                     }
-                    // Release 3.5.3: Optional Brain X-Ray Soft Priority Boost (strict brainSig + confidence >= 0.5 gate; never alters GP PB/mu!)
-                    const refXray = (typeof hasPendingXrayData === "function" && hasPendingXrayData() && typeof isXrayEligibleForLab === "function" && isXrayEligibleForLab(pendingBrainXray, anchorBrain))
-                      ? pendingBrainXray
-                      : ((bestTrial && bestTrial.xray && typeof isXrayEligibleForLab === "function" && isXrayEligibleForLab(bestTrial.xray, anchorBrain)) ? bestTrial.xray : null);
+                    // Release 3.5.3+3.6.3: Optional Brain X-Ray Soft Priority Boost (strict brainSig + confidence >= 0.5 gate; never alters GP PB/mu!)
                     if (refXray) {
                       const confScale = Math.min(1, Math.max(0.5, Number(refXray.confidence) || 0.7));
                       const aHL = keyToHiddenLayers(anchorBrain.hiddenKey).reduce((s, v) => s + v, 0);
@@ -508,8 +511,7 @@ function runBayesianBrainOptimizer(r) {
                       if (refXray.hiddenState === "dead" && cHL < aHL) ei *= (1 + 0.22 * confScale);
                       if (refXray.hiddenState === "hot" && cHL > aHL) ei *= (1 + 0.22 * confScale);
                       if (refXray.outerRays === "dim" && (candBrain.rays < anchorBrain.rays || candBrain.fov !== anchorBrain.fov)) ei *= (1 + 0.15 * confScale);
-                      const deadRays = getXrayDeadRaysSafe(refXray);
-                      if (deadRays.length > 0 && candBrain.rays < anchorBrain.rays) ei *= (1 + Math.min(0.28, 0.16 + 0.06 * (deadRays.length - 1)) * confScale);
+                      if (refDeadRays.length > 0 && candBrain.rays < anchorBrain.rays) ei *= (1 + Math.min(0.28, 0.16 + 0.06 * (refDeadRays.length - 1)) * confScale);
                       if (Array.isArray(refXray.weakSenses)) {
                         for (const wk of refXray.weakSenses) {
                           if (wk === "curvePreview" && candBrain.curvePreview < anchorBrain.curvePreview) ei *= (1 + 0.20 * confScale);
@@ -547,116 +549,335 @@ function runBayesianBrainOptimizer(r) {
     }
   }
 
-  if (cands.length === 0) {
-    return { nTrials: archivedTrials.length, excludedCnt, nTotalPoints: nTr, hasLivePreview: !!liveTrial, liveTrial, bestPb, saturatedCnt, earlyStopCnt, mode: nTr > 0 ? "gp" : "prior", picks: [] };
+  // =========================================================================
+  // RELEASE 3.6.3: SINGLE-CARD AUTOPILOT DOE ENGINE (ZERO HUMAN CHOICE NOISE)
+  // Guaranteed 10-Trial Protocol:
+  //   1) Baseline Anchor -> 2) Full Δ1 Active-Axis Screening (X-Ray Priority)
+  //   3) Strict Consensus Verify / Tight Local Polish -> 4) Mission Complete
+  // =========================================================================
+  const domainMapLocal = {
+    rays: rayOpts, fov: fovOpts, range: rangeOpts, curvePreview: crvOpts,
+    speed: spdOpts, steering: steOpts, slip: slpOpts, trackPos: uniqPosOpts, hiddenKey: hlKeys
+  };
+  const basePriority = ["fov", "curvePreview", "rays", "hiddenKey", "steering", "speed", "range", "trackPos", "slip"];
+  const axisLabelsShort = {
+    fov: "FOV", curvePreview: "Curve", rays: "Rays", hiddenKey: "Hidden Layers",
+    steering: "Steering", speed: "Speed", range: "Range", trackPos: "TrackPos", slip: "Slip"
+  };
+  const axisToChangedKey = { curvePreview: "curve", hiddenKey: "hidden" };
+  const normAxisVal = (ax, b) => {
+    const v = b[ax];
+    return (ax === "speed" || ax === "steering" || ax === "slip" || ax === "trackPos") ? !!v : (ax === "hiddenKey" ? (v || "direct") : Number(v));
+  };
+
+  const activeAxes = basePriority.filter(ax => (domainMapLocal[ax] || []).length >= 2);
+  const archivedTimed = timedTrials.filter(t => !t.isLivePreview);
+  const axisChecklist = activeAxes.map(ax => {
+    const archVals = new Set(archivedTimed.map(t => normAxisVal(ax, t.brain)));
+    const allVals = new Set(timedTrials.map(t => normAxisVal(ax, t.brain)));
+    const done = archVals.size >= 2;
+    const inProgress = !done && allVals.size >= 2;
+    return { key: ax, label: axisLabelsShort[ax] || ax, done, inProgress };
+  });
+  const coveredArchivedCount = axisChecklist.filter(x => x.done).length;
+  const coveredTotalCount = axisChecklist.filter(x => x.done || x.inProgress).length;
+  const budgetTrials = Math.min(10, Math.max(6, activeAxes.length + 3));
+  const effectiveDoneCount = archivedTimed.length + ((liveTrial && liveTrial.pb > 0) ? 1 : 0);
+
+  // Dynamic X-Ray-aware screening order: urgent X-Ray bottlenecks jump straight to the front!
+  const xrayUrgentAxes = [];
+  if (refXray) {
+    if (refXray.hiddenState === "hot" || refXray.hiddenState === "dead") xrayUrgentAxes.push("hiddenKey");
+    if (refDeadRays.length > 0 || refXray.outerRays === "dim") xrayUrgentAxes.push("rays");
+    if (Array.isArray(refXray.weakSenses)) {
+      refXray.weakSenses.forEach(wk => { if (activeAxes.includes(wk)) xrayUrgentAxes.push(wk); });
+    }
+  }
+  const dynamicPriority = Array.from(new Set([...xrayUrgentAxes.filter(ax => activeAxes.includes(ax)), ...activeAxes]));
+  const untestedActiveAxes = dynamicPriority.filter(ax => {
+    const item = axisChecklist.find(x => x.key === ax);
+    return item && !item.done && !item.inProgress;
+  });
+
+  const hlSumOf = (hk) => keyToHiddenLayers(hk).reduce((s, v) => s + v, 0);
+  const anchorHlSum = hlSumOf(anchorBrain.hiddenKey);
+  const recRangeRound = Math.round(Number(rec.range) || 200);
+
+  // Tight Local Trust-Region Guard: prevents GP from hallucinating distant edge jumps (e.g., FOV 130° -> 105°)
+  const isTightLocal = (c) => {
+    if (c.diffCount > 2) return false;
+    if (Math.abs(c.brain.fov - anchorBrain.fov) > 10) return false;
+    if (Math.abs(c.brain.rays - anchorBrain.rays) > 2) return false;
+    if (Math.abs(c.brain.range - anchorBrain.range) > 30 && Math.round(c.brain.range) !== recRangeRound) return false;
+    return true;
+  };
+
+  // Build Champion replication pick (used when Mission Complete or all candidates exhausted)
+  const makeReplicationPick = (targetBrain, roleStr, rationaleStr) => {
+    const tb = { ...targetBrain, hiddenLayers: keyToHiddenLayers(targetBrain.hiddenKey), hiddenLabel: hiddenKeyToLabel(targetBrain.hiddenKey) };
+    tb.weights = calcWeightsForBrain(tb);
+    const gpC = predictGP(brainToFeatureVec(tb));
+    const muC = priorMean(tb) + gpC.muR;
+    const pWinC = stdNormCdf((bestPb - muC) / Math.max(1e-6, gpC.std)) * 100;
+    return {
+      brain: tb, mu: muC, std: gpC.std, ei: 0, pWin: pWinC,
+      diffCount: 0, changedAxes: [],
+      diffNote: `สเปกแชมป์ที่ยืนยันแล้ว (~${tb.weights}w) — พร้อมรันซ้ำหา Seed ใหม่ในโซน RNG`,
+      role: roleStr,
+      stageKey: "complete",
+      rationale: rationaleStr,
+      isTop1: true,
+      isReplication: true
+    };
+  };
+
+  let heroPick = null;
+  const loc1 = cands.filter(c => c.diffCount === 1);
+
+  if (nTr === 0 && cands.length > 0) {
+    // STAGE 0: Trial #1 — Physics Baseline Anchor
+    const basePick = cands.find(c => brainSigKey(c.brain) === brainSigKey(rec)) || [...cands].sort((a, b) => b.pWin - a.pWin)[0];
+    heroPick = {
+      ...basePick,
+      role: `📍 ขั้นที่ 1/${budgetTrials}: วางฐานฟิสิกส์ (Baseline)`,
+      stageKey: "baseline",
+      rationale: `รันสมองฐานจากฟิสิกส์ 1D ก่อนเพื่อตั้งหมุด PB แรก จากนั้นระบบจะไล่กวาดครบทั้ง ${activeAxes.length} แกนให้อัตโนมัติ`,
+      isTop1: true,
+      isReplication: false
+    };
+  } else if (untestedActiveAxes.length > 0 && cands.length > 0) {
+    // STAGE 1: Systematic Δ1 Active-Axis Screening (Runs until ALL active axes are 100% covered!)
+    for (const targetAx of untestedActiveAxes) {
+      const changedKey = axisToChangedKey[targetAx] || targetAx;
+      const covPool = loc1.filter(c => c.changedAxes.length === 1 && c.changedAxes[0] === changedKey);
+      if (covPool.length === 0) continue;
+
+      let chosen = null;
+      let xrayGuide = "";
+
+      if (targetAx === "hiddenKey") {
+        if (refXray && refXray.hiddenState === "hot") {
+          const up = covPool.filter(c => hlSumOf(c.brain.hiddenKey) > anchorHlSum);
+          if (up.length > 0) {
+            chosen = [...up].sort((a, b) => (hlSumOf(a.brain.hiddenKey) - hlSumOf(b.brain.hiddenKey)) || (b.pWin - a.pWin) || (b.ei - a.ei))[0];
+            xrayGuide = `🩻 X-Ray แชมป์ขึ้น Hidden:hot → ขยายนิวรอนขึ้น 1 ขั้นพร้อมเก็บแกน Hidden ให้ครบ`;
+          }
+        } else if (refXray && refXray.hiddenState === "dead") {
+          const dn = covPool.filter(c => hlSumOf(c.brain.hiddenKey) < anchorHlSum);
+          if (dn.length > 0) {
+            chosen = [...dn].sort((a, b) => (hlSumOf(b.brain.hiddenKey) - hlSumOf(a.brain.hiddenKey)) || (b.pWin - a.pWin) || (b.ei - a.ei))[0];
+            xrayGuide = `🩻 X-Ray แชมป์พบโหนดตาย → ลดขนาด Hidden ลง 1 ขั้นพร้อมเก็บแกน Hidden ให้ครบ`;
+          }
+        }
+        if (!chosen) {
+          chosen = [...covPool].sort((a, b) =>
+            (Math.abs(hlSumOf(a.brain.hiddenKey) - anchorHlSum) - Math.abs(hlSumOf(b.brain.hiddenKey) - anchorHlSum)) ||
+            (b.pWin - a.pWin) || (b.ei - a.ei)
+          )[0];
+        }
+      } else if (targetAx === "rays") {
+        if (refXray && (refDeadRays.length > 0 || refXray.outerRays === "dim")) {
+          const dn = covPool.filter(c => c.brain.rays < anchorBrain.rays);
+          if (dn.length > 0) {
+            chosen = [...dn].sort((a, b) => (b.brain.rays - a.brain.rays) || (b.pWin - a.pWin))[0];
+            xrayGuide = refDeadRays.length > 0
+              ? `🩻 X-Ray พบ Ray ดับ (${refDeadRays.map(n => "R" + n).join(", ")}) → ลดจำนวน Rays พร้อมเก็บแกน Rays ให้ครบ`
+              : `🩻 X-Ray ขอบนอกจาง → ลดจำนวน Rays พร้อมเก็บแกน Rays ให้ครบ`;
+          }
+        }
+        if (!chosen) {
+          const near = covPool.filter(c => Math.abs(c.brain.rays - anchorBrain.rays) <= 2);
+          const pool = near.length > 0 ? near : covPool;
+          chosen = [...pool].sort((a, b) => (b.ei - a.ei) || (b.pWin - a.pWin))[0];
+        }
+      } else if (targetAx === "fov") {
+        const near = covPool.filter(c => Math.abs(c.brain.fov - anchorBrain.fov) <= 10);
+        const pool = near.length > 0 ? near : covPool;
+        chosen = [...pool].sort((a, b) => (b.ei - a.ei) || (b.pWin - a.pWin))[0];
+      } else if (refXray && Array.isArray(refXray.weakSenses) && refXray.weakSenses.includes(targetAx)) {
+        const offPool = covPool.filter(c => targetAx === "curvePreview" ? (c.brain.curvePreview < anchorBrain.curvePreview) : !c.brain[targetAx]);
+        if (offPool.length > 0) {
+          chosen = [...offPool].sort((a, b) => (b.ei - a.ei) || (b.pWin - a.pWin))[0];
+          xrayGuide = `🩻 X-Ray พบ ${axisLabelsShort[targetAx]} เส้นจาง → ทดสอบปิด/ลดแกนนี้ทันที`;
+        }
+      }
+
+      if (!chosen) {
+        chosen = [...covPool].sort((a, b) => (b.ei - a.ei) || (b.pWin - a.pWin))[0];
+      }
+
+      const axLbl = axisLabelsShort[targetAx] || targetAx;
+      const stepNum = Math.min(budgetTrials, effectiveDoneCount + 1);
+      const isLastMissing = untestedActiveAxes.length === 1;
+      heroPick = {
+        ...chosen,
+        role: `🧭 ขั้นที่ ${stepNum}/${budgetTrials}: กวาดแกน ${axLbl} (Δ1${isLastMissing ? " • ปิดครบทุกแกน!" : ""})`,
+        stageKey: "screening",
+        rationale: xrayGuide || `แยกปรับเฉพาะแกน ${axLbl} จากแชมป์เพียง 1 ค่า เพื่อให้ fANOVA วัดอิทธิพลได้ครบ ${coveredTotalCount + 1}/${activeAxes.length} แกนโดยไม่ปนสัญญาณ`,
+        isTop1: true,
+        isReplication: false
+      };
+      break;
+    }
   }
 
-  // Release 2.3 TuRBO Trust-Region Selection:
-  // Card #1: Highest P(beat PB) inside Trust-Region (<=2 diffs from Champion; prefers clean Δ1 A/B when within 1.5%!)
-  // Card #2: Highest Local EI inside Trust-Region (<=2 diffs) testing a DIFFERENT axis from Card #1 (no weak guesses!)
-  // Card #3: Global Top EI Challenger with distinct structure
-  const picks = [];
-  const usedKeys = new Set();
-
-  if (nTr === 0) {
-    const basePick = cands.find(c => brainSigKey(c.brain) === brainSigKey(rec)) || [...cands].sort((a, b) => b.pWin - a.pWin)[0];
-    picks.push({ ...basePick, role: "⭐ เริ่มจากตัวนี้ (ฐานฟิสิกส์ #1)", isTop1: true });
-    usedKeys.add(brainSigKey(basePick.brain));
-    const p2 = [...cands].filter(c => !usedKeys.has(brainSigKey(c.brain)) && c.diffCount === 1).sort((a, b) => b.ei - a.ei)[0]
-      || [...cands].find(c => !usedKeys.has(brainSigKey(c.brain)));
-    if (p2) { picks.push({ ...p2, role: "🔬 ปรับ A/B 1 จุด (Local EI)", isTop1: false }); usedKeys.add(brainSigKey(p2.brain)); }
-    const p3 = [...cands].filter(c => !usedKeys.has(brainSigKey(c.brain)) && c.brain.hiddenKey !== basePick.brain.hiddenKey).sort((a, b) => b.ei - a.ei)[0];
-    if (p3) { picks.push({ ...p3, role: "✨ สูตรฉีกแนว (Explore)", isTop1: false }); }
-  } else {
-    const loc1 = cands.filter(c => c.diffCount === 1);
-    const loc12 = cands.filter(c => c.diffCount <= 2);
-    const locPool = loc12.length > 0 ? loc12 : cands;
-
-    const bestAll = [...locPool].sort((a, b) => (b.pWin - a.pWin) || (b.ei - a.ei))[0];
-    const bestD1 = loc1.length > 0 ? [...loc1].sort((a, b) => (b.pWin - a.pWin) || (b.ei - a.ei))[0] : bestAll;
-    const pick1 = (bestAll.pWin - bestD1.pWin <= 1.5) ? bestD1 : bestAll;
-
-    picks.push({
-      ...pick1,
-      role: `⭐ แนะนำตัวนี้ต่อ (Local Δ${pick1.diffCount})`,
-      isTop1: true
+  // STAGE 2: Post-Screening (All Active Axes 100% Covered!) -> Consensus Verify -> X-Ray Follow-up -> Tight Local Polish -> Mission Complete
+  if (!heroPick && nTr > 0) {
+    // 2A. Check Strict Consensus WR Brain (same locked-hidden grid as WR Analytics)
+    const testedSigMap = new Map();
+    timedTrials.forEach(tr => {
+      const s = brainSigKey(tr.brain);
+      const prev = testedSigMap.get(s);
+      if (!prev || tr.pb < prev.pb) testedSigMap.set(s, tr);
     });
-    usedKeys.add(brainSigKey(pick1.brain));
+    const testedHiddenKeys = Array.from(new Set(timedTrials.map(t => t.brain.hiddenKey || "direct")));
+    const strictCands = [];
+    const seenStrict = new Set();
+    for (const rays of rayOpts) {
+      for (const fov of fovOpts) {
+        for (const range of rangeOpts) {
+          for (const curvePreview of crvOpts) {
+            for (const speed of spdOpts) {
+              for (const steering of steOpts) {
+                for (const slip of slpOpts) {
+                  for (const trackPos of uniqPosOpts) {
+                    for (const hiddenKey of (testedHiddenKeys.length > 0 ? testedHiddenKeys : hlKeys)) {
+                      const cb = {
+                        rays, fov, range, curvePreview, speed, steering, slip, trackPos,
+                        hiddenKey, hiddenLayers: keyToHiddenLayers(hiddenKey), hiddenLabel: hiddenKeyToLabel(hiddenKey)
+                      };
+                      cb.weights = calcWeightsForBrain(cb);
+                      const s = brainSigKey(cb);
+                      if (seenStrict.has(s)) continue;
+                      seenStrict.add(s);
+                      const gpP = predictGP(brainToFeatureVec(cb));
+                      const mu = priorMean(cb) + gpP.muR;
+                      const tpeS = tpeModel ? tpeModel.score(cb) : 0;
+                      const testedMatch = testedSigMap.get(s) || null;
+                      const extrapPen = testedMatch ? 0 : Math.min(0.004, gpP.std * 0.15);
+                      const obj = mu + extrapPen - Math.max(-0.006, Math.min(0.006, tpeS * 0.0022));
+                      strictCands.push({ brain: cb, mu, std: gpP.std, obj, testedMatch });
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    strictCands.sort((a, b) => a.obj - b.obj);
+    const consensusTop = strictCands[0] || null;
 
-    // Release 3.5.3: Disciplined 3-Wave Coverage-Aware Card #2!
-    // Identify active tunable axes that have NOT yet been varied in archivedTrials (priority order for 8-10 trial high-confidence Lab)
-    const domainMapLocal = {
-      rays: rayOpts, fov: fovOpts, range: rangeOpts, curvePreview: crvOpts,
-      speed: spdOpts, steering: steOpts, slip: slpOpts, trackPos: uniqPosOpts, hiddenKey: hlKeys
-    };
-    const wavePriority = ["fov", "curvePreview", "rays", "hiddenKey", "steering", "speed", "range", "trackPos", "slip"];
-    const axisLabelsShort = {
-      fov: "FOV", curvePreview: "Curve", rays: "Rays", hiddenKey: "Hidden",
-      steering: "Steering", speed: "Speed", range: "Range", trackPos: "TrackPos", slip: "Slip"
-    };
-    const testedTimed = timedTrials.filter(t => !t.isLivePreview);
-    const untestedActiveAxes = wavePriority.filter(ax => {
-      if ((domainMapLocal[ax] || []).length < 2) return false;
-      const vals = new Set(testedTimed.map(t => {
-        const v = t.brain[ax];
-        return (ax === "speed" || ax === "steering" || ax === "slip" || ax === "trackPos") ? !!v : (ax === "hiddenKey" ? (v || "direct") : Number(v));
-      }));
-      return vals.size < 2;
-    });
+    // 2A. If Strict Consensus WR Brain has NOT been tested yet -> Prescribe Consensus Verification immediately!
+    if (consensusTop && !consensusTop.testedMatch && !testedSigs.has(brainSigKey(consensusTop.brain))) {
+      const matchCand = cands.find(c => brainSigKey(c.brain) === brainSigKey(consensusTop.brain));
+      if (matchCand) {
+        const stepNum = effectiveDoneCount + 1;
+        heroPick = {
+          ...matchCand,
+          role: `👑 ขั้นที่ ${stepNum}/${Math.max(budgetTrials, stepNum)}: ยืนยันสุดยอดสมอง WR (Consensus)`,
+          stageKey: "verify",
+          rationale: `กวาดข้อมูลครบทุกแกน (${activeAxes.length}/${activeAxes.length}) แล้ว! รันยืนยันสเปก Consensus ตัวเต็งนี้ 1 รอบเพื่อปลดเพดานความมั่นใจสูงสุด`,
+          isTop1: true,
+          isReplication: false
+        };
+      }
+    }
 
-    const ax1Key = pick1.changedAxes.join(",");
-    let pick2 = null;
-    let pick2Role = "";
+    // 2B. Still within 10-trial budget -> Check X-Ray bottleneck follow-up on Champion, then Tight Local Polish
+    if (!heroPick && effectiveDoneCount < budgetTrials && cands.length > 0) {
+      let xrayFollow = null;
+      let xrayFollowMsg = "";
+      if (refXray) {
+        if (refXray.hiddenState === "hot") {
+          const up = loc1.filter(c => c.changedAxes[0] === "hidden" && hlSumOf(c.brain.hiddenKey) > anchorHlSum && c.pWin >= 35);
+          if (up.length > 0) {
+            xrayFollow = [...up].sort((a, b) => (hlSumOf(a.brain.hiddenKey) - hlSumOf(b.brain.hiddenKey)) || (b.pWin - a.pWin))[0];
+            xrayFollowMsg = `🩻 X-Ray แชมป์ยังแน่นทุกโหนด (Hidden:hot) → ขยายนิวรอนต่ออีก 1 ขั้นเพื่อเช็กเพดาน WR`;
+          }
+        } else if (refXray.hiddenState === "dead") {
+          const dn = loc1.filter(c => c.changedAxes[0] === "hidden" && hlSumOf(c.brain.hiddenKey) < anchorHlSum && c.pWin >= 35);
+          if (dn.length > 0) {
+            xrayFollow = [...dn].sort((a, b) => (hlSumOf(b.brain.hiddenKey) - hlSumOf(a.brain.hiddenKey)) || (b.pWin - a.pWin))[0];
+            xrayFollowMsg = `🩻 X-Ray แชมป์ยังพบโหนดตาย → ตัดลดขนาด Hidden ลงอีก 1 ขั้น`;
+          }
+        } else if (refDeadRays.length > 0) {
+          const dnR = loc1.filter(c => c.changedAxes[0] === "rays" && c.brain.rays < anchorBrain.rays && c.pWin >= 35);
+          if (dnR.length > 0) {
+            xrayFollow = [...dnR].sort((a, b) => (b.brain.rays - a.brain.rays) || (b.pWin - a.pWin))[0];
+            xrayFollowMsg = `🩻 X-Ray แชมป์พบ Ray ดับ (${refDeadRays.map(n => "R" + n).join(", ")}) → ลด Rays เพื่อรีดน้ำหนักให้คลีนขึ้น`;
+          }
+        }
+      }
 
-    // During Waves 1-2 (< 8 active archived trials), guide Card #2 to cleanly sweep untested active axes with a Δ1 test!
-    if (archivedTrials.length < 8 && untestedActiveAxes.length > 0) {
-      const axisToChangedKey = { curvePreview: "curve", hiddenKey: "hidden" };
-      for (const targetAx of untestedActiveAxes) {
-        const changedKey = axisToChangedKey[targetAx] || targetAx;
-        if (changedKey === ax1Key) continue;
-        const covPool = loc1.filter(c =>
-          !usedKeys.has(brainSigKey(c.brain)) &&
-          c.changedAxes.length === 1 &&
-          c.changedAxes[0] === changedKey
-        );
-        if (covPool.length > 0) {
-          pick2 = [...covPool].sort((a, b) => (b.ei - a.ei) || (b.pWin - a.pWin))[0];
-          pick2Role = `🧭 กวาดแกนใหม่: ${axisLabelsShort[targetAx] || targetAx} (Δ1)`;
-          break;
+      const stepNum = effectiveDoneCount + 1;
+      if (xrayFollow) {
+        heroPick = {
+          ...xrayFollow,
+          role: `🩻 ขั้นที่ ${stepNum}/${budgetTrials}: ปลดล็อกตาม X-Ray (Δ1)`,
+          stageKey: "refine",
+          rationale: xrayFollowMsg,
+          isTop1: true,
+          isReplication: false
+        };
+      } else {
+        const tightPool = cands.filter(isTightLocal);
+        const tightD1 = tightPool.filter(c => c.diffCount === 1);
+        const bestAll = tightPool.length > 0 ? [...tightPool].sort((a, b) => (b.pWin - a.pWin) || (b.ei - a.ei))[0] : null;
+        const bestD1 = tightD1.length > 0 ? [...tightD1].sort((a, b) => (b.pWin - a.pWin) || (b.ei - a.ei))[0] : bestAll;
+        const chosenTight = (bestAll && bestD1 && (bestAll.pWin - bestD1.pWin <= 1.5)) ? bestD1 : bestAll;
+        if (chosenTight && chosenTight.pWin >= 35) {
+          heroPick = {
+            ...chosenTight,
+            role: `🔬 ขั้นที่ ${stepNum}/${budgetTrials}: ขัดละเอียดใกล้แชมป์ (Local Δ${chosenTight.diffCount})`,
+            stageKey: "refine",
+            rationale: `เก็บครบทุกแกน (${activeAxes.length}/${activeAxes.length}) แล้ว — ใช้รอบที่เหลือขัดละเอียดเฉพาะโซนรอบแชมป์ (ไม่กระโดดข้ามค่าที่พิสูจน์แล้วว่าช้ากว่า)`,
+            isTop1: true,
+            isReplication: false
+          };
         }
       }
     }
 
-    if (!pick2) {
-      let pool2 = locPool.filter(c => !usedKeys.has(brainSigKey(c.brain)) && c.changedAxes.join(",") !== ax1Key && c.pWin >= pick1.pWin - 3.5);
-      if (pool2.length === 0) pool2 = locPool.filter(c => !usedKeys.has(brainSigKey(c.brain)));
-      const pool2D1 = pool2.filter(c => c.diffCount === 1);
-      pick2 = [...(pool2D1.length > 0 ? pool2D1 : pool2)].sort((a, b) => b.ei - a.ei)[0];
-      if (pick2) pick2Role = `🔬 A/B แกนสำคัญ (Local Δ${pick2.diffCount})`;
-    }
-
-    if (pick2) {
-      picks.push({
-        ...pick2,
-        role: pick2Role,
-        isTop1: false
-      });
-      usedKeys.add(brainSigKey(pick2.brain));
-    }
-
-    const pick3 = [...cands]
-      .filter(c => !usedKeys.has(brainSigKey(c.brain)) && (c.brain.hiddenKey !== pick1.brain.hiddenKey || c.brain.rays !== pick1.brain.rays))
-      .sort((a, b) => b.ei - a.ei)[0]
-      || [...cands].filter(c => !usedKeys.has(brainSigKey(c.brain))).sort((a, b) => b.ei - a.ei)[0];
-    if (pick3) {
-      picks.push({ ...pick3, role: "✨ สูตรฉีกแนว (Explore)", isTop1: false });
+    // 2C. Mission Complete! Lock onto Verified Consensus / Champion for optional RNG Seed Replication
+    if (!heroPick) {
+      const winnerBrain = (consensusTop && consensusTop.testedMatch) ? consensusTop.brain : anchorBrain;
+      heroPick = makeReplicationPick(
+        winnerBrain,
+        `🏆 ครบแผน ${effectiveDoneCount}/${budgetTrials} รอบ • ได้สุดยอดสมอง WR แล้ว!`,
+        `เก็บข้อมูลครบทุกแกน (${activeAxes.length}/${activeAxes.length}) และยืนยันสุดยอดสมองแล้ว — ไม่ต้องเปลี่ยนสเปกเพิ่ม กดรันสเปกแชมป์ซ้ำเพื่อลุ้น Seed ใหม่ในโซน RNG หรือปิดจ๊อบสนามนี้ได้เลย`
+      );
     }
   }
+
+  // Safety fallback if cands was completely empty
+  if (!heroPick) {
+    heroPick = makeReplicationPick(
+      anchorBrain,
+      `🏆 ทดลองครบขอบเขตแล้ว • สเปกแชมป์ปัจจุบัน`,
+      `ทดลองครบทุกสเปกในขอบเขตแล้ว — ใช้สเปกแชมป์นี้รันซ้ำหา Seed ใหม่ได้เลย`
+    );
+  }
+
+  const picks = [heroPick];
+  const autopilot = {
+    stageKey: heroPick.stageKey || "refine",
+    budgetTrials,
+    effectiveDoneCount,
+    activeAxesCount: activeAxes.length,
+    coveredArchivedCount,
+    coveredTotalCount,
+    untestedCount: untestedActiveAxes.length,
+    axisChecklist,
+    anchorBrain,
+    hasRefXray: !!refXray
+  };
 
   return {
     nTrials: archivedTrials.length, excludedCnt, nTotalPoints: nTr, hasLivePreview: !!liveTrial, liveTrial,
     bestPb, bestTrial, rec, archivedTrials, timedTrials, tpeModel,
-    priorMean, predictGP,
+    priorMean, predictGP, autopilot,
     optDomains: { rays: rayOpts, fov: fovOpts, range: rangeOpts, curvePreview: crvOpts, speed: spdOpts, steering: steOpts, slip: slpOpts, trackPos: uniqPosOpts, hiddenKey: hlKeys },
     saturatedCnt, earlyStopCnt, mode: nTr > 0 ? (tpeModel ? "gp_tpe" : "gp") : "prior", picks
   };
@@ -936,16 +1157,17 @@ function scrollToExperimentLab() {
 
 function applyBayesianCandidate(idx, autoArchiveFirst) {
   if (!lastBayesianCands || !lastBayesianCands[idx]) return;
-  const pickedBrain = { ...lastBayesianCands[idx].brain };
+  const cand = lastBayesianCands[idx];
+  const pickedBrain = { ...cand.brain };
   if (autoArchiveFirst) {
     archiveCurrentRunAndReset();
   }
-  applyBrainSpecToConsole(
-    pickedBrain,
-    autoArchiveFirst
-      ? `📦 เก็บรอบเก่าเข้าคลัง + โหลดสเปกใหม่ ${pickedBrain.weights}w (${pickedBrain.hiddenLabel}) พร้อมเริ่ม Gen 0!`
-      : `⚡ นำสเปก Bayesian (${pickedBrain.weights}w • ${pickedBrain.hiddenLabel}) ไปใช้แล้ว!`
-  );
+  const msg = cand.isReplication
+    ? `🔁 โหลดสเปกแชมป์ ${pickedBrain.weights}w (${pickedBrain.hiddenLabel}) พร้อมเริ่ม Gen 0 หา Seed ใหม่!`
+    : (autoArchiveFirst
+      ? `📦 เก็บรอบเก่าเข้าคลัง + โหลดสเปก Autopilot ${pickedBrain.weights}w (${pickedBrain.hiddenLabel}) พร้อมเริ่ม Gen 0!`
+      : `⚡ โหลดสเปก Autopilot (${pickedBrain.weights}w • ${pickedBrain.hiddenLabel}) เข้าหน้า Tuning แล้ว!`);
+  applyBrainSpecToConsole(pickedBrain, msg);
   switchView("console");
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -1139,7 +1361,7 @@ function copyExperimentLabReport() {
     `### 🧪 Experiment Lab & 9D Trust-Region GP: ${r.track.name} (${currentModel}) • Console ${APP_VERSION}`,
     `- Archived Trials: ${bo.nTrials}/${trials.length} ใช้งานจริง (ตันจริง/เป้า ${bo.saturatedCnt} • หยุดก่อน ${bo.earlyStopCnt}${exclNote}) | Best PB: ${bo.nTrials > 0 ? fmtTime(bo.bestPb) : "-"} | Gold: ${fmtTime(r.refGold)}`,
     "",
-    `#### Bayesian Top Recommendations:`
+    `#### 🤖 Autopilot Next Brain (1-Card DOE):`
   ];
   bo.picks.forEach((p, i) => {
     lines.push(`${i + 1}. [${p.role}] ${formatBrainLine(p.brain)} → Pred ${fmtTime(p.mu)} ± ${p.std.toFixed(2)}s (P(beat)=${p.pWin.toFixed(0)}%) • ${p.diffNote}`);
@@ -1646,7 +1868,7 @@ function renderWrBrainAnalytics(r, bo) {
       : "";
     content.innerHTML = `
       ${waveBarHtml}
-      <div>เก็บข้อมูลครบ <strong>5 สมอง</strong> จะเริ่มปลดล็อกแนวโน้มรายแกน และครบ <strong>8 สมอง</strong> จะปลดล็อก <strong>fANOVA + Verified Consensus WR Brain</strong> (ตอนนี้กวาดแกนใช้งานแล้ว <strong>${wr.variedActiveCount}/${wr.activeAxesCount}</strong> แกน • ใช้การ์ด <strong>🧭 กวาดแกนใหม่</strong> ด้านบนได้เลย)</div>
+      <div>เก็บข้อมูลครบ <strong>5 สมอง</strong> จะเริ่มปลดล็อกแนวโน้มรายแกน และครบ <strong>8 สมอง</strong> จะปลดล็อก <strong>fANOVA + Verified Consensus WR Brain</strong> (ตอนนี้กวาดแกนใช้งานแล้ว <strong>${wr.variedActiveCount}/${wr.activeAxesCount}</strong> แกน • กดทำตามป้าย <strong>🤖 Autopilot</strong> ด้านบนได้เลย (ระบบไล่กวาดทุกแกนให้เองอัตโนมัติ))</div>
       ${missTxt}
     `;
     return;
@@ -1665,7 +1887,7 @@ function renderWrBrainAnalytics(r, bo) {
     }).join("");
     content.innerHTML = `
       ${waveBarHtml}
-      <div style="margin-bottom:7px;color:#FDE68A;">⚡ ปลดล็อกระยะที่ 2 — อีก <strong>${8 - wr.nArch} สมอง</strong> จะปลดล็อกเต็มระบบ แนะนำกดการ์ด <strong>🧭 กวาดแกนใหม่</strong> เพื่อเก็บแกนสีเทาให้ครบก่อนครบ 8 สมอง:</div>
+      <div style="margin-bottom:7px;color:#FDE68A;">⚡ ปลดล็อกระยะที่ 2 — อีก <strong>${8 - wr.nArch} สมอง</strong> จะปลดล็อกเต็มระบบ กดทำตามป้าย <strong>🤖 Autopilot</strong> ด้านบนต่อได้เลย ระบบกำลังไล่เก็บแกนสีเทาให้ครบอัตโนมัติ:</div>
       <div class="wr-trend-grid">${pills}</div>
     `;
     return;
@@ -1819,42 +2041,91 @@ function renderExperimentLab(r) {
       : (bo.nTotalPoints === 1 ? `GP + Prior (${bo.nTrials}${liveSuffix} จุด)` : "Physics Prior");
     statusBadge.className = bo.nTotalPoints >= 2 ? "badge green" : (bo.nTotalPoints === 1 ? "badge" : "badge neutral");
   }
+  const ap = bo.autopilot || { stageKey: "refine", budgetTrials: 10, effectiveDoneCount: bo.nTrials, activeAxesCount: 0, coveredArchivedCount: 0, coveredTotalCount: 0, axisChecklist: [], anchorBrain: bo.rec };
+
   if (statusLine) {
     const liveNote = bo.hasLivePreview && bo.liveTrial
-      ? ` <span style="color:#7DD3FC;">(+ พรีวิวรอบปัจจุบัน ${bo.liveTrial.brain.weights}w: ${bo.liveTrial.pb ? fmtTime(bo.liveTrial.pb) : "DNF"} แล้ว)</span>`
+      ? ` <span style="color:#7DD3FC;">(+ กำลังรัน ${bo.liveTrial.brain.weights}w: ${bo.liveTrial.pb ? fmtTime(bo.liveTrial.pb) : "DNF"})</span>`
       : "";
     const exclInline = bo.excludedCnt > 0 ? ` <span style="color:#FCA5A5;">(เว้นไว้ ${bo.excludedCnt})</span>` : "";
     statusLine.innerHTML = bo.nTotalPoints > 0
-      ? `🧠 <strong>ตัวตัดสินใจสมองรอบถัดไป (9D Trust-Region + Wave Coverage):</strong> เรียนรู้จากคลัง <strong>${bo.nTrials} สมองใช้งาน</strong>${exclInline}${liveNote} • PB ดีสุด: <strong style="color:#6EE7B7;">${fmtTime(bo.bestPb)}</strong> — การ์ดสีเขียวคือ <strong>ตัวเต็งชนะ PB สูงสุด</strong> และการ์ด #2 ช่วย <strong>กวาดแกนที่ยังไม่เคยลอง</strong>:`
-      : `🧠 <strong>ตัวตัดสินใจสมองรอบถัดไป (Hybrid Prior):</strong> เริ่มจากสมองฐานด้านล่างได้เลย — หลังจบแต่ละสมอง กดปุ่มในการ์ดที่อยากลองเพื่อ <strong>เก็บเข้าคลัง + โหลดสมองใหม่ในคลิกเดียว</strong>`;
+      ? `🤖 <strong>Autopilot แนะนำสมองรอบถัดไป (ป้ายเดียวจบ • แผน ${ap.budgetTrials} รอบ):</strong> ข้อมูลคลัง <strong>${bo.nTrials} สมองใช้งาน</strong>${exclInline}${liveNote} • PB ดีสุด: <strong style="color:#6EE7B7;">${fmtTime(bo.bestPb)}</strong> • กวาดแกนแล้ว <strong>${ap.coveredArchivedCount}/${ap.activeAxesCount} แกน</strong>`
+      : `🤖 <strong>Autopilot แนะนำสมองรอบถัดไป (ป้ายเดียวจบ • แผน ${ap.budgetTrials} รอบ):</strong> ตั้งสมองตามป้ายนี้ทีละรอบจนครบแผน ระบบจะไล่กวาดครบทุกแกนและสรุปสุดยอดสมอง WR ให้อัตโนมัติ`;
   }
 
   if (bo.picks.length === 0) {
     grid.innerHTML = `<div class="bo-card" style="grid-column:1 / -1;text-align:center;color:var(--muted);">ลองครบทุกสเปกในขอบเขตแล้ว!</div>`;
   } else {
-    grid.innerHTML = bo.picks.map((p, idx) => {
-      const b = p.brain;
-      const sTxt = formatSensesStr(b, "spaced");
-      const dTag = p.diffCount > 0 ? `<span class="bo-delta-tag" title="จำนวนตัวแปรที่เปลี่ยนเทียบกับแชมป์ปัจจุบัน">Δ${p.diffCount} ค่า</span>` : "";
-      return `
-        <div class="bo-card ${p.isTop1 ? "top1" : ""}">
-          <div class="bo-head">
+    const p = bo.picks[0];
+    const b = p.brain;
+    const anch = ap.anchorBrain || b;
+    const chSet = new Set(p.changedAxes || []);
+    const hlKnob = (axKey, txt) => chSet.has(axKey)
+      ? `<span class="bo-knob-changed">${escapeHtml(txt)}</span>`
+      : `<span>${escapeHtml(txt)}</span>`;
+    const rangeM = (typeof studsToM === "function") ? studsToM(b.range) : Math.round((Number(b.range) || 200) * (5 / 12));
+    const sTxt = formatSensesStr(b, "spaced");
+    const senseChanged = chSet.has("speed") || chSet.has("steering") || chSet.has("slip") || chSet.has("trackPos");
+    const dTag = p.isReplication
+      ? `<span class="bo-delta-tag" style="background:rgba(16,185,129,0.2);color:#6EE7B7;border-color:rgba(16,185,129,0.5);">🔁 ซ้ำหา Seed</span>`
+      : (p.diffCount > 0 ? `<span class="bo-delta-tag" title="จำนวนตัวแปรที่เปลี่ยนเทียบกับแชมป์ปัจจุบัน">ปรับ Δ${p.diffCount} ค่า</span>` : `<span class="bo-delta-tag">Baseline</span>`);
+    const stageCls = p.stageKey === "complete" ? "is-complete"
+      : (p.stageKey === "verify" ? "is-verify"
+      : (p.stageKey === "screening" ? "is-screen" : "top1"));
+    const checklistHtml = (ap.axisChecklist || []).map(ax => {
+      const cls = ax.done ? "done" : (ax.inProgress ? "running" : "todo");
+      const ico = ax.done ? "✅" : (ax.inProgress ? "🔄" : "⬜");
+      return `<span class="ap-axis-pill ${cls}" title="${ax.done ? "เก็บข้อมูลแกนนี้แล้ว" : (ax.inProgress ? "กำลังเก็บอยู่ในรอบปัจจุบัน" : "ยังไม่ได้ลองเปลี่ยนค่าแกนนี้")}">${ico} ${escapeHtml(ax.label)}</span>`;
+    }).join("");
+    const pctBudget = Math.min(100, Math.round((ap.effectiveDoneCount / Math.max(1, ap.budgetTrials)) * 100));
+    const btnLabel = p.isReplication
+      ? (hasActiveLogs ? "📦 เก็บรอบนี้ &amp; โหลดแชมป์รันซ้ำ (Seed ใหม่)" : "🔁 โหลดสเปกแชมป์รันซ้ำ (Seed ใหม่)")
+      : (hasActiveLogs ? "📦 เก็บรอบนี้ &amp; เริ่มสมองตัวนี้เลย" : "⚡ ตั้งสเปกนี้ลง Console เลย");
+    const pWinHtml = p.isReplication
+      ? `<span style="color:#6EE7B7;font-weight:800;">🏆 ยืนยันครบทุกแกนแล้ว (${ap.coveredArchivedCount}/${ap.activeAxesCount})</span>`
+      : `<span style="color:${p.pWin >= 50 ? "#6EE7B7" : "#FDE68A"};font-weight:800;">คาดการณ์เวลา: ${fmtTime(p.mu)} ± ${p.std.toFixed(2)}s • โอกาสชนะ PB: ${Math.round(p.pWin)}%</span>`;
+
+    grid.innerHTML = `
+      <div class="bo-hero-card ${stageCls}">
+        <div class="bo-hero-top">
+          <div class="btn-row" style="gap:6px;">
             <span class="bo-role">${escapeHtml(p.role)}</span>
-            <div class="btn-row" style="gap:4px;">${dTag}<span class="badge neutral" style="padding:2px 7px;font-size:0.66rem;">~${b.weights}w</span></div>
+            ${dTag}
+            <span class="badge neutral" style="padding:2px 8px;font-size:0.7rem;">~${b.weights}w</span>
           </div>
-          <div class="bo-pred">${fmtTime(p.mu)} <span style="font-size:0.74rem;color:var(--muted);font-weight:600;">± ${p.std.toFixed(2)}s</span></div>
-          <div class="bo-spec">
-            <strong>${b.rays} Rays • FOV ${b.fov}° • Range ${b.range} • Curve ${b.curvePreview}</strong><br>
-            Senses: ${escapeHtml(sTxt)} • <strong>${escapeHtml(b.hiddenLabel)}</strong>
-          </div>
-          <div class="bo-reason">${escapeHtml(p.diffNote)}</div>
-          <div class="bo-foot">
-            <span style="color:${p.pWin >= 50 ? "#6EE7B7" : "#FDE68A"};font-weight:800;">โอกาสชนะ PB: ${Math.round(p.pWin)}%</span>
-            <button type="button" class="${p.isTop1 ? "success" : "secondary"}" style="padding:4px 9px;font-size:0.71rem;" onclick="applyBayesianCandidate(${idx}, ${hasActiveLogs ? "true" : "false"})">${hasActiveLogs ? "📦 เก็บรอบนี้ &amp; ใช้ตัวนี้" : "⚡ ใช้สเปกนี้"}</button>
+          <div class="ap-budget-meta">
+            <span>แผน ${Math.min(ap.effectiveDoneCount, ap.budgetTrials)}/${ap.budgetTrials} รอบ (${pctBudget}%)</span>
+            <div class="ap-budget-bar"><div class="ap-budget-fill" style="width:${pctBudget}%;"></div></div>
           </div>
         </div>
-      `;
-    }).join("");
+
+        <div class="bo-hero-spec">
+          ${hlKnob("rays", `${b.rays} Rays`)}
+          <span class="bo-sep">•</span>
+          ${hlKnob("fov", `FOV ${b.fov}°`)}
+          <span class="bo-sep">•</span>
+          ${hlKnob("range", `Range ${b.range} studs (~${rangeM}m)`)}
+          <span class="bo-sep">•</span>
+          ${hlKnob("curve", `Curve ${b.curvePreview}`)}
+          <span class="bo-sep">•</span>
+          ${senseChanged ? `<span class="bo-knob-changed">Senses: ${escapeHtml(sTxt)}</span>` : `<span>Senses: ${escapeHtml(sTxt)}</span>`}
+          <span class="bo-sep">•</span>
+          ${hlKnob("hidden", b.hiddenLabel)}
+        </div>
+
+        <div class="bo-hero-why">
+          <strong>${escapeHtml(p.diffNote)}</strong>
+          ${p.rationale ? `<div style="margin-top:3px;color:#CBD5E1;">💡 ${escapeHtml(p.rationale)}</div>` : ""}
+        </div>
+
+        ${checklistHtml ? `<div class="ap-axis-row"><span class="ap-axis-lbl">ความคืบหน้าแกน (${ap.coveredArchivedCount}/${ap.activeAxesCount}):</span>${checklistHtml}</div>` : ""}
+
+        <div class="bo-hero-foot">
+          <div style="font-size:0.78rem;font-variant-numeric:tabular-nums;">${pWinHtml}</div>
+          <button type="button" class="${p.stageKey === "complete" ? "primary" : "success"}" style="padding:7px 14px;font-size:0.79rem;font-weight:800;" onclick="applyBayesianCandidate(0, ${hasActiveLogs ? "true" : "false"})">${btnLabel}</button>
+        </div>
+      </div>
+    `;
   }
 
   if (sumEl) sumEl.textContent = `📊 ตารางเทียบสมองที่เคยทดลองบนสนามนี้ (${bo.nTrials}/${trials.length} สมองใช้งาน${bo.excludedCnt > 0 ? ` • เว้นไว้ ${bo.excludedCnt}` : ""} • ${currentModel})`;

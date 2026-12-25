@@ -1,6 +1,6 @@
 # 🏎️ Dante & Virgil — 16×16 Track Analyzer & AI Tuning Console
 
-> **Release 3.6.2** • เว็บแอพช่วยออกแบบ วิเคราะห์ฟิสิกส์สนาม และจูนพารามิเตอร์ AI ขับรถใน Roblox (รองรับทั้ง **Virgil** เฉพาะสนาม และ **Dante** ข้ามสนาม) ทำงานแบบ Vanilla HTML/CSS/JS 100% ไม่ต้องติดตั้ง Build Tool
+> **Release 3.6.3** • เว็บแอพช่วยออกแบบ วิเคราะห์ฟิสิกส์สนาม และจูนพารามิเตอร์ AI ขับรถใน Roblox (รองรับทั้ง **Virgil** เฉพาะสนาม และ **Dante** ข้ามสนาม) ทำงานแบบ Vanilla HTML/CSS/JS 100% ไม่ต้องติดตั้ง Build Tool
 
 ---
 
@@ -23,7 +23,7 @@
 * **กราฟพัฒนาการ SVG (380px):** รองรับโหมด `Auto / 4 เหรียญ (Broken Axis)` และ `ซูม WR` พร้อมซ้อนเส้นสมองเก่าได้สูงสุด 5 ตัว
 
 ### 3. 🧪 Brain Lab, Bayesian Optimizer & Brain X-Ray
-* **Bayesian Brain Optimizer (9D ARD GP + EI + TPE):** เรียนรู้จากคลังสมองที่เคยทดลองเพื่อแนะนำสเปกสมองรอบถัดไปแบบ Trust-Region (Δ1–Δ2) พร้อมระบบ **3-Wave Coverage**
+* **Autopilot DOE Brain Optimizer (1-Card • 9D ARD GP + EI + TPE):** ระบบตัดสินใจแบบป้ายเดียวจบ (ตัด Human Choice Noise) วางแผนการทดลองอัตโนมัติในกรอบ 10 รอบ (วางฐาน → กวาดแกน Δ1 จนครบทุกแกนพร้อม X-Ray แซงคิว → ยืนยัน Consensus WR Brain → รันซ้ำหา Seed)
 * **WR Brain Analytics (fANOVA) & Trial Inspector:** เมื่อสะสมครบ 8+ สมอง จะปลดล็อกกราฟอิทธิพลรายพารามิเตอร์, Sweet Spot และ **Verified Consensus WR Brain** พร้อมหน้าต่าง **🔍 ดูรายละเอียดสมองในคลัง** (Data Utilization Audit, กราฟ X-Ray, Sparkline, Run Logs & Raw JSON)
 * **🩻 Brain X-Ray Scanner (Optional 100%):** วางภาพแคปผังสมองจากเกม (`Browse`, ลากวาง หรือ `Ctrl+V`) เพื่อ Auto-Crop 2 ขั้นตอน, รวมวงกลมกลวงที่โดนเส้นพาดขาด (Hollow-Ring Merge), แยก Rays/Senses อัตโนมัติ, ตรวจจับ Ray ดับ/ซ้ำซ้อน (`deadRays` < 15% ทั้งภาพใหม่และย้อนหลัง), วัด % การทำงานของโหนดด้วย Luma-Drop และอ่านข้อความด้วย Lazy-load Tesseract 2-ROI OCR
 
@@ -53,7 +53,7 @@
 
 ---
 
-## 📁 โครงสร้างโปรเจกต์ (Release 3.6.2)
+## 📁 โครงสร้างโปรเจกต์ (Release 3.6.3)
 
 ```text
 .

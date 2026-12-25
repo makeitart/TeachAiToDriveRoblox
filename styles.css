@@ -1,4 +1,4 @@
-/* Dante & Virgil — 16×16 Track Analyzer & AI Tuning Console (Release 3.6.2) */
+/* Dante & Virgil — 16×16 Track Analyzer & AI Tuning Console (Release 3.6.3) */
 
 :root {
   --bg: #0F172A;
@@ -1979,7 +1979,7 @@ th { color: var(--muted); font-weight: 700; font-size: 0.74rem; }
 
 .bo-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr;
   gap: 10px;
 }
 
@@ -2967,4 +2967,134 @@ th { color: var(--muted); font-weight: 700; font-size: 0.74rem; }
 .tdm-footer {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
   padding: 12px 18px; background: #1E293B; border-top: 1px solid #334155;
+}
+
+/* Release 3.6.3 — Single-Card Autopilot DOE Hero Card */
+.bo-hero-card {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(15, 23, 42, 0.94));
+  border: 1.5px solid rgba(16, 185, 129, 0.55);
+  border-radius: 13px;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bo-hero-card.is-screen {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.10), rgba(15, 23, 42, 0.94));
+  border-color: rgba(56, 189, 248, 0.58);
+}
+.bo-hero-card.is-verify, .bo-hero-card.is-complete {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.94));
+  border-color: rgba(16, 185, 129, 0.72);
+}
+.bo-hero-card .bo-role {
+  font-size: 0.78rem;
+  padding: 3px 10px;
+  background: rgba(16, 185, 129, 0.20);
+  color: #6EE7B7;
+  border-color: rgba(16, 185, 129, 0.50);
+}
+.bo-hero-card.is-screen .bo-role {
+  background: rgba(56, 189, 248, 0.18);
+  color: #7DD3FC;
+  border-color: rgba(56, 189, 248, 0.50);
+}
+.bo-hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ap-budget-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+  color: #94A3B8;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ap-budget-bar {
+  width: 96px;
+  height: 7px;
+  background: #1E293B;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+}
+.ap-budget-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38BDF8, #10B981);
+  border-radius: 999px;
+}
+.bo-hero-spec {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid rgba(51, 65, 85, 0.8);
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #F8FAFC;
+}
+.bo-sep { color: #475569; font-weight: 400; }
+.bo-knob-changed {
+  background: rgba(56, 189, 248, 0.22);
+  border: 1px solid rgba(56, 189, 248, 0.65);
+  color: #7DD3FC;
+  padding: 1px 7px;
+  border-radius: 7px;
+}
+.bo-hero-why {
+  font-size: 0.76rem;
+  color: #E2E8F0;
+  line-height: 1.45;
+}
+.ap-axis-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.69rem;
+}
+.ap-axis-lbl {
+  color: #94A3B8;
+  font-weight: 700;
+  margin-right: 2px;
+}
+.ap-axis-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-weight: 700;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.7);
+  color: #94A3B8;
+}
+.ap-axis-pill.done {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.14);
+  color: #6EE7B7;
+}
+.ap-axis-pill.running {
+  border-color: rgba(56, 189, 248, 0.5);
+  background: rgba(56, 189, 248, 0.14);
+  color: #7DD3FC;
+}
+.ap-axis-pill.todo {
+  border-color: rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.10);
+  color: #FDE68A;
+}
+.bo-hero-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.25);
 }
