@@ -1,5 +1,5 @@
 // =========================================================================
-// js/brain-xray.js — Brain X-Ray Scanner (Release 3.6.5 • Image-First OCR + Dead-Ray Guard)
+// js/brain-xray.js — Brain X-Ray Scanner (Release 3.6.6 • Image-First OCR + Dead-Node & Dead-Ray Guard)
 // 100% Optional & Independent from Live Tuning • Auto-Crop 2-Stage •
 // Circle Ring Detector • Slider-Bar Rays/Senses Split • Fixed-Order Sense
 // Subsequence Mapper • Luma-Drop + Tight-Band % Engine • 2-ROI OCR
@@ -534,7 +534,7 @@ function processBrainXrayImage(img) {
   const xScanLo = card ? Math.floor(diagW * 0.30) : Math.floor(diagW * 0.25);
   const xScanHi = card ? Math.floor(diagW * 0.74) : Math.floor(diagW * 0.80);
   const yScanLo = card ? Math.floor(diagH * 0.08) : 0;
-  const yScanHi = card ? Math.floor(diagH * 0.90) : diagH;
+  const yScanHi = card ? Math.floor(diagH * 0.96) : diagH;
 
   for (let y = 0; y < diagH; y++) {
     for (let x = 0; x < diagW; x++) {
@@ -577,8 +577,11 @@ function processBrainXrayImage(img) {
   const netW = lx1 - lx0, netH = ly1 - ly0;
   const padX = Math.max(8, Math.floor(netW * 0.09));
   const rx0 = Math.max(0, lx0 - padX), rx1 = Math.min(diagW - 1, lx1 + padX);
-  const ry0 = Math.max(0, ly0 - Math.max(10, Math.floor(netH * 0.08)));
-  const ry1 = Math.min(diagH - 1, ly1 + Math.max(10, Math.floor(netH * 0.08)));
+  // Release 3.6.6: Expand vertical ring-scan bounds so 0%-dead edge nodes (e.g. bottom Curve 2 or top Ray 1) are never clipped
+  const minSafeY0 = card ? Math.floor(diagH * 0.05) : 0;
+  const padUp = card ? Math.max(18, Math.floor(netH * 0.30)) : Math.max(10, Math.floor(netH * 0.08));
+  const ry0 = Math.max(minSafeY0, ly0 - padUp);
+  const ry1 = Math.min(diagH - 1, Math.max(ly1 + Math.max(24, Math.floor(netH * 0.42)), Math.floor(diagH * 0.96)));
 
   const colW = rx1 - rx0 + 1;
   const colProf = new Float32Array(colW);

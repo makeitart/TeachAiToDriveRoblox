@@ -1,6 +1,6 @@
 // =========================================================================
 // js/dante-hub.js — Multi-Track Portfolio Analyzer & Dante Hub View
-// Dante & Virgil AI Tuning Console (Release 3.6.5)
+// Dante & Virgil AI Tuning Console (Release 3.6.6)
 // =========================================================================
 
 
