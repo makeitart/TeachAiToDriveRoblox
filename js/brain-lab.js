@@ -1,6 +1,6 @@
 // =========================================================================
 // js/brain-lab.js — Bayesian GP+EI Brain Optimizer & WR Analytics (fANOVA)
-// Dante & Virgil AI Tuning Console (Release 3.6.1)
+// Dante & Virgil AI Tuning Console (Release 3.6.2)
 // =========================================================================
 
 
@@ -274,6 +274,19 @@ function buildLiveActiveTrialPreview(r) {
   };
 }
 
+// Release 3.6.2: Retroactive Dead-Ray helper (works on both fresh & previously archived trials!)
+function getXrayDeadRaysSafe(x) {
+  if (typeof getDeadRaysFromXray === "function") return getDeadRaysFromXray(x);
+  if (!x) return [];
+  if (Array.isArray(x.deadRays)) return x.deadRays;
+  const nRays = Math.max(0, Number(x.detectedRays) || 0);
+  if (nRays === 0 || !Array.isArray(x.inPcts)) return [];
+  const lim = Math.min(nRays, x.inPcts.length);
+  const out = [];
+  for (let i = 0; i < lim; i++) if (Number(x.inPcts[i]) < 15) out.push(i + 1);
+  return out;
+}
+
 function runBayesianBrainOptimizer(r) {
   const track = r.track;
   const rec = getRecommendedBrainObj(track, currentModel);
@@ -495,6 +508,8 @@ function runBayesianBrainOptimizer(r) {
                       if (refXray.hiddenState === "dead" && cHL < aHL) ei *= (1 + 0.22 * confScale);
                       if (refXray.hiddenState === "hot" && cHL > aHL) ei *= (1 + 0.22 * confScale);
                       if (refXray.outerRays === "dim" && (candBrain.rays < anchorBrain.rays || candBrain.fov !== anchorBrain.fov)) ei *= (1 + 0.15 * confScale);
+                      const deadRays = getXrayDeadRaysSafe(refXray);
+                      if (deadRays.length > 0 && candBrain.rays < anchorBrain.rays) ei *= (1 + Math.min(0.28, 0.16 + 0.06 * (deadRays.length - 1)) * confScale);
                       if (Array.isArray(refXray.weakSenses)) {
                         for (const wk of refXray.weakSenses) {
                           if (wk === "curvePreview" && candBrain.curvePreview < anchorBrain.curvePreview) ei *= (1 + 0.20 * confScale);
@@ -1439,7 +1454,8 @@ function computeWrBrainAnalytics(r, bo) {
       if (rngTie && top1.testedMatch && top2 && top2.testedMatch) {
         const cleanPenalty = (x) => {
           if (!x || x.mismatch || (Number(x.confidence) || 0) < 0.7) return null;
-          return (x.deadNodesCount || 0) * 2 + ((x.weakSenses && x.weakSenses.length) || 0) + (x.outerRays === "dim" ? 0.5 : 0);
+          const deadRaysCnt = getXrayDeadRaysSafe(x).length;
+          return (x.deadNodesCount || 0) * 2 + deadRaysCnt * 1.2 + ((x.weakSenses && x.weakSenses.length) || 0) + (x.outerRays === "dim" ? 0.5 : 0);
         };
         const p1 = cleanPenalty(top1.testedMatch.xray);
         const p2 = cleanPenalty(top2.testedMatch.xray);
@@ -1886,8 +1902,8 @@ function renderExperimentLab(r) {
     return `
       <tr class="${isExcl ? "trial-excluded-row" : ""}">
         <td>${rankCell}</td>
-        <td>
-          <div style="font-weight:700;color:var(--text);font-size:0.78rem;">${b.rays}R / ${b.fov}° / Rng ${b.range} / C${b.curvePreview} • ${escapeHtml(b.hiddenLabel || hiddenKeyToLabel(b.hiddenKey))}</div>
+        <td onclick="openTrialDetailModal('${tr.id}')" style="cursor:pointer;" title="คลิกเพื่อเปิดดูข้อมูลทั้งหมดที่บันทึกไว้ในสมองนี้">
+          <div style="font-weight:700;color:var(--text);font-size:0.78rem;text-decoration:underline;text-decoration-color:rgba(56,189,248,0.35);text-underline-offset:2px;">${b.rays}R / ${b.fov}° / Rng ${b.range} / C${b.curvePreview} • ${escapeHtml(b.hiddenLabel || hiddenKeyToLabel(b.hiddenKey))}</div>
           <div style="font-size:0.69rem;color:var(--muted);">Senses: ${escapeHtml(sTxt)} • Pop ${tr.pop || "-"}</div>
         </td>
         <td style="font-weight:800;color:var(--accent);">${b.weights || 0}w</td>
@@ -1897,6 +1913,7 @@ function renderExperimentLab(r) {
         <td class="log-note-cell">${noteHtml}</td>
         <td>
           <div class="btn-row" style="gap:4px;flex-wrap:nowrap;">
+            <button type="button" class="mini-launch-btn" style="background:rgba(56,189,248,0.16);border-color:rgba(56,189,248,0.45);color:#7DD3FC;" onclick="openTrialDetailModal('${tr.id}')" title="เปิดดูข้อมูลสมองนี้แบบละเอียด + เช็กว่าข้อมูลไหนถูกนำไปใช้งานจริง">🔍 ดู</button>
             <button type="button" class="mini-launch-btn ${isExcl ? "excl-on" : "excl-off"}" onclick="toggleTrialExclude('${tr.id}')" title="${isExcl ? "คลิกเพื่อนำสมองนี้กลับมาร่วมคำนวณใน GP/fANOVA" : "เว้นสมองนี้ออกจาก GP/fANOVA ชั่วคราวโดยไม่ลบประวัติ"}">${isExcl ? "🚫 เว้น" : "🧪 คิด"}</button>
             <button type="button" class="mini-launch-btn dante" onclick="applyArchivedTrialBrain('${tr.id}')" title="โหลดเฉพาะสเปกสมองนี้ไปเริ่ม Gen 0 ใหม่">🎯 สเปก</button>
             <button type="button" class="mini-launch-btn virgil" onclick="resumeArchivedTrial('${tr.id}')" title="ดึงสมอง + Run Log เต็มชุดกลับมารันต่อจาก Gen เดิม (Lossless)">↩️ รันต่อ</button>
@@ -1907,4 +1924,477 @@ function renderExperimentLab(r) {
       </tr>
     `;
   }).join("");
+}
+// =========================================================================
+// RELEASE 3.6.2: DETAILED ARCHIVED TRIAL INSPECTOR MODAL
+// Inspect every saved field (Brain, GP Telemetry, X-Ray Bars + Retroactive
+// Dead Rays, Run History Sparkline/Logs, Data Utilization Audit & Raw JSON)
+// =========================================================================
+let activeDetailTrialId = null;
+
+function ensureTrialDetailModalDom() {
+  if (!document.getElementById("trialDetailModalStyles")) {
+    const st = document.createElement("style");
+    st.id = "trialDetailModalStyles";
+    st.textContent = `
+      .tdm-overlay {
+        position: fixed; inset: 0; z-index: 9999;
+        background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(5px);
+        display: none; align-items: center; justify-content: center;
+        padding: 16px; box-sizing: border-box;
+      }
+      .tdm-overlay.open { display: flex; }
+      .tdm-dialog {
+        width: 100%; max-width: 960px; max-height: 90vh;
+        background: #0F172A; border: 1px solid #334155; border-radius: 14px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+        display: flex; flex-direction: column; overflow: hidden;
+        color: #E2E8F0; font-family: inherit;
+      }
+      .tdm-header {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        padding: 14px 18px; background: #1E293B; border-bottom: 1px solid #334155;
+      }
+      .tdm-title-wrap { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+      .tdm-title { font-size: 0.98rem; font-weight: 800; color: #F8FAFC; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .tdm-sub { font-size: 0.72rem; color: #94A3B8; }
+      .tdm-close {
+        background: rgba(148,163,184,0.14); border: 1px solid #475569; color: #E2E8F0;
+        border-radius: 8px; padding: 5px 11px; cursor: pointer; font-weight: 800; font-size: 0.85rem;
+      }
+      .tdm-close:hover { background: rgba(239,68,68,0.22); border-color: #EF4444; color: #FCA5A5; }
+      .tdm-body {
+        padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+      }
+      .tdm-kpi-grid {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px;
+      }
+      .tdm-kpi {
+        background: rgba(30, 41, 59, 0.75); border: 1px solid #334155; border-radius: 10px;
+        padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;
+      }
+      .tdm-kpi-lbl { font-size: 0.68rem; color: #94A3B8; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+      .tdm-kpi-val { font-size: 0.92rem; font-weight: 800; color: #F8FAFC; font-variant-numeric: tabular-nums; }
+      .tdm-kpi-sub { font-size: 0.7rem; color: #CBD5E1; line-height: 1.35; }
+      .tdm-sec {
+        background: rgba(15, 23, 42, 0.7); border: 1px solid #1E293B; border-radius: 11px;
+        padding: 12px 14px; display: flex; flex-direction: column; gap: 9px;
+      }
+      .tdm-sec-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+        font-size: 0.82rem; font-weight: 800; color: #38BDF8;
+        padding-bottom: 6px; border-bottom: 1px solid rgba(51, 65, 85, 0.7);
+      }
+      .tdm-audit-table { width: 100%; border-collapse: collapse; font-size: 0.74rem; }
+      .tdm-audit-table th, .tdm-audit-table td {
+        padding: 6px 8px; border-bottom: 1px solid rgba(51, 65, 85, 0.55); text-align: left; vertical-align: top;
+      }
+      .tdm-audit-table th { color: #94A3B8; font-size: 0.69rem; font-weight: 700; }
+      .tdm-use-tag {
+        display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 0.67rem; font-weight: 700; white-space: nowrap;
+      }
+      .tdm-use-tag.gp { background: rgba(16,185,129,0.16); color: #6EE7B7; border: 1px solid rgba(16,185,129,0.4); }
+      .tdm-use-tag.ei { background: rgba(56,189,248,0.16); color: #7DD3FC; border: 1px solid rgba(56,189,248,0.4); }
+      .tdm-use-tag.resume { background: rgba(168,85,247,0.16); color: #D8B4FE; border: 1px solid rgba(168,85,247,0.4); }
+      .tdm-use-tag.ref { background: rgba(148,163,184,0.12); color: #94A3B8; border: 1px solid rgba(148,163,184,0.3); }
+      .tdm-use-tag.warn { background: rgba(245,158,11,0.16); color: #FDE68A; border: 1px solid rgba(245,158,11,0.4); }
+      .tdm-bar-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+      .tdm-bar-row { display: grid; grid-template-columns: 98px 1fr 44px; align-items: center; gap: 8px; font-size: 0.72rem; margin-bottom: 4px; }
+      .tdm-bar-track { height: 8px; background: #1E293B; border-radius: 999px; overflow: hidden; }
+      .tdm-bar-fill { height: 100%; border-radius: 999px; }
+      .tdm-log-wrap { max-height: 210px; overflow-y: auto; border: 1px solid #1E293B; border-radius: 8px; }
+      .tdm-pre {
+        background: #020617; color: #93C5FD; padding: 10px 12px; border-radius: 8px;
+        border: 1px solid #1E293B; font-size: 0.7rem; max-height: 280px; overflow: auto;
+        white-space: pre-wrap; word-break: break-all; margin: 6px 0 0 0;
+      }
+      .tdm-footer {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+        padding: 12px 18px; background: #1E293B; border-top: 1px solid #334155;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  if (!document.getElementById("trialDetailModalOverlay")) {
+    const ov = document.createElement("div");
+    ov.id = "trialDetailModalOverlay";
+    ov.className = "tdm-overlay";
+    ov.innerHTML = `<div class="tdm-dialog" role="dialog" aria-modal="true" id="trialDetailModalDialog"></div>`;
+    ov.addEventListener("click", (e) => {
+      if (e.target === ov) closeTrialDetailModal();
+    });
+    document.body.appendChild(ov);
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && activeDetailTrialId) closeTrialDetailModal();
+    });
+  }
+}
+
+function closeTrialDetailModal() {
+  activeDetailTrialId = null;
+  const ov = document.getElementById("trialDetailModalOverlay");
+  if (ov) ov.classList.remove("open");
+}
+
+function copyTrialDetailJson(trialId) {
+  const r = lastRec || computeRecommendation();
+  const tr = loadTrialsForId(r.track.id).find(x => x.id === trialId);
+  if (!tr) return;
+  copyText(JSON.stringify(tr, null, 2), `📋 คัดลอก JSON ของสมอง (${(tr.brain && tr.brain.weights) || "?"}w) แล้ว!`);
+}
+
+function toggleTrialExcludeFromModal(trialId) {
+  toggleTrialExclude(trialId);
+  if (activeDetailTrialId === trialId) openTrialDetailModal(trialId);
+}
+
+function buildTrialMiniSparklineSvg(tr, refGold, targetSec) {
+  const pts = (Array.isArray(tr.points) && tr.points.length > 0)
+    ? tr.points
+    : (Array.isArray(tr.rawLogs) ? tr.rawLogs.map(l => ({ g: l.gen, t: l.time || 0, d: !!(l.dnf || !l.time || l.time <= 0), p: l.phaseKey || "p1" })) : []);
+  const timed = pts.filter(p => !p.d && p.t > 0);
+  if (timed.length < 2) {
+    return `<div style="font-size:0.72rem;color:#64748B;padding:6px 0;">มีจุดเวลาที่วิ่งจบ ${timed.length} จุด (ไม่พอวาดกราฟเส้น)</div>`;
+  }
+  const W = 720, H = 96, padX = 34, padY = 14;
+  const minG = Math.min(...pts.map(p => Number(p.g) || 0));
+  const maxG = Math.max(minG + 1, ...pts.map(p => Number(p.g) || 0));
+  const ts = timed.map(p => p.t).concat([refGold, targetSec].filter(v => v && v > 0));
+  const minT = Math.min(...ts) - 0.04;
+  const maxT = Math.max(...ts) + 0.04;
+  const spanT = Math.max(0.08, maxT - minT);
+  const xOf = g => padX + ((g - minG) / (maxG - minG)) * (W - padX * 2);
+  const yOf = t => H - padY - ((maxT - t) / spanT) * (H - padY * 2);
+
+  let out = "";
+  if (refGold && refGold > 0) {
+    const gy = yOf(refGold);
+    out += `<line x1="${padX}" y1="${gy.toFixed(1)}" x2="${W - padX}" y2="${gy.toFixed(1)}" stroke="#F59E0B" stroke-width="1" stroke-dasharray="4,3" opacity="0.75"/>`;
+    out += `<text x="${W - padX}" y="${Math.max(11, gy - 2).toFixed(1)}" fill="#F59E0B" font-size="9.5" text-anchor="end">Gold ${fmtTime(refGold)}</text>`;
+  }
+  const poly = timed.map(p => `${xOf(p.g).toFixed(1)},${yOf(p.t).toFixed(1)}`).join(" ");
+  out += `<polyline fill="none" stroke="#38BDF8" stroke-width="2" points="${poly}" />`;
+  timed.forEach(p => {
+    const isBest = tr.pb && Math.abs(p.t - tr.pb) < 0.002;
+    const col = p.p === "shock" ? "#F59E0B" : (isBest ? "#10B981" : "#38BDF8");
+    out += `<circle cx="${xOf(p.g).toFixed(1)}" cy="${yOf(p.t).toFixed(1)}" r="${isBest ? 4.2 : 2.6}" fill="${col}"><title>G${p.g}: ${fmtTime(p.t)} (${p.p || "-"})</title></circle>`;
+  });
+  out += `<text x="${padX}" y="${H - 3}" fill="#94A3B8" font-size="9">G${minG}</text>`;
+  out += `<text x="${W - padX}" y="${H - 3}" fill="#94A3B8" font-size="9" text-anchor="end">G${maxG}</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:96px;background:#020617;border:1px solid #1E293B;border-radius:8px;display:block;">${out}</svg>`;
+}
+
+function openTrialDetailModal(trialId) {
+  ensureTrialDetailModalDom();
+  const r = lastRec || computeRecommendation();
+  const allTrackTrials = loadTrialsForId(r.track.id);
+  const modelTrials = allTrackTrials.filter(t => (t.model || "Virgil") === currentModel);
+  const enriched = enrichTrialsChronology(modelTrials);
+  const meta = enriched.chronoList.find(m => m.trial.id === trialId);
+  const tr = meta ? meta.trial : allTrackTrials.find(t => t.id === trialId);
+  if (!tr) {
+    showToast("ไม่พบข้อมูลสมองนี้ในคลัง");
+    return;
+  }
+
+  activeDetailTrialId = tr.id;
+  const b = tr.brain || {};
+  const isExcl = !!tr.excludedFromLab;
+  const stopR = inferTrialStopReason(tr, r.targetSec);
+  const rangeM = Math.round((Number(b.range) || 200) * (5 / 12));
+  const sTxt = formatSensesStr(b, "spaced");
+  const createdStr = tr.createdAt ? new Date(tr.createdAt).toLocaleString("th-TH") : "-";
+  const displayNum = meta ? meta.displayNum : (tr.trialNum || "?");
+  const isChamp = meta && !isExcl && meta.pbRank === 1;
+
+  // Exact GP math transparency for this trial
+  const shocks = Math.max(0, Number(tr.shockCount) || 0);
+  const maxStag = Math.max(0, Number(tr.maxStag) || 0);
+  const dnfRatio = Math.max(0, Math.min(1, Number(tr.dnfRatio) || 0));
+  let noiseMult = 1.6;
+  if (stopR === "saturated" || stopR === "target_hit") noiseMult = 1.0;
+  else if (stopR === "early_stop") noiseMult = 4.5;
+  else if (stopR === "dnf_only") noiseMult = 3.0;
+  const effVal = (0.00004 * (Number(tr.pbGen) || 0)) + (0.0018 * Math.min(3, shocks)) + (0.00010 * Math.min(60, maxStag)) + (0.0080 * dnfRatio);
+
+  // Saved X-Ray evaluation (including retroactive dead rays!)
+  const xr = tr.xray || null;
+  const xrDeadRays = xr ? getXrayDeadRaysSafe(xr) : [];
+  const xrEligible = !!(xr && !xr.mismatch && (Number(xr.confidence) || 0) >= 0.5);
+  const xrTieEligible = !!(xr && !xr.mismatch && (Number(xr.confidence) || 0) >= 0.7);
+  const xrPenalty = xrTieEligible
+    ? ((xr.deadNodesCount || 0) * 2 + xrDeadRays.length * 1.2 + ((xr.weakSenses && xr.weakSenses.length) || 0) + (xr.outerRays === "dim" ? 0.5 : 0))
+    : null;
+
+  const rawLogsCnt = Array.isArray(tr.rawLogs) ? tr.rawLogs.length : 0;
+  const ptsCnt = Array.isArray(tr.points) ? tr.points.length : 0;
+  const jsonStr = JSON.stringify(tr, null, 2);
+  const jsonKb = (new Blob([jsonStr]).size / 1024).toFixed(1);
+
+  // Data Utilization Audit rows ("เก็บอะไรไว้บ้าง -> ถูกเอาไปใช้คุ้มรึยัง?")
+  const auditRows = [
+    {
+      field: "โครงสร้างสมอง (9 แกน)",
+      val: `${b.rays}R • FOV ${b.fov}° • Range ${b.range} (~${rangeM}m) • Curve ${b.curvePreview} • Senses: ${sTxt} • ${b.hiddenLabel || hiddenKeyToLabel(b.hiddenKey)} (~${b.weights || 0}w)`,
+      badgeCls: isExcl ? "warn" : "gp",
+      usage: isExcl ? "⏸️ ถูกเว้นชั่วคราว (Excluded)" : "🟢 ใช้เต็มที่: 9D GP + TPE + fANOVA + Consensus"
+    },
+    {
+      field: "เวลาสถิติดีสุด (PB)",
+      val: tr.pb ? `${fmtTime(tr.pb)} (ทำได้ @G${tr.pbGen || 0})` : "DNF (วิ่งไม่จบ)",
+      badgeCls: isExcl ? "warn" : "gp",
+      usage: isExcl ? "⏸️ ถูกเว้นชั่วคราว" : (tr.pb ? "🟢 เป้าหมายหลัก (Target Y) ใน GP / TPE / fANOVA" : "🟢 ใช้เป็น DNF Penalty (Gold×1.25) ใน GP")
+    },
+    {
+      field: "สถานะการหยุด (stopReason)",
+      val: `${stopR} (Noise Multiplier ${noiseMult.toFixed(1)}×)`,
+      badgeCls: isExcl ? "warn" : "gp",
+      usage: isExcl ? "⏸️ ถูกเว้นชั่วคราว" : (stopR === "early_stop" ? "🟢 บอก GP ให้เปิด Error กว้าง & ยังแนะนำให้ลองต่อได้" : "🟢 กำหนดความแม่นยำ (Noise Variance) ของจุดนี้ใน GP")
+    },
+    {
+      field: "แรงเสียดทาน (pbGen / Shocks / MaxStag / DNF%)",
+      val: `@G${tr.pbGen || 0} • ${shocks} Shocks • MaxStag ${maxStag}G • DNF ${Math.round(dnfRatio * 100)}%`,
+      badgeCls: isExcl ? "warn" : "gp",
+      usage: isExcl ? "⏸️ ถูกเว้นชั่วคราว" : `🟢 ใช้คำนวณ Friction Offset (+${effVal.toFixed(4)}s เทียบค่าเฉลี่ย ±0.006s) ใน GP`
+    },
+    {
+      field: "X-Ray: Hidden State & Dead Nodes",
+      val: xr ? `${xr.hiddenState || "Direct"} (Dead: ${xr.deadNodesCount || 0} • Conf ${Math.round((xr.confidence || 0) * 100)}%)` : "ไม่ได้แนบภาพ X-Ray",
+      badgeCls: xr ? (xrEligible ? "ei" : "warn") : "ref",
+      usage: xr
+        ? (xrEligible ? "🔵 ใช้ดัน EI Boost (±22% ขยาย/ลด Hidden) & WR Tie-Breaker (หัก 2.0/โหนด)" : "⚠️ ไม่ถูกส่งเข้า Lab (Conf < 50% หรือ Mismatch)")
+        : "⚪ ยังไม่ได้ใช้ (สแกน X-Ray ก่อนเก็บเข้าคลังได้)"
+    },
+    {
+      field: "X-Ray: Dead Rays (ตรวจจาก inPcts < 15%)",
+      val: xr ? (xrDeadRays.length > 0 ? `พบ ${xrDeadRays.length} เส้น (${xrDeadRays.map(n => "Ray " + n).join(", ")})` : "ไม่มี Ray ดับ (ทำงานครบทุกเส้น)") : "ไม่ได้แนบภาพ X-Ray",
+      badgeCls: xr ? (xrEligible ? "ei" : "warn") : "ref",
+      usage: xr
+        ? (xrEligible ? "🔵 ตรวจย้อนหลังอัตโนมัติ → ดัน EI ลด Rays (+16%+) & Tie-Breaker (หัก 1.2/เส้น)" : "⚠️ ไม่ถูกส่งเข้า Lab")
+        : "⚪ ยังไม่ได้ใช้"
+    },
+    {
+      field: "X-Ray: Outer Rays & Weak Senses",
+      val: xr ? `ขอบนอก: ${xr.outerRays || "-"} • Sensor จาง: ${(xr.weakSenses && xr.weakSenses.length) ? xr.weakSenses.join(", ") : "ไม่มี"}` : "ไม่ได้แนบภาพ X-Ray",
+      badgeCls: xr ? (xrEligible ? "ei" : "warn") : "ref",
+      usage: xr
+        ? (xrEligible ? "🔵 ดัน EI ลด Rays/ปรับ FOV (+15%) หรือปิด Sensor จาง (+20–24%) & Tie-Breaker" : "⚠️ ไม่ถูกส่งเข้า Lab")
+        : "⚪ ยังไม่ได้ใช้"
+    },
+    {
+      field: "ประวัติรันเต็ม (rawLogs) & จุดย่อ (points)",
+      val: `rawLogs: ${rawLogsCnt} รอบเต็ม • points: ${ptsCnt} จุดย่อ`,
+      badgeCls: rawLogsCnt > 0 || ptsCnt > 0 ? "resume" : "ref",
+      usage: rawLogsCnt > 0 ? "🟣 ใช้ดึงกลับมารันต่อแบบ Lossless 100% (ปุ่ม ↩️ รันต่อ)" : (ptsCnt > 0 ? "🟣 สำรองกู้คืนกราฟ & ดึงรันต่อแบบย่อ" : "⚪ ไม่มีประวัติรายรอบ (บันทึกแบบกรอกมือ)")
+    },
+    {
+      field: "ข้อมูลอ้างอิง (Early≤30G, Pop, MaxGen, Tags, Note, TrackMeta)",
+      val: `Early: ${tr.earlyTime ? fmtTime(tr.earlyTime) : "-"} • Pop: ${tr.pop || "-"} • MaxGen: ${tr.maxGen || 0} • Tags: ${(tr.topTags && tr.topTags.length) ? tr.topTags.join(", ") : "-"}${tr.note ? " • Note: " + tr.note : ""}`,
+      badgeCls: "ref",
+      usage: "⚪ เก็บแสดงผลในตาราง / กราฟ / รายงาน Copy (ไม่ได้ป้อนเป็นแกนใน GP)"
+    }
+  ];
+
+  // Build Saved X-Ray Bars section
+  let xrayDetailHtml = "";
+  if (xr) {
+    const barCol = (p) => p >= 55 ? "#10B981" : (p >= 20 ? "#F59E0B" : "#EF4444");
+    const nRays = Number(xr.detectedRays) || 0;
+    const slots = Array.isArray(xr.senseSlots) ? xr.senseSlots : [];
+    const inPcts = Array.isArray(xr.inPcts) ? xr.inPcts : [];
+    const hlPcts = Array.isArray(xr.hlPcts) ? xr.hlPcts : [];
+
+    const inRows = inPcts.map((p, i) => {
+      let lbl;
+      let deadTag = "";
+      if (i < nRays) {
+        lbl = `Ray ${i + 1}${i === 0 ? " (ซ้าย)" : (i === nRays - 1 ? " (ขวา)" : "")}`;
+        if (Number(p) < 15) deadTag = " ⚠️";
+      } else {
+        const s = slots[i - nRays];
+        lbl = s ? s.label : `Sense #${i - nRays + 1}`;
+      }
+      return `<div class="tdm-bar-row"><span style="color:${deadTag ? "#FCA5A5" : "#CBD5E1"};font-weight:${deadTag ? 800 : 600};">${escapeHtml(lbl)}${deadTag}</span><div class="tdm-bar-track"><div class="tdm-bar-fill" style="width:${p}%;background:${barCol(p)};"></div></div><strong style="text-align:right;color:${barCol(p)};">${p}%</strong></div>`;
+    }).join("");
+
+    const hlRows = hlPcts.length > 0
+      ? hlPcts.map((p, i) => `<div class="tdm-bar-row"><span style="color:#CBD5E1;">Hidden #${i + 1}</span><div class="tdm-bar-track"><div class="tdm-bar-fill" style="width:${p}%;background:${barCol(p)};"></div></div><strong style="text-align:right;color:${barCol(p)};">${p}%</strong></div>`).join("")
+      : `<div style="font-size:0.72rem;color:#64748B;">Direct Architecture (ไม่มี Hidden Layer)</div>`;
+
+    xrayDetailHtml = `
+      <div class="tdm-sec">
+        <div class="tdm-sec-head">
+          <span>🩻 ข้อมูล Brain X-Ray ที่บันทึกไว้ (สแกนจริง + ตรวจ Ray ดับย้อนหลัง)</span>
+          <span class="badge ${xrEligible ? "green" : "amber"}">${xrEligible ? `✅ ใช้งานใน Lab (Conf ${Math.round((xr.confidence || 0) * 100)}%)` : "⚠️ ไม่ผ่านเกณฑ์ Lab"}</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:0.72rem;">
+          <span class="tdm-use-tag ${xr.hiddenState === "dead" ? "warn" : "gp"}">Hidden: ${escapeHtml(xr.hiddenState || "Direct")}${xr.deadNodesCount ? ` (${xr.deadNodesCount} ตาย)` : ""}</span>
+          <span class="tdm-use-tag ${xrDeadRays.length > 0 ? "warn" : "gp"}">Dead Rays (&lt;15%): ${xrDeadRays.length > 0 ? xrDeadRays.map(n => "Ray " + n).join(", ") : "ไม่มี"}</span>
+          <span class="tdm-use-tag ${xr.outerRays === "dim" ? "warn" : "ei"}">Outer Rays: ${escapeHtml(xr.outerRays || "-")}</span>
+          <span class="tdm-use-tag ${(xr.weakSenses && xr.weakSenses.length) ? "warn" : "ei"}">Weak Senses: ${(xr.weakSenses && xr.weakSenses.length) ? escapeHtml(xr.weakSenses.join(", ")) : "ไม่มี"}</span>
+          ${xrPenalty !== null ? `<span class="tdm-use-tag ref">Tie-Breaker Penalty: ${xrPenalty.toFixed(1)} (ยิ่งต่ำยิ่งคลีน)</span>` : ""}
+          <span class="tdm-use-tag ref">Mode: ${escapeHtml(xr.imageMode || "-")} • Scan ${xr.scanMs || 0}ms${xr.ocrMs ? ` / OCR ${xr.ocrMs}ms` : ""}</span>
+        </div>
+        <div class="tdm-bar-grid" style="margin-top:4px;">
+          <div>
+            <div style="font-size:0.7rem;color:#94A3B8;font-weight:700;margin-bottom:5px;">INPUTS (${nRays} RAYS + ${xr.detectedSenseNodes || 0} SENSES)</div>
+            ${inRows || `<div style="font-size:0.72rem;color:#64748B;">ไม่มีข้อมูลเปอร์เซ็นต์ Input</div>`}
+          </div>
+          <div>
+            <div style="font-size:0.7rem;color:#94A3B8;font-weight:700;margin-bottom:5px;">HIDDEN NODES (${hlPcts.length} โหนด)</div>
+            ${hlRows}
+          </div>
+        </div>
+      </div>
+    `;
+  } else {
+    xrayDetailHtml = `
+      <div class="tdm-sec">
+        <div class="tdm-sec-head">
+          <span>🩻 ข้อมูล Brain X-Ray</span>
+          <span class="badge neutral">ไม่ได้แนบ</span>
+        </div>
+        <div style="font-size:0.75rem;color:#94A3B8;">สมองนี้ถูกเก็บเข้าคลังโดยไม่ได้สแกน Brain X-Ray (หากต้องการสแกนเพิ่ม สามารถกด <strong>↩️ รันต่อ</strong> แล้วสแกน X-Ray ก่อนเก็บเข้าคลังใหม่ได้)</div>
+      </div>
+    `;
+  }
+
+  // Build Run History Table (prefer rawLogs, fallback to points)
+  const logRowsData = rawLogsCnt > 0
+    ? tr.rawLogs.map(l => ({
+        gen: l.gen, time: l.time || 0, dnf: !!(l.dnf || !l.time || l.time <= 0),
+        stag: l.stag || 0, phase: l.phaseKey || "-",
+        rate: l.recParams ? l.recParams.rate : "-",
+        str: l.recParams ? Number(l.recParams.strength || 0).toFixed(2) : "-",
+        cross: l.recParams ? l.recParams.crossover : "-",
+        note: [Array.isArray(l.tags) && l.tags.length ? l.tags.join(", ") : "", l.comment || ""].filter(Boolean).join(" • ")
+      }))
+    : (Array.isArray(tr.points) ? tr.points.map(pt => ({
+        gen: pt.g, time: pt.t || 0, dnf: !!(pt.d || !pt.t || pt.t <= 0),
+        stag: "-", phase: pt.p || "-", rate: pt.r || "-",
+        str: pt.s ? Number(pt.s).toFixed(2) : "-", cross: pt.c || "-", note: ""
+      })) : []);
+
+  const logTableHtml = logRowsData.length > 0
+    ? `
+      <div class="tdm-log-wrap">
+        <table class="tdm-audit-table">
+          <thead>
+            <tr><th>Gen</th><th>เวลา</th><th>Stag</th><th>Phase</th><th>Rate / Str / Cross</th><th>Tags / หมายเหตุ</th></tr>
+          </thead>
+          <tbody>
+            ${logRowsData.map(row => `
+              <tr>
+                <td style="font-weight:700;color:#7DD3FC;">G${row.gen}</td>
+                <td style="font-variant-numeric:tabular-nums;font-weight:700;color:${row.dnf ? "#FCA5A5" : (tr.pb && Math.abs(row.time - tr.pb) < 0.002 ? "#6EE7B7" : "#F8FAFC")};">${row.dnf ? "DNF" : fmtTime(row.time)}</td>
+                <td style="color:#94A3B8;">${row.stag}</td>
+                <td><span class="tdm-use-tag ${row.phase === "shock" ? "warn" : "ref"}">${escapeHtml(String(row.phase).toUpperCase())}</span></td>
+                <td style="font-variant-numeric:tabular-nums;color:#CBD5E1;">R:${row.rate}% • S:${row.str} • C:${row.cross}%</td>
+                <td style="color:#94A3B8;">${row.note ? escapeHtml(row.note) : "-"}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `
+    : `<div style="font-size:0.74rem;color:#64748B;">ไม่มี Log รายรอบ (สมองนี้ถูกเพิ่มด้วยการบันทึกผลเก่า)</div>`;
+
+  const dialog = document.getElementById("trialDetailModalDialog");
+  dialog.innerHTML = `
+    <div class="tdm-header">
+      <div class="tdm-title-wrap">
+        <div class="tdm-title">
+          <span>🔬 ข้อมูลสมองลองที่ #${displayNum}</span>
+          <span class="badge neutral">~${b.weights || 0}w</span>
+          <span class="badge neutral">${escapeHtml(tr.model || currentModel)}</span>
+          ${isChamp ? `<span class="pb-champ-tag">👑 แชมป์ PB</span>` : ""}
+          ${isExcl ? `<span class="badge red">🚫 เว้นจาก Lab</span>` : `<span class="badge green">🧪 คิดใน GP/fANOVA</span>`}
+          ${stopReasonBadgeHtml(stopR)}
+        </div>
+        <div class="tdm-sub">ID: ${escapeHtml(tr.id)} • บันทึกเมื่อ: ${escapeHtml(createdStr)} • สนาม: ${escapeHtml((tr.trackMeta && tr.trackMeta.name) || r.track.name)}</div>
+      </div>
+      <button type="button" class="tdm-close" onclick="closeTrialDetailModal()">✕ ปิด</button>
+    </div>
+
+    <div class="tdm-body">
+      <div class="tdm-kpi-grid">
+        <div class="tdm-kpi">
+          <div class="tdm-kpi-lbl">🏆 สถิติเวลา (PB)</div>
+          <div class="tdm-kpi-val" style="color:${isChamp ? "#6EE7B7" : "#F8FAFC"};">${tr.pb ? fmtTime(tr.pb) : "DNF"} <span style="font-size:0.74rem;color:#94A3B8;">${tr.pb ? `@G${tr.pbGen || 0}` : ""}</span></div>
+          <div class="tdm-kpi-sub">Early ≤30G: <strong>${tr.earlyTime ? fmtTime(tr.earlyTime) : "-"}</strong> • จบ ${tr.finishedCount || 0}/${tr.totalLogs || logRowsData.length} รอบ</div>
+        </div>
+        <div class="tdm-kpi">
+          <div class="tdm-kpi-lbl">🧠 โครงสร้างสมอง (9 แกน)</div>
+          <div class="tdm-kpi-val" style="font-size:0.84rem;">${b.rays}R / ${b.fov}° / Rng ${b.range} (~${rangeM}m) / C${b.curvePreview}</div>
+          <div class="tdm-kpi-sub">${escapeHtml(b.hiddenLabel || hiddenKeyToLabel(b.hiddenKey))} • Senses: <strong>${escapeHtml(sTxt)}</strong> • Pop ${tr.pop || "-"}</div>
+        </div>
+        <div class="tdm-kpi">
+          <div class="tdm-kpi-lbl">📐 การถ่วงน้ำหนักใน GP</div>
+          <div class="tdm-kpi-val" style="color:${isExcl ? "#FCA5A5" : "#7DD3FC"};">${isExcl ? "เว้นออกชั่วคราว" : `Noise ${noiseMult.toFixed(1)}×`}</div>
+          <div class="tdm-kpi-sub">MaxGen ${tr.maxGen || 0} • ⚡${shocks} Shk • ⏳${maxStag}G • DNF ${Math.round(dnfRatio * 100)}%</div>
+        </div>
+        <div class="tdm-kpi">
+          <div class="tdm-kpi-lbl">💾 ความครบถ้วนของข้อมูลที่เมม</div>
+          <div class="tdm-kpi-val" style="font-size:0.84rem;">${xr ? "🩻 X-Ray ✅" : "🩻 X-Ray —"} • ${rawLogsCnt > 0 ? `📜 ${rawLogsCnt} Logs` : `📍 ${ptsCnt} pts`}</div>
+          <div class="tdm-kpi-sub">ขนาดข้อมูล: <strong>${jsonKb} KB</strong> • ${rawLogsCnt > 0 ? "รองรับดึงรันต่อ Lossless 100%" : "ไม่มี Raw Logs"}</div>
+        </div>
+      </div>
+
+      <div class="tdm-sec">
+        <div class="tdm-sec-head">
+          <span>🧭 แผนผังการใช้งานข้อมูล ("เก็บอะไรไว้บ้าง → ถูกเอาไปใช้คุ้มรึยัง?")</span>
+          <span style="font-size:0.7rem;color:#94A3B8;font-weight:600;">🟢 GP/fANOVA • 🔵 EI/Tie-Breaker • 🟣 Resume • ⚪ แสดงผล</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="tdm-audit-table">
+            <thead>
+              <tr><th style="width:24%;">หัวข้อข้อมูลที่บันทึก</th><th style="width:38%;">ค่าที่เก็บไว้ในสมองนี้</th><th style="width:38%;">สถานะการนำไปใช้งานจริง</th></tr>
+            </thead>
+            <tbody>
+              ${auditRows.map(rw => `
+                <tr>
+                  <td style="font-weight:700;color:#E2E8F0;">${escapeHtml(rw.field)}</td>
+                  <td style="color:#CBD5E1;font-variant-numeric:tabular-nums;">${escapeHtml(rw.val)}</td>
+                  <td><span class="tdm-use-tag ${rw.badgeCls}">${escapeHtml(rw.usage)}</span></td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      ${xrayDetailHtml}
+
+      <div class="tdm-sec">
+        <div class="tdm-sec-head">
+          <span>📈 เส้นทาง Run History ที่บันทึกไว้ (${logRowsData.length} จุด)</span>
+          <span style="font-size:0.7rem;color:#94A3B8;">${rawLogsCnt > 0 ? "เก็บข้อมูลเต็ม Lossless (กู้คืนพารามิเตอร์ & Tags ครบ)" : "ข้อมูลแบบย่อ (Compact Points)"}</span>
+        </div>
+        ${buildTrialMiniSparklineSvg(tr, (tr.trackMeta && tr.trackMeta.gold) || r.refGold, (tr.trackMeta && tr.trackMeta.target) || r.targetSec)}
+        ${logTableHtml}
+      </div>
+
+      <div class="tdm-sec">
+        <details>
+          <summary style="cursor:pointer;font-size:0.78rem;font-weight:800;color:#94A3B8;">🧩 ดู Raw JSON ทั้งหมดที่เก็บใน LocalStorage (${jsonKb} KB)</summary>
+          <div class="btn-row" style="margin-top:8px;">
+            <button type="button" class="secondary" style="padding:4px 10px;font-size:0.71rem;" onclick="copyTrialDetailJson('${tr.id}')">📋 ก๊อป JSON สมองนี้</button>
+          </div>
+          <pre class="tdm-pre">${escapeHtml(jsonStr)}</pre>
+        </details>
+      </div>
+    </div>
+
+    <div class="tdm-footer">
+      <div class="btn-row" style="gap:6px;">
+        <button type="button" class="secondary" style="padding:5px 10px;font-size:0.74rem;" onclick="toggleTrialExcludeFromModal('${tr.id}')">${isExcl ? "✅ นำกลับมาร่วมคิดใน Lab" : "🚫 เว้นออกจาก GP/fANOVA"}</button>
+        <button type="button" class="secondary" style="padding:5px 10px;font-size:0.74rem;" onclick="closeTrialDetailModal(); applyArchivedTrialBrain('${tr.id}');">🎯 โหลดสเปกนี้</button>
+        <button type="button" class="primary" style="padding:5px 10px;font-size:0.74rem;" onclick="closeTrialDetailModal(); resumeArchivedTrial('${tr.id}');">↩️ ดึงกลับมารันต่อ (Lossless)</button>
+      </div>
+      <button type="button" class="secondary" style="padding:5px 12px;font-size:0.74rem;" onclick="closeTrialDetailModal()">ปิด</button>
+    </div>
+  `;
+
+  document.getElementById("trialDetailModalOverlay").classList.add("open");
 }

@@ -1,5 +1,5 @@
 // =========================================================================
-// js/brain-xray.js — Brain X-Ray Scanner (Release 3.6.1 • Image-First OCR)
+// js/brain-xray.js — Brain X-Ray Scanner (Release 3.6.2 • Image-First OCR + Dead-Ray Guard)
 // 100% Optional & Independent from Live Tuning • Auto-Crop 2-Stage •
 // Circle Ring Detector • Slider-Bar Rays/Senses Split • Fixed-Order Sense
 // Subsequence Mapper • Luma-Drop + Tight-Band % Engine • 2-ROI OCR
@@ -23,6 +23,20 @@ function isXrayEligibleForLab(x, targetBrain) {
     return x.brainSig === brainSigKey(targetBrain);
   }
   return true;
+}
+
+// Release 3.6.2: Retroactive Dead-Ray Detector (works on both fresh scans & older archived trials via inPcts!)
+function getDeadRaysFromXray(xray) {
+  if (!xray) return [];
+  if (Array.isArray(xray.deadRays)) return xray.deadRays;
+  const nRays = Math.max(0, Number(xray.detectedRays) || 0);
+  if (nRays === 0 || !Array.isArray(xray.inPcts) || xray.inPcts.length === 0) return [];
+  const lim = Math.min(nRays, xray.inPcts.length);
+  const dead = [];
+  for (let i = 0; i < lim; i++) {
+    if (Number(xray.inPcts[i]) < 15) dead.push(i + 1);
+  }
+  return dead;
 }
 
 function clearPendingXray(silent) {
@@ -74,6 +88,10 @@ function formatXrayBadgeHtml(xray) {
   if (!xray.mismatch && xray.outerRays === "dim") {
     parts.push(`<span class="xray-pill is-warn" title="X-Ray: Ray ขอบนอกจางทั้งซ้าย-ขวา">🩻 ขอบจาง</span>`);
   }
+  const deadRays = getDeadRaysFromXray(xray);
+  if (!xray.mismatch && deadRays.length > 0) {
+    parts.push(`<span class="xray-pill is-warn" title="X-Ray: พบ Ray ดับ/ซ้ำซ้อน (${deadRays.map(r => "Ray " + r).join(", ")})">🩻 ${deadRays.length} Ray ดับ</span>`);
+  }
   if (!xray.mismatch && Array.isArray(xray.weakSenses) && xray.weakSenses.length > 0) {
     const lbls = { speed: "Spd", steering: "Str", slip: "Slp", trackPos: "Pos", curvePreview: "Crv" };
     parts.push(`<span class="xray-pill is-warn" title="X-Ray: Sensor เส้นจาง">🩻 ${xray.weakSenses.map(k => lbls[k] || k).join("+")} จาง</span>`);
@@ -86,6 +104,8 @@ function formatXraySummaryText(xray) {
   const bits = [];
   if (xray.hiddenState) bits.push(`Hidden:${xray.hiddenState}${xray.deadNodesCount ? "(" + xray.deadNodesCount + ")" : ""}`);
   if (xray.outerRays === "dim") bits.push("OuterRays:Dim");
+  const deadRays = getDeadRaysFromXray(xray);
+  if (deadRays.length > 0) bits.push(`DeadRays:${deadRays.map(r => "R" + r).join("+")}`);
   if (Array.isArray(xray.weakSenses) && xray.weakSenses.length > 0) bits.push(`Weak:${xray.weakSenses.join("+")}`);
   if (typeof xray.confidence === "number") bits.push(`Conf:${Math.round(xray.confidence * 100)}%`);
   if (xray.mismatch) bits.push("MISMATCH");
@@ -731,6 +751,12 @@ function processBrainXrayImage(img) {
   const outerRays = (detectedRays >= 5 && inPcts.length >= detectedRays)
     ? ((inPcts[0] < 35 && inPcts[detectedRays - 1] < 35) ? "dim" : "used")
     : null;
+  const deadRays = [];
+  const rayLim = Math.min(detectedRays, inPcts.length);
+  for (let i = 0; i < rayLim; i++) {
+    if (inPcts[i] < 15) deadRays.push(i + 1);
+  }
+  const deadRaysCount = deadRays.length;
 
   // Image-quality-only confidence (NEVER docked by Live Tuning mismatch!)
   let conf = 1.0;
@@ -741,7 +767,7 @@ function processBrainXrayImage(img) {
 
   const scanMs = Math.round(performance.now() - t0);
   pendingBrainXray = {
-    hiddenState, outerRays, weakSenses: [], deadNodesCount,
+    hiddenState, outerRays, deadRays, deadRaysCount, weakSenses: [], deadNodesCount,
     inPcts, hlPcts,
     detectedInputs, detectedRays, detectedSenseNodes, splitMethod,
     detectedHiddenArr,
@@ -1084,6 +1110,10 @@ function renderXrayUi() {
 
       if (x.outerRays === "used") pills.push(`<span class="xray-ro-pill is-ok">👁️ ขอบนอก Rays (1 &amp; ${x.detectedRays}): ใช้งานปกติ</span>`);
       else if (x.outerRays === "dim") pills.push(`<span class="xray-ro-pill is-warn">➖ ขอบนอก Rays (1 &amp; ${x.detectedRays}): จางทั้งคู่</span>`);
+      const deadRaysUi = getDeadRaysFromXray(x);
+      if (deadRaysUi.length > 0) {
+        pills.push(`<span class="xray-ro-pill is-warn">⚠️ Ray ดับ ${deadRaysUi.length} เส้น (${deadRaysUi.map(n => "Ray " + n).join(", ")})</span>`);
+      }
 
       if (x.detectedSenseNodes === 0) {
         pills.push(`<span class="xray-ro-pill">📡 Rays ล้วน (ไม่เปิด Extra Sense)</span>`);
@@ -1134,6 +1164,8 @@ function renderXrayUi() {
     if (x.hiddenState === "dead") tips.push("พบโหนดตาย/จาง → ควรลอง <strong>ลดขนาด Hidden Layer</strong>");
     if (x.hiddenState === "hot") tips.push("ทุกโหนดอัดแน่น → ควรลอง <strong>ขยาย Hidden Layer</strong>");
     if (x.outerRays === "dim") tips.push("ขอบนอกซ้าย-ขวาจางทั้งคู่ → ควรลอง <strong>ลด Rays หรือปรับ FOV</strong>");
+    const deadRaysAdv = getDeadRaysFromXray(x);
+    if (deadRaysAdv.length > 0) tips.push(`พบ Ray ดับ/ซ้ำซ้อน (${deadRaysAdv.map(n => "Ray " + n).join(", ")}) → ควรลอง <strong>ลดจำนวน Rays หรือปรับ FOV</strong>`);
     if (x.weakSenses && x.weakSenses.length > 0) tips.push(`Sensor เส้นจาง (${x.weakSenses.join(", ")}) → ควรลอง <strong>A/B ปิด Sensor</strong>`);
     const diagSummary = tips.length ? tips.join(" • ") : "โครงสร้างสมองในภาพสมดุลดี ทุกโหนดทำงานปกติ";
 
